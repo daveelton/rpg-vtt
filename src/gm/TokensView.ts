@@ -1,0 +1,137 @@
+import {
+  CanvasTexture, CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
+  Vector3, type Object3D,
+} from "three";
+import type { Game } from "../game/Game.ts";
+import type { Token } from "../game/Token.ts";
+import type { Square } from "../squares/SquareMap.ts";
+import type { BoardView } from "./BoardView.ts";
+import { WalkLine } from "./WalkLine.ts";
+
+/** Draws the tokens where the game says they are, and glides them when they move. */
+export class TokensView {
+  readonly group = new Group();
+  private readonly game: Game;
+  private readonly board: BoardView;
+  private readonly figures = new Map<Token, Group>();
+  /** The glide each token is on, so that a newer one takes over from it. */
+  private readonly gliding = new Map<Token, WalkLine>();
+
+  constructor(game: Game, board: BoardView) {
+    this.game = game;
+    this.board = board;
+    game.watch((change) => {
+      if (change.kind === "added") this.add(change.token);
+      if (change.kind === "moved") this.glide(change.token, change.path);
+    });
+  }
+
+  /** The figures to point at, without their names. */
+  get bodies(): Object3D[] {
+    return this.group.children.flatMap((figure) => figure.children.filter((part) => !(part as Sprite).isSprite));
+  }
+
+  /** The names, which hang over other things and so shouldn't take clicks meant for them. */
+  get labels(): Object3D[] {
+    return this.group.children.flatMap((figure) => figure.children.filter((part) => (part as Sprite).isSprite));
+  }
+
+  static tokenOf(thing: Object3D): Token | undefined {
+    for (let at: Object3D | null = thing; at; at = at.parent) if (at.userData.token) return at.userData.token;
+    return undefined;
+  }
+
+  private add(token: Token): void {
+    const figure = TokensView.makeFigure(token);
+    this.figures.set(token, figure);
+    this.group.add(figure);
+    this.settle();
+  }
+
+  private glide(token: Token, path: readonly Square[]): void {
+    const line = new WalkLine(path, 0.04);
+    const figure = this.figures.get(token)!;
+    // Brisk over long distances, so nobody waits for a token to cross the room.
+    const time = Math.min(1600, 250 + line.length * 70);
+    let start: number | undefined;
+    this.gliding.set(token, line);
+    this.settle(); // whoever is left behind can spread out
+    figure.scale.setScalar(1);
+    this.board.animate((now) => {
+      if (this.gliding.get(token) !== line) return false;
+      start ??= now;
+      const t = Math.min(1, (now - start) / time);
+      const eased = t * t * (3 - 2 * t);
+      const { at, square } = line.at(eased * line.length);
+      TokensView.stand(figure, square, at);
+      if (t < 1) return true;
+      this.gliding.delete(token);
+      this.settle();
+      return false;
+    });
+  }
+
+  /** Puts every token that isn't gliding in its place, side by side where a square is shared. */
+  private settle(): void {
+    for (const [token, figure] of this.figures) {
+      if (this.gliding.has(token)) continue;
+      const { square } = token;
+      const sharing = this.game.tokensOn(square).filter((other) => !this.gliding.has(other));
+      const angle = (2 * Math.PI * sharing.indexOf(token)) / sharing.length;
+      const apart = sharing.length > 1 ? 0.45 : 0;
+      const x = square.spot.x + apart * Math.cos(angle), y = square.spot.y + apart * Math.sin(angle);
+      figure.scale.setScalar(sharing.length > 1 ? 0.75 : 1);
+      TokensView.stand(figure, square, new Vector3(x, y, WalkLine.heightOn(square, x, y) + 0.04));
+    }
+    this.board.draw();
+  }
+
+  /** Upright, with the base tilted to lie along the square. */
+  private static stand(figure: Group, { shape }: Square, at: Vector3): void {
+    figure.position.copy(at);
+    const uphill = new Vector3(-shape.slopeX, -shape.slopeY, 1).normalize();
+    figure.getObjectByName("base")!.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), uphill);
+  }
+
+  /** As wide as the counters used in the playtest: 1.1 m, and 1.8 m tall. */
+  private static makeFigure(token: Token): Group {
+    const paint = new MeshStandardMaterial({ color: token.details.color, roughness: 0.5 });
+    const disc = new Mesh(new CylinderGeometry(0.55, 0.55, 0.15, 40), paint);
+    disc.position.y = 0.075;
+    const base = new Group().add(disc);
+    base.name = "base";
+    const body = new Mesh(new CapsuleGeometry(0.28, 1.05, 8, 20), paint);
+    body.position.z = 0.98;
+    body.rotation.x = Math.PI / 2; // three.js shapes stand along Y; the scene's up is Z
+    const label = TokensView.makeLabel(token.details.name);
+    label.position.z = 2;
+    const figure = new Group().add(base, body, label);
+    figure.userData.token = token;
+    return figure;
+  }
+
+  private static makeLabel(name: string): Sprite {
+    const canvas = document.createElement("canvas");
+    const pen = canvas.getContext("2d")!;
+    const font = "600 44px system-ui, sans-serif";
+    pen.font = font;
+    canvas.width = Math.ceil(pen.measureText(name).width) + 36;
+    canvas.height = 64;
+    pen.font = font; // resizing a canvas resets it
+    pen.fillStyle = "#1d2b33e0";
+    pen.beginPath();
+    pen.roundRect(0, 0, canvas.width, canvas.height, 18);
+    pen.fill();
+    pen.fillStyle = "#ffffff";
+    pen.textBaseline = "middle";
+    pen.fillText(name, 18, 34);
+    const picture = new CanvasTexture(canvas);
+    picture.colorSpace = SRGBColorSpace;
+    const label = new Sprite(new SpriteMaterial({ map: picture, depthTest: false, sizeAttenuation: false }));
+    const height = 0.015; // the same on screen however far off: about 1/50 of the window's height
+    label.scale.set((height * canvas.width) / canvas.height, height, 1);
+    label.center.set(0.5, 0);
+    label.renderOrder = 20;
+    return label;
+  }
+}

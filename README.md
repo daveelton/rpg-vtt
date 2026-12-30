@@ -19,20 +19,21 @@ A browser-based 3D virtual tabletop: 3D rooms to look at, with the simplicity of
 node tools/cad-to-glb.mjs scenes/callindra-falls/built/main-hall.json.gz scenes/callindra-falls/rooms/main-hall
 ```
 
-## Try the prototype
+## Try it
 
 ```sh
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5180. Click a square to stand on it, and point at another to see the way there. "Botched foyer" is a deliberately bad map, made by `tools/botch-foyer.mjs`, for seeing how squares cope when a model doesn't fit the grid. `npm test` checks the squares and routes on the real rooms.
+Then open http://localhost:5180. Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. "Botched foyer" is a deliberately bad map, made by `tools/botch-foyer.mjs`, for seeing how squares cope when a model doesn't fit the grid. `npm test` checks the squares, routes and moves on the real rooms.
 
 ## How it fits together
 
 - `src/scene/SceneModel.ts` is the entrypoint: it reads a scene's `scene.json`, loads its rooms and joins them at their doors.
 - `src/squares/SquareMap.ts` is the centre of it: the squares, what each links to, and the routes between them. `SquareFinder` works them out from a model's shape.
 - `src/room/` holds one room: its model, and the questions a figure asks of its surfaces (can I stand here, can I walk or climb there).
-- `src/prototype/` is the throwaway page.
+- `src/game/Game.ts` is the state of play: the tokens, the counting rules, and every change to them. It knows nothing of the page.
+- `src/gm/GmWindow.ts` is the GM's page. It turns clicks into moves in the game, and the views beside it draw the result.
 
 To add a scene, make a folder in `scenes/` with a `scene.json` and a `rooms/` folder of converted rooms, and list it in `scenes/maps.json`.

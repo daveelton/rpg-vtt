@@ -1,0 +1,63 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { SceneModel } from "../scene/SceneModel.ts";
+import type { Square } from "../squares/SquareMap.ts";
+import { Game, type Change } from "./Game.ts";
+
+const { squares } = await SceneModel.load(new GLTFLoader(), async (path) => {
+  const bytes = await readFile(`scenes/botched-foyer/${path}`);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+});
+const at = (x: number, y: number, z = 0): Square => {
+  const square = squares.at(x, y, z);
+  assert.ok(square, `no square at ${x}, ${y}`);
+  return square;
+};
+const place = (square: Square) => square.centre.toArray().map((v) => v.toFixed(1)).join(", ");
+const details = { name: "Test", color: "#ffffff", isPlayer: true, move: 6, run: 12 };
+
+test("ranges count every second diagonal as two, and challenging moves double", () => {
+  const game = new Game(squares);
+  const options = game.optionsFor(game.add({ ...details, move: 3, run: 4 }, at(-1, 3)));
+  assert.equal(options.rangeOf(at(1, 5)), "move"); // one diagonal: 1
+  assert.equal(options.rangeOf(at(3, 7)), "move"); // two: 3
+  assert.equal(options.rangeOf(at(-1, 11)), "run"); // four straight
+  assert.equal(options.rangeOf(at(-1, 13)), "beyond");
+  const byWall = game.optionsFor(game.add({ ...details, move: 1, run: 2 }, at(3, -3)));
+  assert.equal(byWall.rangeOf(at(3, -1)), "run"); // over the wall: one square, counted twice
+});
+
+test("a token takes the easy way when it can run it, and the challenging one when it can't", () => {
+  const game = new Game(squares);
+  const runner = game.add({ ...details, run: 20 }, at(9, -7)), walker = game.add({ ...details, run: 8 }, at(9, -7));
+  assert.equal(game.optionsFor(runner).chosen(at(9, 1)).challengesTo(at(9, 1)).length, 0);
+  assert.equal(game.optionsFor(walker).chosen(at(9, 1)).challengesTo(at(9, 1)).length, 1);
+});
+
+test("any move is allowed, and undo takes moves back in order", () => {
+  const game = new Game(squares);
+  const seen: Change[] = [];
+  const token = game.add({ ...details, move: 1, run: 1 }, at(-1, 3));
+  game.watch((change) => seen.push(change));
+  const wallTop = squares.leftOut[0];
+  game.move(token, at(9, -13)); // far beyond its run
+  game.move(token, wallTop); // no way there at all
+  assert.equal(place(token.square), place(wallTop));
+  game.undo();
+  assert.equal(place(token.square), place(at(9, -13)));
+  game.undo();
+  assert.equal(place(token.square), place(at(-1, 3)));
+  assert.ok(!game.canUndo);
+  assert.equal(seen.length, 4);
+  const last = seen[3];
+  assert.ok(last.kind === "moved" && place(last.path[0]) === place(at(9, -13)));
+});
+
+test("two tokens can share a square", () => {
+  const game = new Game(squares);
+  const [a, b] = [game.add(details, at(-1, 3)), game.add(details, at(1, 3))];
+  game.move(b, a.square);
+  assert.equal(game.tokensOn(a.square).length, 2);
+});

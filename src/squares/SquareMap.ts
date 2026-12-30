@@ -59,14 +59,14 @@ export class SquareMap {
       .sort((a, b) => Math.abs(a.centre.z - z) - Math.abs(b.centre.z - z))[0];
   }
 
-  /** Groups of squares with no way between them, largest first. */
-  static groups(squares: readonly Square[]): Square[][] {
+  /** Groups of squares with no way between them, largest first. counts: which moves join two squares. */
+  static groups(squares: readonly Square[], counts: (way: FootPath) => boolean = () => true): Square[][] {
     const seen = new Set<Square>();
     const groups: Square[][] = [];
     for (const first of squares) {
       if (seen.has(first)) continue;
       const group = new Set([first]);
-      for (const square of group) for (const next of square.links.keys()) group.add(next);
+      for (const square of group) for (const [next, way] of square.links) if (counts(way)) group.add(next);
       group.forEach((square) => seen.add(square));
       groups.push([...group]);
     }
@@ -80,17 +80,19 @@ export interface CountingRules {
   everySecondDiagonalIsTwo: boolean;
   /** Passing anywhere narrower than this, in metres, is a squeeze, which makes the move challenging. */
   squeezeBelow: number;
+  /** Squares of movement that each square of a challenging move uses up. */
+  challengingCost: number;
 }
 
 /** A door is about 0.8 m wide, and nobody squeezes through a door. */
-export const USUAL_RULES: CountingRules = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75 };
+export const USUAL_RULES: CountingRules = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2 };
 
 /** A way of arriving at a square. */
 interface Arrival {
   square: Square;
   /** Whether the next diagonal is one that costs 2. */
   diagonalOwed: boolean;
-  /** What the way is judged by: its squares, with challenging moves counted twice. */
+  /** Movement used up: its squares, and the extra for challenging moves. */
   cost: number;
   challenges: readonly FootPath[];
   length: number;
@@ -141,7 +143,7 @@ export class Routes {
     return {
       square, from,
       diagonalOwed: this.rules.everySecondDiagonalIsTwo && diagonal !== from.diagonalOwed,
-      cost: from.cost + (dear ? 2 : 1) + (challenging ? 1 : 0),
+      cost: from.cost + (dear ? 2 : 1) + (challenging ? this.rules.challengingCost - 1 : 0),
       challenges: challenging ? [...from.challenges, way] : from.challenges,
       length: from.length + way.length,
     };
@@ -165,10 +167,15 @@ export class Routes {
     return [...(this.arrivals.get(square) ?? [])].sort(Routes.compare)[0];
   }
 
-  /** Squares of movement to get there, or undefined if there is no way. Challenging moves aren't counted twice. */
+  /** Squares to get there, or undefined if there is no way. Leaves out the extra for challenging moves. */
   distanceTo(square: Square): number | undefined {
     const best = this.best(square);
-    return best && best.cost - best.challenges.length;
+    return best && best.cost - best.challenges.length * (this.rules.challengingCost - 1);
+  }
+
+  /** Movement used up in getting there, with the extra for challenging moves. Infinity if there is no way. */
+  costTo(square: Square): number {
+    return this.best(square)?.cost ?? Infinity;
   }
 
   /** The challenging moves on the way there, in order. */
@@ -176,10 +183,9 @@ export class Routes {
     return this.best(square)?.challenges ?? [];
   }
 
-  /** Whether this has a better way there than the other routes do, counting challenging moves twice. */
+  /** Whether this has a cheaper way there than the other routes do. */
   beats(other: Routes, square: Square): boolean {
-    const mine = this.best(square), theirs = other.best(square);
-    return mine !== undefined && (theirs === undefined || mine.cost < theirs.cost);
+    return this.costTo(square) < other.costTo(square);
   }
 
   /** The squares walked through, from the start to the one given. Empty if there is no way. */

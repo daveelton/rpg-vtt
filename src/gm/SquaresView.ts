@@ -1,9 +1,10 @@
 import {
   BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
 } from "three";
-import { Routes, type CountingRules, type Square, type SquareMap } from "../squares/SquareMap.ts";
+import type { Options } from "../game/Game.ts";
+import type { Square, SquareMap } from "../squares/SquareMap.ts";
 
-type Look = "plain" | "selected" | "linked" | "challenging" | "leftOut";
+type Look = "plain" | "selected" | "move" | "run" | "leftOut";
 
 /** Draws a room's squares as sheets lying on its surfaces. */
 export class SquaresView {
@@ -19,15 +20,15 @@ export class SquaresView {
   private static readonly FILLS: Record<Look, MeshBasicMaterial> = {
     plain: SquaresView.fill("#ffffff", 0.1),
     selected: SquaresView.fill("#ffb000", 0.75),
-    linked: SquaresView.fill("#35d07f", 0.6),
-    challenging: SquaresView.fill("#ff6a1f", 0.65),
+    move: SquaresView.fill("#35d07f", 0.55),
+    run: SquaresView.fill("#4d9dff", 0.5),
     leftOut: SquaresView.fill("#e5383b", 0.55),
   };
   private static readonly EDGES: Record<Look, LineBasicMaterial> = {
     plain: new LineBasicMaterial({ color: "#f4f1e6", transparent: true, opacity: 0.75 }),
     selected: new LineBasicMaterial({ color: "#7a4b00" }),
-    linked: new LineBasicMaterial({ color: "#0b5c33" }),
-    challenging: new LineBasicMaterial({ color: "#7d2a00" }),
+    move: new LineBasicMaterial({ color: "#0b5c33" }),
+    run: new LineBasicMaterial({ color: "#123f78" }),
     leftOut: new LineBasicMaterial({ color: "#8c1113" }),
   };
 
@@ -42,35 +43,34 @@ export class SquaresView {
     this.map = map;
   }
 
-  /** whole: draw every square full size, even where it overhangs what is underneath. */
-  rebuild(whole: boolean, showLeftOut: boolean): void {
+  rebuild(showLeftOut: boolean): void {
     for (const { sheet, edge, inner, target } of this.bySquare.values()) {
       for (const drawn of [sheet, edge, inner, target]) drawn.geometry.dispose();
     }
     this.group.clear();
     this.bySquare.clear();
     this.targets.length = 0;
-    for (const square of this.map.squares) this.draw(square, whole, "plain");
+    for (const square of this.map.squares) this.draw(square, "plain");
     // Nobody can get to these, but a token can still be put there once they show.
-    if (showLeftOut) for (const square of this.map.leftOut) this.draw(square, whole, "leftOut");
+    if (showLeftOut) for (const square of this.map.leftOut) this.draw(square, "leftOut");
   }
 
-  highlight(selected: Square | undefined, rules: CountingRules): void {
+  /** Shades how far a token can go. Without one, clears the shading. */
+  shade(options: Options | undefined): void {
+    const leftOut = new Set(this.map.leftOut);
     for (const [square, drawn] of this.bySquare) {
-      const way = selected?.links.get(square);
-      const look: Look = square === selected ? "selected"
-        : !way ? (this.map.leftOut.includes(square) ? "leftOut" : "plain") : Routes.isChallenging(way, rules) ? "challenging" : "linked";
+      const range = options?.rangeOf(square) ?? "beyond";
+      const look: Look = square === options?.token.square ? "selected"
+        : range !== "beyond" ? range : leftOut.has(square) ? "leftOut" : "plain";
       drawn.sheet.material = SquaresView.FILLS[look];
       drawn.edge.material = SquaresView.EDGES[look];
     }
   }
 
-  private draw(square: Square, whole: boolean, look: Look): void {
-    const { shape, centre } = square;
-    const half = this.map.squareSize / 2, lift = 0.03;
-    const [x0, x1, y0, y1] = whole
-      ? [centre.x - half, centre.x + half, centre.y - half, centre.y + half]
-      : [shape.minX, shape.maxX, shape.minY, shape.maxY];
+  private draw(square: Square, look: Look): void {
+    const { shape } = square;
+    const { minX: x0, maxX: x1, minY: y0, maxY: y1 } = shape;
+    const lift = 0.03;
     const outline = (inset: number) => new Float32BufferAttribute([[x0 + inset, y0 + inset], [x1 - inset, y0 + inset], [x1 - inset, y1 - inset], [x0 + inset, y1 - inset]]
       .flatMap(([x, y]) => [x, y, shape.base + shape.slopeX * x + shape.slopeY * y + lift]), 3);
     const position = outline(0.05);
