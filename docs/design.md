@@ -68,7 +68,7 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square. Doors where rooms join always stand open. Others, such as the lifts and the passages' fire doors, are drawn shut but stop nobody. None can be worked.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
-- The two halves of the staff passages are painted on grids 0.8 m apart. A room has one grid, so on the left the squares don't match the tiles. It can be played; whether to accept it or mend the model is for the user to decide.
+- The two halves of the staff passages are painted on grids 0.8 m apart. A room has one grid, so on the left the squares don't match the tiles. The halves don't connect, so making them two rooms would mend it.
 - Where rooms sit, which doors meet, and how much floor is missing between them are all written in `scene.json` by hand. How that should work when users add rooms themselves is left until there is a case to try.
 
 ## Checking that it works
