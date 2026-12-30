@@ -1,49 +1,52 @@
 # rpg-vtt
 
-A browser-based 3D virtual tabletop: 3D rooms to look at, with the simplicity of moving tokens on a 2D grid. It is for any game and any scene. "Callindra Falls", from a SWADE game, is the first test case.
+A 3D tabletop for running a roleplaying game round a TV. The GM moves tokens around 3D rooms with a click, and the players see only what the GM shows them. It is for any scene and any rule set.
 
-**Start with [docs/design.md](docs/design.md)** for how it works and why. [docs/session-log.md](docs/session-log.md) has the user's decisions, and the conversation the project began with.
+![The GM's window, with all five rooms of Callindra Falls](docs/images/gm-window.png)
 
-## What is here
+It is early days: made for one computer with a TV as a second screen, and tried on a Mac so far. "Callindra Falls" is an example to explore. Adding maps of your own is possible but fiddly, and is what comes next.
 
-- `docs/design.md`: how it works, and why
-- `docs/session-log.md`: the user's decisions, and the first conversation
-- `docs/making-rooms.md`: the starting point for anyone making a room, with a page each for 3D Builds and for the file format
-- `tools/cad-to-glb.mjs`: converts a room export to GLB plus metadata (Node only, no packages)
-- `scenes/callindra-falls/scene.json`: where the rooms sit, and which doors meet
-- `scenes/callindra-falls/rooms/`: converted rooms, a `.glb` and a `.json` each
-- `scenes/callindra-falls/built/`: the 3D Builds exports that the converter reads
-- `scenes/callindra-falls/source/`: copies of the original Partdown (CAD text) files, for reference
+## Get it running
 
-## Convert a room again
-
-```sh
-node tools/cad-to-glb.mjs scenes/callindra-falls/built/main-hall.json.gz scenes/callindra-falls/rooms/main-hall
-```
-
-## Try it
+You need [Node.js](https://nodejs.org) 22.18 or newer. In the project's folder:
 
 ```sh
 npm install
 npm run dev
 ```
 
-Then open http://localhost:5180. To keep it running in the background, start it with `tmux new-session -d -s rpg-vtt 'npm run dev'` instead, and stop it with `tmux kill-session -t rpg-vtt`.
+Then open http://localhost:5180. The first map takes several seconds to load.
 
-Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. "Open players' window" opens a clean view in a new tab, to drag out and put on a TV: it shows only what has been shown to the players. It has its own view, moved with the mouse. "Snap players' view to this one" makes it match yours, and "Centre players' view on visible rooms" fits in everything they can see. The TV has to be a second display, not a mirror of this one.
+If you use Claude Code, you can point it at this repository and ask it to do this for you.
 
-Each map's game is kept in the browser as you play. "This game" saves it to a file, opens one, or starts again.
+## Things to try
 
-"Botched foyer" is a deliberately bad map, made by `tools/botch-foyer.mjs`, for seeing how squares cope when a model doesn't fit the grid. `npm test` checks the squares, routes and moves on the real rooms.
+1. **Look around.** Drag to turn, right-drag to move, scroll to zoom. Try "From above", and "Cut away above" to see under the galleries.
+2. **Move a token.** Click one: green squares are within its move, blue within its run. Point at a square to see the way there, then click to go. Nothing is out of bounds, and Undo takes it back.
+3. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered.
+4. **Show the players a room.** Everything starts hidden. Click "Open players' window", drag the tab to a window of its own, then tick rooms under "Player view".
+5. **Hide an ambush.** The players don't see the guards until you tick "Players see tokens", and you can hide any one of them.
+6. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.
 
-## How it fits together
+The game is kept in your browser as you play. "This game" saves it to a file, opens one, or starts again.
 
-- `src/scene/SceneModel.ts` is the entrypoint: it reads a scene's `scene.json`, loads its rooms and joins them at their doors.
-- `src/squares/SquareMap.ts` is the centre of it: the squares, what each links to, and the routes between them. `SquareFinder` works them out from a model's shape.
-- `src/room/` holds one room: its model, and the questions a figure asks of its surfaces (can I stand here, can I walk or climb there).
-- `src/game/Game.ts` is the state of play: the tokens, the counting rules, what the players may see, and every change to them. It knows nothing of the page.
-- `src/gm/GmWindow.ts` is the GM's page, and `src/players/PlayersWindow.ts` the players'. Both draw the board with the views in `src/board/`.
+For a real game the TV has to be a second display, not a mirror of the GM's screen. Double-click the players' window for full screen.
 
-[docs/design.md](docs/design.md) explains how these work and why.
+## Finding your way around
 
-To add a scene, make a folder for it in `scenes/` and list it in `scenes/maps.json`. [docs/room-files.md](docs/room-files.md) says what goes in it.
+- [docs/design.md](docs/design.md): how it works, and why. Start here to change anything.
+- [docs/making-rooms.md](docs/making-rooms.md): what a room needs, for anyone making one, with a page each for Claude using 3D Builds and for the file format.
+- [docs/session-log.md](docs/session-log.md): what was decided along the way.
+- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both.
+- `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
+- `npm test` checks the squares, routes and rules on the real rooms.
+
+To convert a room exported from 3D Builds:
+
+```sh
+node tools/cad-to-glb.mjs scenes/callindra-falls/built/main-hall.json.gz scenes/callindra-falls/rooms/main-hall
+```
+
+## Licence
+
+[MIT](LICENSE).

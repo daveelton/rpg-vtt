@@ -1,6 +1,8 @@
 {
   "name": "rpg-vtt",
   "private": true,
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
   "version": "0.0.0",
   "type": "module",
   "scripts": {

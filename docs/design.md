@@ -1,6 +1,6 @@
 # How rpg-vtt works, and why
 
-The user's decisions, and the conversation behind the first of them, are in [session-log.md](session-log.md). This describes what has been built on them.
+The user's decisions are in [session-log.md](session-log.md). This describes what has been built on them.
 
 ## What it is, and isn't
 
