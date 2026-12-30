@@ -4,7 +4,7 @@ A 3D tabletop for running a roleplaying game round a TV. The GM moves tokens aro
 
 ![The GM's window, with all five rooms of Callindra Falls](docs/images/gm-window.png)
 
-It is early days: made for one computer with a TV as a second screen, and tried on a Mac so far. "Callindra Falls" is an example to explore. Adding maps of your own is possible but fiddly, and is what comes next.
+It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. "Callindra Falls" is an example to explore. Adding maps of your own is possible but fiddly, and is what comes next.
 
 ## Get it running
 
@@ -16,6 +16,8 @@ npm run dev
 ```
 
 Then open http://localhost:5180. The first map takes several seconds to load.
+
+**On Windows,** if PowerShell says that running scripts is disabled, type `npm.cmd` in place of `npm`.
 
 If you use Claude Code, you can point it at this repository and ask it to do this for you.
 
@@ -30,7 +32,7 @@ If you use Claude Code, you can point it at this repository and ask it to do thi
 
 The game is kept in your browser as you play. "This game" saves it to a file, opens one, or starts again.
 
-For a real game the TV has to be a second display, not a mirror of the GM's screen. Double-click the players' window for full screen.
+For a real game the TV has to be a second display, not a mirror of the GM's screen. On Windows, press Windows+P and choose Extend. Double-click the players' window for full screen.
 
 ## Finding your way around
 
