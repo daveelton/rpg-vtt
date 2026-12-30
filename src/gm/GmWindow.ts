@@ -3,11 +3,13 @@ import type { Options } from "../game/Options.ts";
 import type { Token } from "../game/Token.ts";
 import { MapList, type MapChoice } from "../scene/MapList.ts";
 import type { Square } from "../squares/SquareMap.ts";
-import { BoardView } from "../board/BoardView.ts";
+import { BoardView, type BoardPose } from "../board/BoardView.ts";
+import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
 import { SquaresView } from "../board/SquaresView.ts";
+import { SavedGames, type SavedGame } from "./SavedGames.ts";
 import { StarterTokens } from "./StarterTokens.ts";
 import { TokensView } from "../board/TokensView.ts";
 import { WaysView } from "../board/WaysView.ts";
@@ -27,6 +29,11 @@ export class GmWindow {
   private readonly panels = document.querySelector<HTMLElement>("#panels")!;
   private readonly topDown = document.querySelector<HTMLInputElement>("#top-down")!;
   private readonly cut = document.querySelector<HTMLInputElement>("#cut")!;
+  private maps: readonly MapChoice[] = [];
+  /** The map whose game is being kept. None while one is being opened. */
+  private map?: MapChoice;
+  private saving?: ReturnType<typeof setTimeout>;
+  private gamePanel?: GamePanel;
   private game?: Game;
   private squares?: SquaresView;
   private tokens?: TokensView;
@@ -40,13 +47,17 @@ export class GmWindow {
   async start(): Promise<void> {
     document.body.prepend(this.board.canvas);
     this.listen();
-    const maps = await MapList.fetch();
-    this.mapChoice.append(...maps.map((map) => new Option(map.title)));
-    this.mapChoice.addEventListener("change", () => void this.open(maps[this.mapChoice.selectedIndex]));
-    await this.open(maps[0]);
+    this.maps = await MapList.fetch();
+    this.mapChoice.append(...this.maps.map((map) => new Option(map.title)));
+    this.mapChoice.addEventListener("change", () => void this.open(this.maps[this.mapChoice.selectedIndex]));
+    await this.open(SavedGames.lastMap(this.maps));
   }
 
-  private async open(map: MapChoice): Promise<void> {
+  /** Opens a map with the game given, or the one kept for it, or a new one. */
+  private async open(map: MapChoice, given?: SavedGame): Promise<void> {
+    this.save();
+    this.map = undefined;
+    this.mapChoice.selectedIndex = this.maps.indexOf(map);
     this.status.textContent = "Loading and finding squares…";
     this.mapChoice.disabled = true;
     this.pickUp(undefined);
@@ -59,16 +70,31 @@ export class GmWindow {
       this.tokens = new TokensView(game, this.board);
       this.board.show(place);
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
-      new StarterTokens(place.squares, game.rules).addTo(game);
+      const saved = given ?? SavedGames.find(map);
+      const displaced = saved ? game.match(saved.game) : [];
+      if (!saved) new StarterTokens(place.squares, game.rules).addTo(game);
+      this.squares.hatch(game.hardGround);
+      this.gamePanel = new GamePanel({
+        save: () => SavedGames.download(this.saved!),
+        open: (text) => this.openFile(text),
+        restart: () => this.restart(),
+      });
+      if (displaced.length > 0) {
+        const names = displaced.map(({ details }) => details.name).join(", ");
+        this.gamePanel.tell(`The map has changed since this was saved. Moved to the nearest square: ${names}.`);
+      }
       this.tokensPanel = new TokensPanel(game, () => this.startPlacing());
       const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
       this.roomsPanel = new RoomsPanel(game, place.titles);
-      this.panels.replaceChildren(this.tokensPanel.element, this.roomsPanel.element, rules.element);
+      this.panels.replaceChildren(this.tokensPanel.element, this.roomsPanel.element, rules.element, this.gamePanel.element);
       game.watch((change) => this.follow(change));
       this.setCutRange(place.squares.squares);
+      if (saved) this.lookAs(saved.pose);
       this.refresh();
       this.describe();
       this.players.open(map, game);
+      this.map = map;
+      this.saveSoon();
     } catch (error) {
       this.status.textContent = `Something went wrong: ${(error as Error).message}`;
     } finally {
@@ -76,7 +102,57 @@ export class GmWindow {
     }
   }
 
+  /** The game as it stands, ready to be put away. */
+  private get saved(): SavedGame | undefined {
+    if (!this.map || !this.game) return undefined;
+    return { version: 1, savedAt: new Date().toISOString(), map: this.map, game: this.game.copy(), pose: this.board.pose };
+  }
+
+  /** Keeps the game shortly, once things have stopped changing for a moment. */
+  private saveSoon(): void {
+    clearTimeout(this.saving);
+    this.saving = setTimeout(() => this.save(), 400);
+  }
+
+  private save(): void {
+    clearTimeout(this.saving);
+    const { saved } = this;
+    if (!saved) return;
+    try {
+      SavedGames.keep(saved);
+    } catch {
+      this.gamePanel?.tell("This browser won’t keep the game. Save it to a file before you close the window.");
+    }
+  }
+
+  private openFile(text: string): void {
+    try {
+      const saved = SavedGames.read(text);
+      const map = this.maps.find((m) => MapList.key(m) === MapList.key(saved.map));
+      if (!map) throw new Error(`there is no map called “${saved.map.title}” here`);
+      void this.open(map, saved);
+    } catch (error) {
+      this.gamePanel?.tell(`Couldn’t open it: ${(error as Error).message}.`);
+    }
+  }
+
+  private restart(): void {
+    const map = this.map!;
+    this.map = undefined; // so that the old game isn't kept again on the way out
+    SavedGames.forget(map);
+    void this.open(map);
+  }
+
+  /** Looks where the GM was looking when a game was put away, and sets the controls to match. */
+  private lookAs(pose: BoardPose): void {
+    this.topDown.checked = pose.fromAbove;
+    if (pose.cut !== null) this.cut.value = String(pose.cut);
+    this.board.follow(pose, false);
+  }
+
   private listen(): void {
+    this.board.watchPose(() => this.saveSoon());
+    addEventListener("pagehide", () => this.save());
     const { canvas } = this.board;
     let down = { x: 0, y: 0 };
     canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
@@ -159,6 +235,7 @@ export class GmWindow {
   }
 
   private follow(change: Change): void {
+    this.saveSoon();
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
     if (change.kind === "visibility") this.roomsPanel!.refresh();

@@ -41,8 +41,7 @@ export class BoardView {
   private readonly animations = new Set<(now: number) => boolean>();
   /** Told when things of a fixed size on screen need resizing. */
   onZoom?: (labelScale: number, fromAbove: boolean) => void;
-  /** Told where the board is being looked at from, once for each picture in which that changes. */
-  onPose?: (pose: BoardPose) => void;
+  private readonly poseWatchers: ((pose: BoardPose) => void)[] = [];
   private poseChanged = false;
   private readonly canSteer: boolean;
   /** The pose being moved towards, when following another window. */
@@ -90,6 +89,11 @@ export class BoardView {
       this.topCamera.updateProjectionMatrix();
     }
     this.cutAbove(this.cut.constant);
+  }
+
+  /** Tells where the board is being looked at from, once for each picture in which that changes. */
+  watchPose(watcher: (pose: BoardPose) => void): void {
+    this.poseWatchers.push(watcher);
   }
 
   get pose(): BoardPose {
@@ -240,7 +244,7 @@ export class BoardView {
       this.renderer.render(this.scene, this.fromAbove ? this.topCamera : this.camera);
       if (this.poseChanged) {
         this.poseChanged = false;
-        this.onPose?.(this.pose);
+        for (const watcher of this.poseWatchers) watcher(this.pose);
       }
       if (this.animations.size > 0) this.draw();
     });

@@ -17,7 +17,7 @@ export class PlayersFeed {
 
   constructor(board: BoardView) {
     this.board = board;
-    board.onPose = (pose) => { if (!this.frozenAt) this.link.send({ kind: "pose", pose }); };
+    board.watchPose((pose) => { if (!this.frozenAt) this.link.send({ kind: "pose", pose }); });
   }
 
   /** Call once a game is ready to be seen. */
