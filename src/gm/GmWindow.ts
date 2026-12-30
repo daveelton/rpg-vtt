@@ -2,12 +2,14 @@ import { Game, type Change } from "../game/Game.ts";
 import type { Options } from "../game/Options.ts";
 import type { Token } from "../game/Token.ts";
 import { MapList, type MapChoice } from "../scene/MapList.ts";
+import type { Marker } from "../scene/Marker.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { BoardView, type BoardPose } from "../board/BoardView.ts";
 import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
+import { MarkersView } from "../board/MarkersView.ts";
 import { OutlinesView } from "../board/OutlinesView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
 import { SavedGames, type SavedGame } from "./SavedGames.ts";
@@ -41,6 +43,8 @@ export class GmWindow {
   private outlines?: OutlinesView;
   private tokensPanel?: TokensPanel;
   private roomsPanel?: RoomsPanel;
+  /** The map's suggestions for tokens. */
+  private markersView?: MarkersView;
   /** What the token in hand could do. Nothing, when none is picked up. */
   private inHand?: Options;
   /** Whether the next square clicked gets a new token. */
@@ -60,22 +64,26 @@ export class GmWindow {
     this.save();
     this.map = undefined;
     this.mapChoice.selectedIndex = this.maps.indexOf(map);
-    this.status.textContent = "Loading and finding squares…";
     this.mapChoice.disabled = true;
     this.pickUp(undefined);
+    this.status.textContent = "Loading…";
     try {
-      const place = await MapList.open(map);
+      const place = await MapList.open(map, (title, done, all) => {
+        this.status.textContent = `Loading ${title} (${done + 1} of ${all}). The page can’t respond until it’s done.`;
+      });
+      const markers = await MapList.markers(map, place);
       const game = new Game(place.squares);
       this.game = game;
+      this.board.show(place);
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
       this.tokens = new TokensView(game, this.board);
-      this.board.show(place);
+      this.markersView = new MarkersView(markers, this.board);
       this.outlines = new OutlinesView(place);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.outlines.group);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.outlines.group, this.markersView.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
-      if (!saved) new StarterTokens(place.squares, game.rules).addTo(game);
+      if (!saved) new StarterTokens(place.squares, game.rules).addTo(game, markers.length === 0);
       this.squares.hatch(game.hardGround);
       this.gamePanel = new GamePanel({
         save: () => SavedGames.download(this.saved!),
@@ -86,7 +94,7 @@ export class GmWindow {
         const names = displaced.map(({ details }) => details.name).join(", ");
         this.gamePanel.tell(`The map has changed since this was saved. Moved to the nearest square: ${names}.`);
       }
-      this.tokensPanel = new TokensPanel(game, () => this.startPlacing());
+      this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh());
       const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
       this.roomsPanel = new RoomsPanel(game, place.titles);
       this.panels.replaceChildren(this.tokensPanel.element, this.roomsPanel.element, rules.element, this.gamePanel.element);
@@ -171,6 +179,7 @@ export class GmWindow {
       if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); this.undo(); }
     });
     this.asPlayers.addEventListener("change", () => { this.pickUp(undefined); this.refresh(); });
+    document.querySelector("#centre")!.addEventListener("click", () => this.players.centre());
     document.querySelector("#snap")!.addEventListener("click", () => this.players.snap());
     document.querySelector("#open-players")!.addEventListener("click", () => open("/players.html", "rpg-vtt players"));
     this.undoButton.addEventListener("click", () => this.undo());
@@ -180,13 +189,16 @@ export class GmWindow {
   }
 
   private click(e: MouseEvent): void {
-    const { token, square } = this.under(e);
-    if (this.marking.checked) {
+    const { token, square, marker } = this.under(e);
+    if (marker) this.useMarker(marker);
+    else if (this.marking.checked) {
       if (square) this.game!.toggleHardGround(square);
     } else if (this.placing) {
       if (square) this.placeNew(square);
-    } else if (token) this.pickUp(token === this.inHand?.token ? undefined : token);
-    else if (square && this.inHand) {
+    } else if (token) {
+      this.pickUp(token === this.inHand?.token ? undefined : token);
+      this.tokensPanel!.reveal(token);
+    } else if (square && this.inHand) {
       const { token: mover } = this.inHand;
       this.pickUp(undefined); // let go, so that a stray click can't move it again
       this.game!.move(mover, square);
@@ -201,11 +213,19 @@ export class GmWindow {
 
   private placeNew(square: Square): void {
     this.placing = false;
+    const token = this.game!.add({ name: this.game!.freeName("New token"), color: this.nextColor(), isPlayer: false }, square);
+    this.tokensPanel!.show(token, true);
+  }
+
+  /** Makes a token from a marker, as often as is wanted. It starts hidden, as the players shouldn't learn of it by accident. */
+  private useMarker({ name, square }: Marker): void {
+    this.game!.add({ name: this.game!.freeName(name), color: this.nextColor(), isPlayer: false, hidden: true }, square);
+  }
+
+  private nextColor(): string {
     const colors = ["#c8322b", "#2f6fd0", "#e0a21b", "#2f9e5b", "#7a5aa6", "#d9629b", "#4b4f57", "#1f8f99"];
     const used = this.game!.tokens.map((t) => t.details.color);
-    const color = colors.find((c) => !used.includes(c)) ?? colors[used.length % colors.length];
-    const token = this.game!.add({ name: "New token", color, isPlayer: false }, square);
-    this.tokensPanel!.show(token, true);
+    return colors.find((c) => !used.includes(c)) ?? colors[used.length % colors.length];
   }
 
   /** Puts down whatever is going on: a token in hand, placing, or marking. */
@@ -257,6 +277,12 @@ export class GmWindow {
       const isShown = (token: Token) => token.square.spot.z < height && (asPlayers ? game.playersSee(token) : inView(token.square.rooms));
       this.squares!.filter((square) => square.spot.z < height && inView(square.rooms));
       this.tokens!.filter(isShown);
+      // Names show on the board while they are in view in the list. Each gives way to a token standing on it.
+      this.markersView!.filter((marker) => {
+        const { square } = marker;
+        return !asPlayers && this.tokensPanel!.isListed(marker) && square.spot.z < height && inView(square.rooms)
+          && game.tokensOn(square).length === 0;
+      });
       this.tokens!.fade((token) => !game.playersSee(token));
       this.outlines!.show((rooms) => (asPlayers || inView(rooms) ? "none" : game.playersSeeAny(rooms) ? "seen" : "unseen"));
       this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : game.playersSeeAny(rooms) ? "plain" : "dark"));
@@ -268,10 +294,13 @@ export class GmWindow {
     this.pickUp(this.inHand?.token);
   }
 
-  private under(e: MouseEvent): { token?: Token; square?: Square } {
+  private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker } {
     if (!this.squares || !this.tokens) return {};
     const onlySquares = this.marking.checked || this.placing;
     if (onlySquares) return { square: this.board.under(e, this.squares.targets)?.userData.square };
+    // Markers can only be clicked with nothing in hand, or they would get in the way of choosing a square.
+    const marker = this.inHand ? undefined : this.board.under(e, this.markersView!.targets)?.userData.marker;
+    if (marker) return { marker };
     const thing = this.board.under(e, [...this.tokens.bodies, ...this.squares.targets]);
     const token = thing && TokensView.tokenOf(thing);
     if (token) return { token };
@@ -281,8 +310,8 @@ export class GmWindow {
   }
 
   private pointAt(e: MouseEvent): void {
-    const { token, square } = this.under(e);
-    this.board.canvas.style.cursor = token || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
+    const { token, square, marker } = this.under(e);
+    this.board.canvas.style.cursor = token || marker || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
     this.describe(token ? undefined : square);
   }
 

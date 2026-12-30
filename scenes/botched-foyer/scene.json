@@ -10,5 +10,6 @@
       ]
     }
   },
-  "joins": []
+  "joins": [],
+  "markers": "markers.json"
 }

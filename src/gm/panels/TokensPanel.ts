@@ -1,8 +1,9 @@
 import type { Game } from "../../game/Game.ts";
 import type { Token } from "../../game/Token.ts";
+import type { Marker } from "../../scene/Marker.ts";
 import { Html } from "../../page/Html.ts";
 
-/** The list of tokens, and a form for the one being changed. */
+/** The list of tokens, a form for the one being changed, and a drop-down of those the map suggests. */
 export class TokensPanel {
   readonly element: HTMLElement;
   private readonly game: Game;
@@ -14,10 +15,18 @@ export class TokensPanel {
   private readonly move = Html.squares("Move", (move) => this.edit({ move }));
   private readonly run = Html.squares("Run", (run) => this.edit({ run }));
   private editing?: Token;
+  /** The folding sections each room's map tokens are in, outermost first. */
+  private readonly mapSections = new Map<string, HTMLDetailsElement[]>();
 
-  /** onAdd: starts placing a new token. */
-  constructor(game: Game, onAdd: () => void) {
+  /** titles: what the rooms are called. onNew: starts placing a new token. onUse: makes a token from a marker. onFold: told when map tokens are folded away or opened. */
+  constructor(
+    game: Game, titles: ReadonlyMap<string, string>, onNew: () => void, markers: readonly Marker[], onUse: (marker: Marker) => void, onFold: () => void,
+  ) {
     this.game = game;
+    const add = Html.button("+", onNew);
+    add.className = "plus";
+    add.title = "Add a new token";
+    add.ariaLabel = add.title;
     this.name.oninput = () => this.edit({ name: this.name.value.trim() || "Unnamed" });
     this.color.oninput = () => this.edit({ color: this.color.value });
     this.form = Html.make("fieldset", { hidden: true },
@@ -27,9 +36,19 @@ export class TokensPanel {
       Html.make("div", { className: "row" },
         Html.button("Remove", () => { if (this.editing) this.game.remove(this.editing); }),
         Html.button("Done", () => this.show(undefined))));
-    this.element = Html.make("details", { open: true },
-      Html.make("summary", {}, "Tokens"), this.list, Html.button("Add token", onAdd), this.form);
+    // The button lies over the heading, not in it, so that clicking it doesn't fold the list away.
+    const tokens = Html.make("details", { open: true }, Html.make("summary", {}, "Tokens"), this.list, this.form);
+    if (markers.length > 0) tokens.append(this.mapTokens(tokens, markers, titles, onUse));
+    for (const section of new Set([...this.mapSections.values()].flat())) section.addEventListener("toggle", onFold);
+    this.element = Html.make("div", { className: "section" }, add, tokens);
     this.refresh();
+  }
+
+  /** Opens the form on a token picked on the board, unfolding the list and scrolling to it if need be. */
+  reveal(token: Token): void {
+    this.element.querySelector("details")!.open = true;
+    this.show(token);
+    this.form.scrollIntoView({ block: "nearest" });
   }
 
   /** Opens the form on a token. isNew: with its name ready to be typed over. */
@@ -46,6 +65,31 @@ export class TokensPanel {
       if (isNew) this.name.select();
     }
     this.refresh();
+  }
+
+  /** Whether a marker is in view in the list, with nothing it is under folded away. */
+  isListed({ square }: Marker): boolean {
+    return this.mapSections.get(square.rooms[0])?.every((section) => section.open) ?? false;
+  }
+
+  /** The map's suggestions under their rooms, each of which can be added any number of times. Folded away to begin with. */
+  private mapTokens(
+    tokens: HTMLDetailsElement, markers: readonly Marker[], titles: ReadonlyMap<string, string>, onUse: (marker: Marker) => void,
+  ): HTMLElement {
+    const row = (marker: Marker) => {
+      const button = Html.button("Add", () => onUse(marker));
+      button.className = "hide";
+      button.ariaLabel = `Add ${marker.name}`;
+      return Html.make("li", {}, Html.make("span", { className: "name", title: marker.name }, marker.name), button);
+    };
+    const all = Html.make("details", { className: "tree" }, Html.make("summary", {}, "Map tokens"));
+    for (const [room, inRoom] of Map.groupBy(markers, ({ square }) => square.rooms[0])) {
+      const section = Html.make("details", { open: true },
+        Html.make("summary", {}, titles.get(room) ?? room), Html.make("ul", {}, ...inRoom.map(row)));
+      all.append(section);
+      this.mapSections.set(room, [tokens, all, section]);
+    }
+    return all;
   }
 
   /** After a change in the game. Leaves the form alone, as someone may be typing in it. */
@@ -68,7 +112,9 @@ export class TokensPanel {
     button.className = "token";
     button.title = `Change ${name}`;
     button.setAttribute("aria-pressed", String(token === this.editing));
-    button.append(swatch, Html.make("span", { className: "name" }, name), Html.make("small", { title: "move / run" }, `${move} / ${run}`));
+    // A number at the end stays in view when a long name is cut short, or a crowd would all look alike.
+    const [, words, number] = /^(.*?)( \d+)?$/.exec(name)!;
+    button.append(swatch, Html.make("span", { className: "name" }, words), ...(number ? [Html.make("span", {}, number.trim())] : []), Html.make("small", { title: "move / run" }, `${move} / ${run}`));
     const { hidden = false } = token.details;
     const hide = Html.button(hidden ? "Show" : "Hide", () => this.game.edit(token, { hidden: !hidden }));
     hide.className = "hide";

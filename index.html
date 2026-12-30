@@ -26,11 +26,19 @@
   ul { list-style: none; margin: 0 0 6px; padding: 0; }
   li { display: flex; align-items: center; gap: 4px; }
   fieldset { border: 1px solid #c3ced3; border-radius: 6px; margin: 8px 0 0; padding: 4px 10px 10px; }
+  .section { position: relative; }
+  .plus { position: absolute; top: 4px; right: 0; width: 26px; padding: 0; line-height: 22px; font-weight: 600; cursor: pointer; }
+  .tree summary { font-weight: 500; padding: 2px 0; }
+  .tree details { padding: 0 0 2px 12px; }
+  .tree details summary { color: #51636c; }
+  .tree ul { margin: 0; padding-left: 18px; }
+  .tree li { padding: 2px 0; }
+  .tree .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .column { display: grid; gap: 6px; margin-top: 8px; }
   .row { display: flex; justify-content: space-between; margin-top: 8px; }
   .key { display: inline-block; width: 1.6em; height: 0.35em; border-radius: 2px; vertical-align: middle; }
   .swatch { flex: none; width: 0.9em; height: 0.9em; border-radius: 50%; }
-  .token { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; text-align: left; cursor: pointer; }
+  .token { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; text-align: left; cursor: pointer; }
   .hide { flex: none; padding: 0 6px; font-size: 13px; }
   li.hidden .token { opacity: 0.5; }
   table { width: 100%; border-collapse: collapse; }
@@ -40,7 +48,8 @@
   tbody tr:nth-child(1):not(:only-child) > * { border-bottom: 1px solid #c3ced3; }
   .token:hover { background: #e8eef0; }
   .token[aria-pressed=true] { background: #d5e3e8; }
-  .token .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .token small { margin-left: auto; flex: none; }
+  .token .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 </head>
 <body>
@@ -53,6 +62,7 @@
   <label><input type="checkbox" id="as-players"> See as players</label>
   <button type="button" id="open-players">Open players’ window</button>
   <button type="button" id="snap">Snap players’ view to this one</button>
+  <button type="button" id="centre">Centre players’ view on visible rooms</button>
 </form>
 <aside id="panels"></aside>
 <output id="status">Loading…</output>

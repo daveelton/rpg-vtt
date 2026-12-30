@@ -158,3 +158,12 @@ test("a token saved where there is no longer a square goes to the nearest, and i
   assert.equal(twin.match(copy).length, 1);
   assert.equal(place(twin.tokens[0].square), place(at(-1, 3)));
 });
+
+test("a name already in play gets the next free number", () => {
+  const game = new Game(squares);
+  const add = () => game.add({ name: game.freeName("Guard"), color: "#ffffff", isPlayer: false }, at(-1, 3));
+  const [first] = [add(), add(), add()];
+  assert.deepEqual(game.tokens.map((t) => t.details.name), ["Guard", "Guard 2", "Guard 3"]);
+  game.remove(first);
+  assert.equal(add().details.name, "Guard");
+});

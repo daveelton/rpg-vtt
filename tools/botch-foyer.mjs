@@ -70,6 +70,13 @@ mkdirSync("scenes/botched-foyer/rooms", { recursive: true });
 writeFileSync(`${to}.glb`, Buffer.concat([words(0x46546c67, 2, 28 + json.length + bin.length, json.length, 0x4e4f534a), json, words(bin.length, 0x004e4942), bin]));
 writeFileSync(`${to}.json`, JSON.stringify({ ...JSON.parse(readFileSync(`${from}.json`, "utf8")), room: "botched-foyer", model: "foyer.glb" }, null, 2) + "\n");
 writeFileSync("scenes/botched-foyer/scene.json", JSON.stringify({
-  scene: "Botched foyer", rooms: { foyer: { title: "Botched foyer", placement: [0, 0, 0] } }, joins: [],
+  scene: "Botched foyer", rooms: { foyer: { title: "Botched foyer", placement: [0, 0, 0] } }, joins: [], markers: "markers.json",
+}, null, 2) + "\n");
+writeFileSync("scenes/botched-foyer/markers.json", JSON.stringify({
+  foyer: [
+    { name: "Guard at the gap", at: [1, 1, 0] },
+    { name: "Guard on the stairs", at: [-9, 13, 4.9] },
+    { name: "Lurker behind the desk", at: [-11, -7, 0] },
+  ],
 }, null, 2) + "\n");
 console.log(`Wrote ${to}.glb and .json, and its scene.json`);

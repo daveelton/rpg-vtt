@@ -22,6 +22,8 @@ export class PlayersWindow {
   private squares?: SquaresView;
   private tokens?: TokensView;
   private cut = Infinity;
+  /** Whether the view is still to be set: to the first rooms shown, unless the GM snaps it first. */
+  private isViewUnset = true;
   private held?: HeldToken;
   /** Tokens on their way out of sight. They stay until they get there. */
   private readonly leaving = new Set<number>();
@@ -50,6 +52,9 @@ export class PlayersWindow {
     } else if (message.kind === "held") {
       this.held = message.held;
       this.showHeld();
+    } else if (message.kind === "centre") {
+      const { game } = this;
+      this.board.frame((rooms) => game.playersSeeAny(rooms), true);
     } else this.lookAs(message.pose, true);
   }
 
@@ -66,12 +71,13 @@ export class PlayersWindow {
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
       const game = new Game(place.squares);
+      this.board.show(place);
       this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS);
       this.tokens.onStill = ({ id }) => this.goneFromSight(id);
-      this.board.show(place);
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
       this.game = game;
       this.link.send({ kind: "hello" }); // things may have changed while this was loading
+      this.isViewUnset = true;
       this.cut = Infinity;
       this.board.cutAbove(Infinity);
       if (message.pose) this.lookAs(message.pose, false);
@@ -91,6 +97,7 @@ export class PlayersWindow {
   }
 
   private lookAs(pose: BoardPose, smoothly: boolean): void {
+    this.isViewUnset = false;
     this.board.lookAs(pose, smoothly);
     const cut = pose.cut ?? Infinity;
     if (cut !== this.cut) {
@@ -106,7 +113,12 @@ export class PlayersWindow {
     this.squares!.filter((square) => square.spot.z < this.cut && game.playersSeeAny(square.rooms));
     this.tokens!.filter((token) => token.square.spot.z < this.cut);
     this.board.lightRooms((rooms) => (game.playersSeeAny(rooms) ? "plain" : "gone"));
-    this.say(game.squares.squares.some(({ rooms }) => game.playersSeeAny(rooms)) ? "" : "Waiting for the GM to show a room");
+    const isAnyShown = game.squares.squares.some(({ rooms }) => game.playersSeeAny(rooms));
+    this.say(isAnyShown ? "" : "Waiting for the GM to show a room");
+    if (isAnyShown && this.isViewUnset) {
+      this.isViewUnset = false;
+      this.board.frame((rooms) => game.playersSeeAny(rooms));
+    }
     this.showHeld();
   }
 

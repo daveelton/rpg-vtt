@@ -43,14 +43,16 @@ All of this is read when the page loads, so adding a scene needs no change to th
 
 Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
-Rooms come from 3D Builds through `tools/cad-to-glb.mjs`. The originals are not to be changed.
+So far, rooms come from 3D Builds through `tools/cad-to-glb.mjs`. [making-rooms.md](making-rooms.md) is the starting point for anyone making one. It leads to a page for Claude sessions using 3D Builds, or to the file format for anyone else. They are kept short on purpose: they say only what the app needs, so as not to fight 3D Builds' own instructions as those change, and grow only when a room comes back wrong.
+
+A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 
 ## The game and its windows
 
 `Game` is the state of play: tokens, rules, marked squares, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
 
 - **The GM's window** (`GmWindow`) turns clicks into moves and has the panels.
-- **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and its own camera, moved with the mouse. A button in the GM's window snaps it to the GM's view, cut away in the same place. It doesn't follow the GM by itself: that was tried, and it gave away what the GM was up to.
+- **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and its own camera, moved with the mouse. It opens on the first rooms shown to the players, and stays put as more are shown. Two buttons in the GM's window move it: one snaps it to the GM's view, cut away in the same place, and the other centres it on all the rooms the players can see. It doesn't follow the GM by itself: that was tried, and it gave away what the GM was up to.
 
 The GM can take a room out of their own view and leave it in the players'. A dashed outline takes its place in the GM's window, red if the players can see the room and grey if not. The players never see the outlines.
 

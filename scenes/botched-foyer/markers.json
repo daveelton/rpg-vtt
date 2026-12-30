@@ -1,0 +1,28 @@
+{
+  "foyer": [
+    {
+      "name": "Guard at the gap",
+      "at": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "name": "Guard on the stairs",
+      "at": [
+        -9,
+        13,
+        4.9
+      ]
+    },
+    {
+      "name": "Lurker behind the desk",
+      "at": [
+        -11,
+        -7,
+        0
+      ]
+    }
+  ]
+}

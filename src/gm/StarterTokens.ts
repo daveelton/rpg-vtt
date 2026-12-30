@@ -22,12 +22,13 @@ export class StarterTokens {
     this.ground = main.filter((s, i) => levels[i] === usual && s.spot.distanceTo(s.centre) < 0.01);
   }
 
-  addTo(game: Game): void {
+  /** withOthers: whether to add the guards too. A map with markers has a cast of its own. */
+  addTo(game: Game, withOthers: boolean): void {
     const mean = (pick: (s: Square) => number) => this.ground.reduce((sum, s) => sum + pick(s), 0) / this.ground.length;
     const [x, y] = [mean((s) => s.centre.x), mean((s) => s.centre.y)];
     const front = Math.min(...this.ground.map((s) => s.centre.y));
     this.place(game, StarterTokens.PLAYERS, x, front);
-    this.place(game, StarterTokens.OTHERS, x, (front + y) / 2);
+    if (withOthers) this.place(game, StarterTokens.OTHERS, x, (front + y) / 2);
     game.forgetPast();
   }
 

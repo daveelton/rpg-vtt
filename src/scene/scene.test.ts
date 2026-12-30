@@ -100,3 +100,13 @@ test("an easy way leads from the lobby up the staff stair and out onto a hall ga
   const rooms = path.map((s) => s.rooms[0]).filter((room, i, all) => room !== all[i - 1]);
   assert.deepEqual(rooms, ["lift-lobby", "staff-passages", "main-hall"]);
 });
+
+test("markers land on squares of their own room, and rooms that aren't loaded are passed over", () => {
+  const markers = scene.placeMarkers({
+    "main-hall": [{ name: "Judge", at: [3, 9, 1.2] }, { name: "Guard", at: [21, -7, 4.9] }],
+    "lift-lobby": [{ name: "Porter", at: [0, 0, 0] }],
+  });
+  assert.deepEqual(markers.map((m) => m.name), ["Judge", "Guard"]);
+  assert.equal(markers[1].square, inHall(21, -7, 4.9));
+  assert.ok(markers.every((m) => m.square.rooms.includes("main-hall")));
+});

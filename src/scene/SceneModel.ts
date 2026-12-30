@@ -3,6 +3,7 @@ import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomModel } from "../room/RoomModel.ts";
 import { RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { SquareFinder } from "../squares/SquareFinder.ts";
+import type { Marker, MarkerList } from "./Marker.ts";
 import { SquareMap } from "../squares/SquareMap.ts";
 
 /** A door in a room: the room's name, then the door's. A room by itself is met wherever the other door leads. */
@@ -18,6 +19,8 @@ export interface SceneInfo {
   rooms: Record<string, { title: string; placement: [number, number, number] | null; hide?: string[] }>;
   /** gapSquares: squares of floor missing between the two doors. */
   joins: { from: DoorName; to: DoorName; gapSquares?: number }[];
+  /** A file of suggestions for tokens, if there is one. Only the GM's window reads it. */
+  markers?: string;
 }
 
 /** Gives the contents of a file in the scene's folder. */
@@ -34,10 +37,12 @@ export class SceneModel {
   readonly solids: { model: Object3D; rooms: readonly string[] }[] = [];
   /** The rooms' names, as files and joins know them, and the titles people read. */
   readonly titles: ReadonlyMap<string, string>;
+  readonly markersFile?: string;
   private readonly rooms: ReadonlyMap<string, RoomModel>;
 
   private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>) {
     this.rooms = rooms;
+    this.markersFile = info.markers;
     this.axes.rotation.x = -Math.PI / 2;
     this.titles = new Map([...rooms.keys()].map((name) => [name, info.rooms[name].title]));
     this.model.add(this.axes);
@@ -52,18 +57,36 @@ export class SceneModel {
     this.squares = SquareMap.together([...[...rooms.values()].map((room) => room.squares), ...strips.filter((s) => s !== undefined)]);
   }
 
-  /** only: the rooms wanted. Leave it out for every room that has been placed. */
-  static async load(loader: GLTFLoader, read: ReadFile, only?: readonly string[]): Promise<SceneModel> {
+  /**
+   * only: the rooms wanted. Leave it out for every room that has been placed.
+   * onRoom: called before each room, and waited for, as finding its squares holds everything else up.
+   */
+  static async load(
+    loader: GLTFLoader, read: ReadFile, only?: readonly string[], onRoom?: (title: string, done: number, all: number) => Promise<void>,
+  ): Promise<SceneModel> {
     const json = async (path: string) => JSON.parse(new TextDecoder().decode(await read(path)));
     const info: SceneInfo = await json("scene.json");
     const rooms = new Map<string, RoomModel>();
-    for (const [name, { placement, hide }] of Object.entries(info.rooms)) {
-      if (!placement || (only && !only.includes(name))) continue;
+    const wanted = Object.entries(info.rooms).filter(([name, { placement }]) => placement && (!only || only.includes(name)));
+    for (const [name, { title, placement, hide }] of wanted) {
+      await onRoom?.(title, rooms.size, wanted.length);
       const [about, glb] = await Promise.all([json(`rooms/${name}.json`), read(`rooms/${name}.glb`)]);
-      rooms.set(name, await RoomModel.parse(loader, about, glb, new Vector3(...placement), hide));
+      rooms.set(name, await RoomModel.parse(loader, about, glb, new Vector3(...placement!), hide));
     }
     if (rooms.size === 0) throw new Error(`${info.scene}: none of its rooms has been placed`);
     return new SceneModel(info, rooms);
+  }
+
+  /** Finds the square that each marker stands on. Those in rooms that aren't loaded are left out. */
+  placeMarkers(list: MarkerList): Marker[] {
+    return Object.entries(list).flatMap(([name, markers]) => {
+      const room = this.rooms.get(name);
+      if (!room) return [];
+      return markers.map(({ name: title, at }) => {
+        const [x, y, z] = new Vector3(...at).add(room.placement).toArray();
+        return { name: title, square: room.squares.nearest([x, y, z]) };
+      });
+    });
   }
 
   /** Opens the doors between two rooms and links the squares either side. Gives the squares of any floor added between them. */

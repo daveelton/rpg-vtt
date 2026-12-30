@@ -15,7 +15,9 @@ export type ToPlayers =
   /** leaves: the token goes out of the players' sight at the end of the path. */
   | { kind: "moved"; token: { id: number; details: TokenDetails }; path: Place[]; leaves: boolean }
   | { kind: "held"; held?: HeldToken }
-  | { kind: "pose"; pose: BoardPose };
+  | { kind: "pose"; pose: BoardPose }
+  /** Look at all the rooms that are shown. */
+  | { kind: "centre" };
 
 /** What the players' window says: only that it is there, and would like to catch up. */
 export type FromPlayers = { kind: "hello" };

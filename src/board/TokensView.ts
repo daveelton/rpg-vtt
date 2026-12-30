@@ -1,11 +1,11 @@
 import {
-  CanvasTexture, CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Sprite, SpriteMaterial, SRGBColorSpace,
-  Vector3, type Object3D,
+  CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D, type SpriteMaterial,
 } from "three";
 import type { Game } from "../game/Game.ts";
 import type { Token } from "../game/Token.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import type { BoardView } from "./BoardView.ts";
+import { NameLabel } from "./NameLabel.ts";
 import { WalkLine } from "./WalkLine.ts";
 
 /** Draws the tokens where the game says they are, and glides them when they move. */
@@ -29,7 +29,7 @@ export class TokensView {
     this.game = game;
     this.board = board;
     this.labelHeight = labelHeight;
-    board.onZoom = (scale, fromAbove) => { this.labelScale = scale; this.fromAbove = fromAbove; this.sizeLabels(); };
+    board.watchZoom((scale, fromAbove) => { this.labelScale = scale; this.fromAbove = fromAbove; this.sizeLabels(); });
     game.watch((change) => {
       if (change.kind === "added") this.add(change.token);
       if (change.kind === "removed") this.drop(change.token);
@@ -40,12 +40,12 @@ export class TokensView {
 
   /** The figures to point at, without their names. */
   get bodies(): Object3D[] {
-    return this.shown.flatMap((figure) => figure.children.filter((part) => !(part as Sprite).isSprite));
+    return this.shown.flatMap((figure) => figure.children.filter((part) => !(part instanceof NameLabel)));
   }
 
   /** The names, which hang over other things and so shouldn't take clicks meant for them. */
   get labels(): Object3D[] {
-    return this.shown.flatMap((figure) => figure.children.filter((part) => (part as Sprite).isSprite));
+    return this.shown.flatMap((figure) => figure.children.filter((part) => part instanceof NameLabel));
   }
 
   private get shown(): Object3D[] {
@@ -78,10 +78,8 @@ export class TokensView {
   private sizeLabels(): void {
     for (const figure of this.figures.values()) {
       for (const part of figure.children) {
-        if (!(part as Sprite).isSprite) continue;
-        part.scale.copy(part.userData.size).multiplyScalar(this.labelScale);
         // From above, its height over the figure doesn't show, so it is moved up the screen instead.
-        (part as Sprite).center.y = this.fromAbove ? -0.65 / part.scale.y : 0;
+        if (part instanceof NameLabel) part.fit(this.labelScale, this.fromAbove ? 0.65 : 0);
       }
     }
   }
@@ -171,36 +169,10 @@ export class TokensView {
     const body = new Mesh(new CapsuleGeometry(0.28, 1.05, 8, 20), paint);
     body.position.z = 0.98;
     body.rotation.x = Math.PI / 2; // three.js shapes stand along Y; the scene's up is Z
-    const label = TokensView.makeLabel(token.details.name, labelHeight);
+    const label = new NameLabel(token.details.name, labelHeight, { paper: "#1d2b33e0", ink: "#ffffff" });
     label.position.z = 2;
     const figure = new Group().add(base, body, label);
     figure.userData.token = token;
     return figure;
-  }
-
-  /** The height is the same on screen however far off the token is. */
-  private static makeLabel(name: string, height: number): Sprite {
-    const canvas = document.createElement("canvas");
-    const pen = canvas.getContext("2d")!;
-    const font = "600 44px system-ui, sans-serif";
-    pen.font = font;
-    canvas.width = Math.ceil(pen.measureText(name).width) + 36;
-    canvas.height = 64;
-    pen.font = font; // resizing a canvas resets it
-    pen.fillStyle = "#1d2b33e0";
-    pen.beginPath();
-    pen.roundRect(0, 0, canvas.width, canvas.height, 18);
-    pen.fill();
-    pen.fillStyle = "#ffffff";
-    pen.textBaseline = "middle";
-    pen.fillText(name, 18, 34);
-    const picture = new CanvasTexture(canvas);
-    picture.colorSpace = SRGBColorSpace;
-    const label = new Sprite(new SpriteMaterial({ map: picture, depthTest: false, sizeAttenuation: false }));
-    label.scale.set((height * canvas.width) / canvas.height, height, 1);
-    label.userData.size = label.scale.clone();
-    label.center.set(0.5, 0);
-    label.renderOrder = 20;
-    return label;
   }
 }

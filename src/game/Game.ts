@@ -104,6 +104,14 @@ export class Game {
     return this.inPlay.filter((token) => token.square === square);
   }
 
+  /** The name given, or with a number after it if a token in play has it already. */
+  freeName(name: string): string {
+    const taken = new Set(this.inPlay.map(({ details }) => details.name));
+    let free = name;
+    for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
+    return free;
+  }
+
   add(details: TokenDetails, square: Square): Token {
     const token = new Token(1 + Math.max(0, ...this.inPlay.map(({ id }) => id), this.lastId), details, square);
     this.lastId = token.id;

@@ -44,6 +44,12 @@ export class PlayersFeed {
     this.link.send({ kind: "pose", pose });
   }
 
+  /** Has the players' window look at all the rooms the players can see. */
+  centre(): void {
+    this.snappedTo = undefined;
+    this.link.send({ kind: "centre" });
+  }
+
   /** Shows the players what their own token could do. For any other token they are told nothing. */
   hold(token: Token | undefined, to: Square | undefined): void {
     const game = this.game;

@@ -39,8 +39,7 @@ export class BoardView {
   private drawPending = false;
   /** Called before each picture with the time in milliseconds. Each stays until it returns false. */
   private readonly animations = new Set<(now: number) => boolean>();
-  /** Told when things of a fixed size on screen need resizing. */
-  onZoom?: (labelScale: number, fromAbove: boolean) => void;
+  private readonly zoomWatchers: ((labelScale: number, fromAbove: boolean) => void)[] = [];
   private readonly poseWatchers: ((pose: BoardPose) => void)[] = [];
   private poseChanged = false;
   /** The pose being moved towards, after being snapped to another window's. */
@@ -69,16 +68,28 @@ export class BoardView {
     this.fit();
   }
 
-  /** Puts a scene on show in place of the last one, with all of it in view. */
+  /** Puts a scene on show in place of the last one, with all of it in view. Call it before adding views of the scene. */
   show(place: SceneModel): void {
-    const extent = new Box3().setFromObject(place.model);
-    const centre = extent.getCenter(new Vector3()).setY(1);
-    const size = extent.getSize(new Vector3());
+    this.zoomWatchers.length = 0; // they belonged to the last scene
     if (this.place) this.scene.remove(this.place.model);
     this.place = place;
     this.sides.clear();
     this.colors.clear();
     this.scene.add(place.model);
+    this.frame(() => true);
+    this.cutAbove(this.cut.constant);
+  }
+
+  /** Looks at some of the rooms, with all of them in view, getting there smoothly or at once. */
+  frame(isWanted: (rooms: readonly string[]) => boolean, smoothly = false): void {
+    const before = this.pose;
+    this.place?.model.updateMatrixWorld(true); // nothing may have been drawn yet
+    const extent = new Box3();
+    for (const { model, rooms } of this.place?.solids ?? []) if (isWanted(rooms)) extent.expandByObject(model);
+    if (extent.isEmpty()) return;
+    const centre = extent.getCenter(new Vector3()).setY(1);
+    const size = extent.getSize(new Vector3());
+    this.goal = undefined;
     this.orbit.target.copy(centre);
     this.standBack(extent, centre);
     this.orbit.update();
@@ -87,7 +98,13 @@ export class BoardView {
       this.topCamera.zoom = Math.min(innerHeight / size.z, innerWidth / size.x) * 0.85;
       this.topCamera.updateProjectionMatrix();
     }
-    this.cutAbove(this.cut.constant);
+    if (smoothly) {
+      const there = this.pose;
+      this.lookAs(before, false); // nothing is drawn until the glide begins
+      this.lookAs(there, true);
+    }
+    this.tellZoom();
+    this.tellPose();
   }
 
   /** Puts the 3D camera at its usual slant, just far enough off for all of an extent to be in view. */
@@ -101,6 +118,12 @@ export class BoardView {
       const seen = corners.map((corner) => corner.clone().project(this.camera));
       if (seen.every(({ x, y, z }) => Math.abs(x) < 0.95 && Math.abs(y) < 0.95 && z < 1)) return;
     }
+  }
+
+  /** Tells when things of a fixed size on screen need resizing, and by how much. */
+  watchZoom(watcher: (labelScale: number, fromAbove: boolean) => void): void {
+    this.zoomWatchers.push(watcher);
+    this.tellZoom();
   }
 
   /** Tells where the board is being looked at from, once for each picture in which that changes. */
@@ -265,7 +288,8 @@ export class BoardView {
   /** Labels keep their size by themselves in the 3D view. From above, they have to be scaled as the view zooms. */
   private tellZoom(): void {
     const seen = innerHeight / this.topCamera.zoom;
-    this.onZoom?.(this.fromAbove ? seen / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) : 1, this.fromAbove);
+    const scale = this.fromAbove ? seen / (2 * Math.tan((this.camera.fov * Math.PI) / 360)) : 1;
+    for (const watcher of this.zoomWatchers) watcher(scale, this.fromAbove);
   }
 
   private fit(): void {
