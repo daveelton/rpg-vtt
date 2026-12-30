@@ -9,9 +9,9 @@
   html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.4 system-ui, sans-serif; color: #1d2b33; background: #dde6e9; }
   canvas { display: block; }
   #controls, #status, #panels { position: fixed; background: #fffffff0; border-radius: 8px; box-shadow: 0 1px 4px #0003; }
-  #controls { top: 12px; left: 12px; right: 260px; width: fit-content; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; }
-  #status { bottom: 12px; left: 12px; padding: 8px 14px; max-width: min(560px, calc(100vw - 300px)); }
-  #panels { top: 12px; right: 12px; width: 212px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px 12px; box-sizing: border-box; }
+  #controls { top: 12px; left: 12px; right: 300px; width: fit-content; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; }
+  #status { bottom: 12px; left: 12px; padding: 8px 14px; max-width: min(560px, calc(100vw - 340px)); }
+  #panels { top: 12px; right: 12px; width: 252px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px 12px; box-sizing: border-box; }
   #panels:empty { display: none; }
   select, button, input { font: inherit; }
   input[type=range] { width: 120px; vertical-align: middle; accent-color: #d9541e; }
@@ -32,7 +32,11 @@
   .token { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; text-align: left; cursor: pointer; }
   .hide { flex: none; padding: 0 6px; font-size: 13px; }
   li.hidden .token { opacity: 0.5; }
-  hr { border: 0; border-top: 1px solid #c3ced3; margin: 6px 0; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { font-size: 12px; font-weight: 500; line-height: 1.2; color: #51636c; vertical-align: bottom; padding: 0 2px 4px; width: 22%; }
+  tbody th { font-weight: 400; text-align: left; padding: 3px 0; }
+  tbody td { text-align: center; }
+  tbody tr:nth-child(1):not(:only-child) > * { border-bottom: 1px solid #c3ced3; }
   .token:hover { background: #e8eef0; }
   .token[aria-pressed=true] { background: #d5e3e8; }
   .token .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

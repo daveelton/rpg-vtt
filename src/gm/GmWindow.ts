@@ -6,7 +6,7 @@ import { SceneModel } from "../scene/SceneModel.ts";
 import type { Challenge, Routes, Square } from "../squares/SquareMap.ts";
 import { BoardView } from "./BoardView.ts";
 import { Html } from "./panels/Html.ts";
-import { PlayersPanel } from "./panels/PlayersPanel.ts";
+import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
 import { PathView } from "./PathView.ts";
@@ -37,6 +37,7 @@ export class GmWindow {
   private squares?: SquaresView;
   private tokens?: TokensView;
   private tokensPanel?: TokensPanel;
+  private roomsPanel?: RoomsPanel;
   /** What the token in hand could do. Nothing, when none is picked up. */
   private inHand?: Options;
   /** Whether the next square clicked gets a new token. */
@@ -71,8 +72,8 @@ export class GmWindow {
       new StarterTokens(place.squares, game.rules).addTo(game);
       this.tokensPanel = new TokensPanel(game, () => this.startPlacing());
       const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
-      const players = new PlayersPanel(game, place.titles);
-      this.panels.replaceChildren(this.tokensPanel.element, players.element, rules.element);
+      this.roomsPanel = new RoomsPanel(game, place.titles);
+      this.panels.replaceChildren(this.tokensPanel.element, this.roomsPanel.element, rules.element);
       game.watch((change) => this.follow(change));
       this.setCutRange(place.squares.squares);
       this.refresh();
@@ -167,6 +168,7 @@ export class GmWindow {
   private follow(change: Change): void {
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
+    if (change.kind === "visibility") this.roomsPanel!.refresh();
     if (change.kind !== "ground") this.tokensPanel!.refresh();
     this.refresh();
   }
@@ -177,10 +179,13 @@ export class GmWindow {
     document.querySelector("#cut-height")!.textContent = Number.isFinite(height) ? `${height.toFixed(1)} m` : "nothing";
     const { game } = this, asPlayers = this.asPlayers.checked;
     if (game) {
-      this.squares!.filter((square) => square.spot.z < height && (!asPlayers || game.playersSeeAny(square.rooms)));
-      this.tokens!.filter((token) => token.square.spot.z < height && (!asPlayers || game.playersSee(token)));
+      const inView = (rooms: readonly string[]) => (asPlayers ? game.playersSeeAny(rooms) : game.gmSeesAny(rooms));
+      const isShown = (token: Token) => token.square.spot.z < height && (asPlayers ? game.playersSee(token) : inView(token.square.rooms));
+      this.squares!.filter((square) => square.spot.z < height && inView(square.rooms));
+      this.tokens!.filter(isShown);
       this.tokens!.fade((token) => !game.playersSee(token));
-      this.board.lightRooms((rooms) => (game.playersSeeAny(rooms) ? "plain" : asPlayers ? "gone" : "dark"));
+      this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : game.playersSeeAny(rooms) ? "plain" : "dark"));
+      if (this.inHand && !isShown(this.inHand.token)) this.inHand = undefined; // out of sight, so not in hand
     }
     const last = this.game?.lastDone;
     this.undoButton.disabled = !last;
@@ -219,8 +224,8 @@ export class GmWindow {
         : this.placing ? "Click a square for the new token, or press Escape."
         : this.marking.checked ? "Click squares to mark them as challenging, or to clear them. Press Escape when done."
         : this.asPlayers.checked && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
-          ? "The players can’t see anything yet. Tick a room under “Players can see”."
-        : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to see everything."
+          ? "The players can’t see anything yet. Tick a room’s “Player view”."
+        : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
         : "Click a token to pick it up. Drag to turn, right-drag to move, scroll to zoom.";
       return;
     }

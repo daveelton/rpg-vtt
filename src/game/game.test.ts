@@ -101,13 +101,19 @@ test("players see a token only if its room is shown and nothing hides it", () =>
   const [hero, guard] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false }, at(1, 3))];
   const seen = () => [hero, guard].map((token) => game.playersSee(token));
   assert.deepEqual(seen(), [false, false], "rooms start hidden");
-  game.showRoom("foyer", "everyone");
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  assert.deepEqual(seen(), [true, false], "showing a room doesn't give away who is waiting in it");
+  game.setRoomViews(["foyer"], { tokens: true });
   assert.deepEqual(seen(), [true, true]);
-  game.hideOthers(true);
-  assert.deepEqual(seen(), [true, false]);
-  game.hideOthers(false);
   game.edit(guard, { hidden: true });
   assert.deepEqual(seen(), [true, false]);
-  game.showRoom("foyer", ["Ann"]);
+  game.setRoomViews(["foyer"], { players: ["Ann"] });
   assert.ok(!game.playersSee(hero) && game.playersSee(hero, "Ann") && !game.playersSee(hero, "Ben"));
+});
+
+test("the GM's view of a room is separate from the players'", () => {
+  const game = new Game(squares);
+  game.setRoomViews(["foyer"], { players: "everyone", gm: false });
+  assert.ok(!game.gmSeesAny(["foyer"]) && game.playersSeeAny(["foyer"]));
+  assert.ok(game.gmSeesAny(["foyer", "hall"]), "the floor between is seen from either room");
 });

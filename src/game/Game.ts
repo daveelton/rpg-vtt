@@ -11,6 +11,15 @@ export type Change =
 /** Who may see a room: everyone, or the players named. */
 export type Audience = "everyone" | readonly string[];
 
+/** What is on show in a room. */
+export interface RoomView {
+  /** Whether it is in the GM's own view. */
+  gm: boolean;
+  players: Audience;
+  /** Whether players who can see the room also see the tokens in it that aren't run by players. */
+  tokens: boolean;
+}
+
 /**
  * The state of play: who is where, and the rules in force. Everything that changes
  * it goes through here, and whoever is watching is told. It knows nothing of the page
@@ -20,8 +29,7 @@ export class Game {
   readonly squares: SquareMap;
   private readonly inPlay: Token[] = [];
   private readonly hard = new Set<Square>();
-  private readonly audiences = new Map<string, Audience>();
-  private hidingOthers = false;
+  private readonly roomViews = new Map<string, RoomView>();
   private currentRules: CountingRules = USUAL_RULES;
   private currentRanges: Ranges = { move: 6, run: 12 };
   private readonly watchers: ((change: Change) => void)[] = [];
@@ -138,37 +146,37 @@ export class Game {
     this.tell({ kind: "moved", token, path });
   }
 
-  // ---- What the players see ----
+  // ---- What is on show ----
 
-  /** Rooms start hidden, until the GM shows them. */
-  showRoom(name: string, to: Audience): void {
-    this.audiences.set(name, to);
+  /** Until the GM says otherwise, a room is in the GM's view only. */
+  roomView(name: string): RoomView {
+    return this.roomViews.get(name) ?? { gm: true, players: [], tokens: false };
+  }
+
+  setRoomViews(names: Iterable<string>, view: Partial<RoomView>): void {
+    for (const name of names) this.roomViews.set(name, { ...this.roomView(name), ...view });
     this.tell({ kind: "visibility" });
   }
 
   /** Whether everyone may see a room, or one player if one is named. */
   isRoomShown(name: string, player?: string): boolean {
-    const audience = this.audiences.get(name) ?? [];
-    return audience === "everyone" || (player !== undefined && audience.includes(player));
+    const { players } = this.roomView(name);
+    return players === "everyone" || (player !== undefined && players.includes(player));
   }
 
-  /** One switch for every token that isn't run by a player. */
-  get othersHidden(): boolean {
-    return this.hidingOthers;
+  // The floor between two rooms is seen from either.
+
+  gmSeesAny(rooms: readonly string[]): boolean {
+    return rooms.some((room) => this.roomView(room).gm);
   }
 
-  hideOthers(on: boolean): void {
-    this.hidingOthers = on;
-    this.tell({ kind: "visibility" });
-  }
-
-  /** The floor between two rooms is seen from either. */
   playersSeeAny(rooms: readonly string[], player?: string): boolean {
     return rooms.some((room) => this.isRoomShown(room, player));
   }
 
   playersSee({ details, square }: Token, player?: string): boolean {
-    return !details.hidden && (details.isPlayer || !this.hidingOthers) && this.playersSeeAny(square.rooms, player);
+    return !details.hidden && square.rooms.some((room) =>
+      this.isRoomShown(room, player) && (details.isPlayer || this.roomView(room).tokens));
   }
 
   // ---- Undo ----

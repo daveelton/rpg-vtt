@@ -1,0 +1,54 @@
+import type { Game, RoomView } from "../../game/Game.ts";
+import { Html } from "./Html.ts";
+
+interface Column {
+  heading: string;
+  isOn(view: RoomView): boolean;
+  set(on: boolean): Partial<RoomView>;
+}
+
+/** A table of rooms: which are in the GM's view, which the players see, and where they see tokens. */
+export class RoomsPanel {
+  readonly element: HTMLElement;
+  private readonly game: Game;
+  private readonly ticks: { input: HTMLInputElement; rooms: readonly string[]; column: Column }[] = [];
+
+  private static readonly COLUMNS: Column[] = [
+    { heading: "GM view", isOn: (view) => view.gm, set: (gm) => ({ gm }) },
+    { heading: "Player view", isOn: (view) => view.players === "everyone", set: (on) => ({ players: on ? "everyone" : [] }) },
+    { heading: "Players see tokens", isOn: (view) => view.tokens, set: (tokens) => ({ tokens }) },
+  ];
+
+  /** titles: each room's name, and what to call it. */
+  constructor(game: Game, titles: ReadonlyMap<string, string>) {
+    this.game = game;
+    const rows = [...titles].map(([name, title]) => this.row(title, [name]));
+    if (titles.size > 1) rows.unshift(this.row("All rooms", [...titles.keys()]));
+    this.element = Html.make("details", { open: true },
+      Html.make("summary", {}, "Rooms"),
+      Html.make("table", {},
+        Html.make("thead", {}, Html.make("tr", {}, Html.make("td"),
+          ...RoomsPanel.COLUMNS.map(({ heading }) => Html.make("th", { scope: "col" }, heading)))),
+        Html.make("tbody", {}, ...rows)),
+      Html.make("small", {}, "Players always see their own tokens in a room they can see."));
+    this.refresh();
+  }
+
+  private row(title: string, rooms: readonly string[]): HTMLElement {
+    const cells = RoomsPanel.COLUMNS.map((column) => {
+      const input = Html.make("input", { type: "checkbox", ariaLabel: `${title}: ${column.heading}` });
+      input.onchange = () => this.game.setRoomViews(rooms, column.set(input.checked));
+      this.ticks.push({ input, rooms, column });
+      return Html.make("td", {}, input);
+    });
+    return Html.make("tr", {}, Html.make("th", { scope: "row" }, title), ...cells);
+  }
+
+  refresh(): void {
+    for (const { input, rooms, column } of this.ticks) {
+      const on = rooms.filter((room) => column.isOn(this.game.roomView(room))).length;
+      input.checked = on === rooms.length;
+      input.indeterminate = on > 0 && on < rooms.length; // some of them
+    }
+  }
+}

@@ -15,7 +15,7 @@ Replace Roll20 for maps, movement and positioning, using 3D rooms instead of fla
 3. **Squares are laid over the 3D surfaces**, per level, including stairs and uneven ground such as caves. Playing should feel as simple as a 2D map.
 4. **Rooms connect** at doors, edges or entries, and more than one can be shown at once. Switching between separate models broke the flow of the game.
 5. **Visibility is per room:** the GM makes a room visible to one player or to all. No fog of war and no automatic sightlines; the group never uses them in Roll20.
-6. **Hide all non-player tokens** with one switch.
+6. **Hide non-player tokens room by room** (changed in Claude Code, from one switch for all). A table of rooms has three ticks each: in the GM's view, in the players' view, and whether players see the tokens there.
 7. **"Peek" is out of version one** (a brief look into a hidden room through a door). Revisit it once the rest hangs together.
 8. **The project is general.** The user rejected a Callindra-specific name.
 9. **No hand editing of squares** (decided later, in Claude Code). The user sees two cases: a map that isn't quite perfect should still run a game without pausing to fix it; and a GM testing maps before a session needs to be told where things don't fit, to accept it or pass it back, probably to the Claude session that made the model. Don't design for either yet: wait for a map that doesn't fit, try it, then define the requirements.
