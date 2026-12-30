@@ -101,7 +101,7 @@ test("botched foyer: the 1.4 m gap is an ordinary way through, until squeezes ar
   assert.equal(new Routes(south, USUAL_RULES, true).distanceTo(north), 3);
   const fussy = new Routes(south, { ...USUAL_RULES, squeezeBelow: 1.6 });
   assert.equal(fussy.challengesTo(north).length, 1);
-  assert.equal(fussy.challengesTo(north)[0].climb, 0, "goes through the gap, not over the wall");
+  assert.equal(fussy.challengesTo(north)[0].kind, "squeeze", "goes through the gap, not over the wall");
   assert.equal(new Routes(south, { ...USUAL_RULES, squeezeBelow: 1.6 }, true).distanceTo(north), undefined);
 });
 
@@ -110,7 +110,7 @@ test("botched foyer: the 0.6 m gap is a squeeze, offered because it is much shor
   const easy = new Routes(south, USUAL_RULES, true), any = new Routes(south);
   assert.equal(any.distanceTo(north), 4);
   assert.equal(any.challengesTo(north).length, 1);
-  assert.equal(any.challengesTo(north)[0].climb, 0, "goes through the gap, not over the wall");
+  assert.equal(any.challengesTo(north)[0].kind, "squeeze", "goes through the gap, not over the wall");
   assert.ok(any.beats(easy, north) && easy.distanceTo(north)! > 8);
 });
 

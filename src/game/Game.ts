@@ -1,46 +1,12 @@
-import { Routes, USUAL_RULES, type CountingRules, type Square, type SquareMap } from "../squares/SquareMap.ts";
-import { Token, type TokenDetails } from "./Token.ts";
-
-/** Which of a token's two ranges a square is in. */
-export type Range = "move" | "run" | "beyond";
+import { USUAL_RULES, type CountingRules, type Square, type SquareMap } from "../squares/SquareMap.ts";
+import { Options } from "./Options.ts";
+import { Token, type Ranges, type TokenDetails } from "./Token.ts";
 
 /** Something that has changed in the game. path: the squares passed through, both ends included. */
 export type Change =
-  | { kind: "added"; token: Token }
+  | { kind: "added" | "removed" | "edited"; token: Token }
   | { kind: "moved"; token: Token; path: readonly Square[] }
-  | { kind: "rules" };
-
-/**
- * Everything a token could do from where it stands. Ranges are a guide: they are
- * shown, and nothing is refused.
- */
-export class Options {
-  readonly token: Token;
-  readonly easy: Routes;
-  /** Ways that may include challenging moves. */
-  readonly any: Routes;
-
-  constructor(token: Token, rules: CountingRules) {
-    this.token = token;
-    this.easy = new Routes(token.square, rules, true);
-    this.any = new Routes(token.square, rules);
-  }
-
-  rangeOf(square: Square): Range {
-    const cost = this.any.costTo(square);
-    return cost <= this.token.details.move ? "move" : cost <= this.token.details.run ? "run" : "beyond";
-  }
-
-  /** Whether a challenging way there is worth offering beside the easy one. */
-  hasShortcut(square: Square): boolean {
-    return this.any.beats(this.easy, square);
-  }
-
-  /** The way the token takes: the easy one if it can be done at a run, or else the cheaper. */
-  chosen(square: Square): Routes {
-    return this.easy.costTo(square) <= this.token.details.run || !this.hasShortcut(square) ? this.easy : this.any;
-  }
-}
+  | { kind: "rules" | "ground" };
 
 /**
  * The state of play: who is where, and the rules in force. Everything that changes
@@ -49,10 +15,13 @@ export class Options {
  */
 export class Game {
   readonly squares: SquareMap;
-  readonly tokens: Token[] = [];
+  private readonly inPlay: Token[] = [];
+  private readonly hard = new Set<Square>();
   private currentRules: CountingRules = USUAL_RULES;
+  private currentRanges: Ranges = { move: 6, run: 12 };
   private readonly watchers: ((change: Change) => void)[] = [];
-  private readonly moves: { token: Token; path: readonly Square[] }[] = [];
+  /** How to take back each thing done, latest last. */
+  private readonly done: { what: string; undo: () => void }[] = [];
 
   constructor(squares: SquareMap) {
     this.squares = squares;
@@ -66,6 +35,8 @@ export class Game {
     for (const watcher of this.watchers) watcher(change);
   }
 
+  // ---- Rules ----
+
   get rules(): CountingRules {
     return this.currentRules;
   }
@@ -75,19 +46,77 @@ export class Game {
     this.tell({ kind: "rules" });
   }
 
-  add(details: TokenDetails, square: Square): Token {
-    const token = new Token(details, square);
-    this.tokens.push(token);
-    this.tell({ kind: "added", token });
-    return token;
+  /** The ranges of any token that has none of its own. */
+  get usualRanges(): Ranges {
+    return this.currentRanges;
   }
 
-  optionsFor(token: Token): Options {
-    return new Options(token, this.currentRules);
+  setUsualRanges(ranges: Partial<Ranges>): void {
+    this.currentRanges = { ...this.currentRanges, ...ranges };
+    this.tell({ kind: "rules" });
+  }
+
+  /** Squares the GM has marked as challenging to enter. */
+  get hardGround(): ReadonlySet<Square> {
+    return this.hard;
+  }
+
+  /** Marks a square as challenging, or clears the mark. */
+  toggleHardGround(square: Square): void {
+    const toggle = () => {
+      if (!this.hard.delete(square)) this.hard.add(square);
+      this.tell({ kind: "ground" });
+    };
+    this.done.push({ what: "mark", undo: toggle });
+    toggle();
+  }
+
+  // ---- Tokens ----
+
+  get tokens(): readonly Token[] {
+    return this.inPlay;
   }
 
   tokensOn(square: Square): Token[] {
-    return this.tokens.filter((token) => token.square === square);
+    return this.inPlay.filter((token) => token.square === square);
+  }
+
+  add(details: TokenDetails, square: Square): Token {
+    const token = new Token(details, square);
+    this.done.push({ what: "add", undo: () => this.take(token) });
+    this.put(token, this.inPlay.length);
+    return token;
+  }
+
+  remove(token: Token): void {
+    const place = this.inPlay.indexOf(token);
+    if (place < 0) return;
+    this.done.push({ what: "remove", undo: () => this.put(token, place) });
+    this.take(token);
+  }
+
+  private put(token: Token, place: number): void {
+    this.inPlay.splice(place, 0, token);
+    this.tell({ kind: "added", token });
+  }
+
+  private take(token: Token): void {
+    this.inPlay.splice(this.inPlay.indexOf(token), 1);
+    this.tell({ kind: "removed", token });
+  }
+
+  edit(token: Token, details: Partial<TokenDetails>): void {
+    token.details = { ...token.details, ...details };
+    this.tell({ kind: "edited", token });
+  }
+
+  rangesOf({ details }: Token): Ranges {
+    const move = details.move ?? this.currentRanges.move;
+    return { move, run: Math.max(move, details.run ?? this.currentRanges.run) };
+  }
+
+  optionsFor(token: Token): Options {
+    return new Options(token, this.rangesOf(token), this.currentRules, this.hard);
   }
 
   /** Moves a token anywhere on the board. Never refused, however far, or even with no way there. */
@@ -95,22 +124,28 @@ export class Game {
     if (to === token.square) return;
     const way = this.optionsFor(token).chosen(to).pathTo(to);
     const path = way.length > 0 ? way : [token.square, to];
-    this.moves.push({ token, path });
-    this.put(token, path);
+    this.done.push({ what: "move", undo: () => this.follow(token, path.toReversed()) });
+    this.follow(token, path);
   }
 
-  get canUndo(): boolean {
-    return this.moves.length > 0;
-  }
-
-  /** Takes back the last move, whoever made it. */
-  undo(): void {
-    const last = this.moves.pop();
-    if (last) this.put(last.token, last.path.toReversed());
-  }
-
-  private put(token: Token, path: readonly Square[]): void {
+  private follow(token: Token, path: readonly Square[]): void {
     token.square = path.at(-1)!;
     this.tell({ kind: "moved", token, path });
+  }
+
+  // ---- Undo ----
+
+  /** What undo would take back: a move, add, remove or mark. */
+  get lastDone(): string | undefined {
+    return this.done.at(-1)?.what;
+  }
+
+  undo(): void {
+    this.done.pop()?.undo();
+  }
+
+  /** Makes what has been done so far the starting point, with nothing before it to take back. */
+  forgetPast(): void {
+    this.done.length = 0;
   }
 }

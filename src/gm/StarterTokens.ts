@@ -2,15 +2,15 @@ import type { Game } from "../game/Game.ts";
 import type { TokenDetails } from "../game/Token.ts";
 import { Routes, SquareMap, type CountingRules, type Square } from "../squares/SquareMap.ts";
 
-/** Four tokens to play with until the GM can add their own: two at the front of the map, two further in. */
+/** Four tokens to start a map with, for the GM to change or remove: two at the front of the map, two further in. */
 export class StarterTokens {
   private static readonly PLAYERS: TokenDetails[] = [
-    { name: "Player 1", color: "#c8322b", isPlayer: true, move: 6, run: 12 },
+    { name: "Player 1", color: "#c8322b", isPlayer: true },
     { name: "Player 2", color: "#2f6fd0", isPlayer: true, move: 5, run: 8 },
   ];
   private static readonly OTHERS: TokenDetails[] = [
-    { name: "Guard 1", color: "#4b4f57", isPlayer: false, move: 6, run: 9 },
-    { name: "Guard 2", color: "#7a5aa6", isPlayer: false, move: 6, run: 9 },
+    { name: "Guard 1", color: "#4b4f57", isPlayer: false, run: 9 },
+    { name: "Guard 2", color: "#7a5aa6", isPlayer: false, run: 9 },
   ];
   /** Squares that can all be walked between, clear in the middle and on the level of most of them. */
   private readonly ground: Square[];
@@ -28,6 +28,7 @@ export class StarterTokens {
     const front = Math.min(...this.ground.map((s) => s.centre.y));
     this.place(game, StarterTokens.PLAYERS, x, front);
     this.place(game, StarterTokens.OTHERS, x, (front + y) / 2);
+    game.forgetPast();
   }
 
   private place(game: Game, tokens: readonly TokenDetails[], x: number, y: number): void {

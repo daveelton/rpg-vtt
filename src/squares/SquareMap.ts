@@ -87,6 +87,12 @@ export interface CountingRules {
 /** A door is about 0.8 m wide, and nobody squeezes through a door. */
 export const USUAL_RULES: CountingRules = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2 };
 
+/** Why a move is challenging. metres: the height climbed or the width squeezed through. */
+export interface Challenge {
+  kind: "climb" | "squeeze" | "ground";
+  metres: number;
+}
+
 /** A way of arriving at a square. */
 interface Arrival {
   square: Square;
@@ -94,7 +100,7 @@ interface Arrival {
   diagonalOwed: boolean;
   /** Movement used up: its squares, and the extra for challenging moves. */
   cost: number;
-  challenges: readonly FootPath[];
+  challenges: readonly Challenge[];
   length: number;
   from?: Arrival;
 }
@@ -103,14 +109,19 @@ interface Arrival {
 export class Routes {
   readonly start: Square;
   private readonly rules: CountingRules;
+  private readonly hardGround: ReadonlySet<Square>;
   /**
    * Up to two arrivals for each square, by what the next diagonal would cost. Both
    * are needed: the cheaper way to a square can be the dearer way to go on from it.
    */
   private readonly arrivals = new Map<Square, Arrival[]>();
 
-  /** easyOnly: leave out ways with a challenging move in them. */
-  constructor(start: Square, rules: CountingRules = USUAL_RULES, easyOnly = false) {
+  /**
+   * easyOnly: leave out ways with a challenging move in them.
+   * hardGround: squares that are challenging to enter, whatever way they are entered.
+   */
+  constructor(start: Square, rules: CountingRules = USUAL_RULES, easyOnly = false, hardGround: ReadonlySet<Square> = new Set()) {
+    this.hardGround = hardGround;
     this.start = start;
     this.rules = rules;
     const first: Arrival = { square: start, diagonalOwed: false, cost: 0, challenges: [], length: 0 };
@@ -121,20 +132,27 @@ export class Routes {
       for (const arrival of byCost[cost] ?? []) {
         if (!this.arrivals.get(arrival.square)!.includes(arrival)) continue; // since bettered
         for (const [next, way] of arrival.square.links) {
-          const challenging = Routes.isChallenging(way, rules);
-          if (challenging && easyOnly) continue;
-          const onward = this.move(arrival, next, way, challenging);
+          const challenge = this.challengeOf(way, next);
+          if (challenge && easyOnly) continue;
+          const onward = this.move(arrival, next, way, challenge);
           if (this.keepIfBest(onward)) (byCost[onward.cost] ??= []).push(onward);
         }
       }
     }
   }
 
+  /** Whether a move is a climb or a squeeze, leaving aside any ground marked as challenging. */
   static isChallenging(way: FootPath, rules: CountingRules): boolean {
     return way.climb > 0 || way.width < rules.squeezeBelow;
   }
 
-  private move(from: Arrival, square: Square, way: FootPath, challenging: boolean): Arrival {
+  private challengeOf(way: FootPath, to: Square): Challenge | undefined {
+    if (way.climb > 0) return { kind: "climb", metres: way.climb };
+    if (way.width < this.rules.squeezeBelow) return { kind: "squeeze", metres: way.width };
+    return this.hardGround.has(to) ? { kind: "ground", metres: 0 } : undefined;
+  }
+
+  private move(from: Arrival, square: Square, way: FootPath, challenge: Challenge | undefined): Arrival {
     const a = from.square.centre, b = square.centre;
     // Rooms' grids may not quite line up, so a step to one side at a door isn't a diagonal.
     const [short, long] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)].sort((p, q) => p - q);
@@ -143,8 +161,8 @@ export class Routes {
     return {
       square, from,
       diagonalOwed: this.rules.everySecondDiagonalIsTwo && diagonal !== from.diagonalOwed,
-      cost: from.cost + (dear ? 2 : 1) + (challenging ? this.rules.challengingCost - 1 : 0),
-      challenges: challenging ? [...from.challenges, way] : from.challenges,
+      cost: from.cost + (dear ? 2 : 1) + (challenge ? this.rules.challengingCost - 1 : 0),
+      challenges: challenge ? [...from.challenges, challenge] : from.challenges,
       length: from.length + way.length,
     };
   }
@@ -159,7 +177,7 @@ export class Routes {
 
   /** Cheapest first. Among ways that cost the same, the least climbing, then the straightest. */
   private static compare(a: Arrival, b: Arrival): number {
-    const climbs = (arrival: Arrival) => arrival.challenges.filter((way) => way.climb > 0).length;
+    const climbs = (arrival: Arrival) => arrival.challenges.filter(({ kind }) => kind === "climb").length;
     return a.cost - b.cost || climbs(a) - climbs(b) || (Math.abs(a.length - b.length) < 1e-6 ? 0 : a.length - b.length);
   }
 
@@ -179,7 +197,7 @@ export class Routes {
   }
 
   /** The challenging moves on the way there, in order. */
-  challengesTo(square: Square): readonly FootPath[] {
+  challengesTo(square: Square): readonly Challenge[] {
     return this.best(square)?.challenges ?? [];
   }
 

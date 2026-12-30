@@ -1,10 +1,13 @@
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { Game, type Options } from "../game/Game.ts";
+import { Game, type Change } from "../game/Game.ts";
+import type { Options } from "../game/Options.ts";
 import type { Token } from "../game/Token.ts";
-import type { FootPath } from "../room/FootPath.ts";
 import { SceneModel } from "../scene/SceneModel.ts";
-import type { Routes, Square } from "../squares/SquareMap.ts";
+import type { Challenge, Routes, Square } from "../squares/SquareMap.ts";
 import { BoardView } from "./BoardView.ts";
+import { Html } from "./panels/Html.ts";
+import { RulesPanel } from "./panels/RulesPanel.ts";
+import { TokensPanel } from "./panels/TokensPanel.ts";
 import { PathView } from "./PathView.ts";
 import { SquaresView } from "./SquaresView.ts";
 import { StarterTokens } from "./StarterTokens.ts";
@@ -24,15 +27,18 @@ export class GmWindow {
   private readonly status = document.querySelector<HTMLOutputElement>("#status")!;
   private readonly mapChoice = document.querySelector<HTMLSelectElement>("#map")!;
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
-  private readonly leftOut = document.querySelector<HTMLInputElement>("#left-out")!;
+  private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
+  private readonly panels = document.querySelector<HTMLElement>("#panels")!;
   private readonly topDown = document.querySelector<HTMLInputElement>("#top-down")!;
   private readonly cut = document.querySelector<HTMLInputElement>("#cut")!;
-  private readonly squeeze = document.querySelector<HTMLInputElement>("#squeeze")!;
   private game?: Game;
   private squares?: SquaresView;
   private tokens?: TokensView;
+  private tokensPanel?: TokensPanel;
   /** What the token in hand could do. Nothing, when none is picked up. */
   private inHand?: Options;
+  /** Whether the next square clicked gets a new token. */
+  private placing = false;
 
   async start(): Promise<void> {
     document.body.prepend(this.board.canvas);
@@ -56,13 +62,15 @@ export class GmWindow {
       const game = new Game(place.squares);
       this.game = game;
       this.squares = new SquaresView(place.squares);
-      this.squares.rebuild(this.leftOut.checked);
+      this.squares.rebuild(false);
       this.tokens = new TokensView(game, this.board);
       this.board.show(place);
       place.axes.add(this.squares.group, this.tokens.group, this.hardPath.group, this.easyPath.group);
-      this.setSqueeze();
       new StarterTokens(place.squares, game.rules).addTo(game);
-      game.watch(() => this.refresh());
+      this.tokensPanel = new TokensPanel(game, () => this.startPlacing());
+      const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
+      this.panels.replaceChildren(this.tokensPanel.element, rules.element);
+      game.watch((change) => this.follow(change));
       this.setCutRange(place.squares.squares);
       this.refresh();
       this.describe();
@@ -83,24 +91,50 @@ export class GmWindow {
     canvas.addEventListener("pointermove", (e) => { if (e.buttons === 0) this.pointAt(e); });
     canvas.addEventListener("pointerleave", () => this.describe());
     addEventListener("keydown", (e) => {
-      if (e.key === "Escape") this.pickUp(undefined);
+      if (e.target instanceof HTMLInputElement && e.target.type !== "checkbox" && e.target.type !== "range") return; // typing
+      if (e.key === "Escape") this.letGo();
       if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); this.undo(); }
     });
     this.undoButton.addEventListener("click", () => this.undo());
-    this.leftOut.addEventListener("change", () => { this.squares?.rebuild(this.leftOut.checked); this.refresh(); });
+    this.marking.addEventListener("change", () => { this.placing = false; this.pickUp(undefined); });
     this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
     this.cut.addEventListener("input", () => { this.board.cutAbove(this.cutHeight); this.refresh(); });
-    this.squeeze.addEventListener("input", () => this.setSqueeze());
   }
 
   private click(e: MouseEvent): void {
     const { token, square } = this.under(e);
-    if (token) this.pickUp(token === this.inHand?.token ? undefined : token);
+    if (this.marking.checked) {
+      if (square) this.game!.toggleHardGround(square);
+    } else if (this.placing) {
+      if (square) this.placeNew(square);
+    } else if (token) this.pickUp(token === this.inHand?.token ? undefined : token);
     else if (square && this.inHand) {
       const { token: mover } = this.inHand;
       this.pickUp(undefined); // let go, so that a stray click can't move it again
       this.game!.move(mover, square);
     }
+  }
+
+  private startPlacing(): void {
+    this.marking.checked = false;
+    this.placing = true;
+    this.pickUp(undefined);
+  }
+
+  private placeNew(square: Square): void {
+    this.placing = false;
+    const colors = ["#c8322b", "#2f6fd0", "#e0a21b", "#2f9e5b", "#7a5aa6", "#d9629b", "#4b4f57", "#1f8f99"];
+    const used = this.game!.tokens.map((t) => t.details.color);
+    const color = colors.find((c) => !used.includes(c)) ?? colors[used.length % colors.length];
+    const token = this.game!.add({ name: "New token", color, isPlayer: false }, square);
+    this.tokensPanel!.show(token, true);
+  }
+
+  /** Puts down whatever is going on: a token in hand, placing, or marking. */
+  private letGo(): void {
+    this.placing = false;
+    this.marking.checked = false;
+    this.pickUp(undefined);
   }
 
   private pickUp(token: Token | undefined): void {
@@ -112,12 +146,6 @@ export class GmWindow {
   private undo(): void {
     this.pickUp(undefined);
     this.game?.undo();
-  }
-
-  private setSqueeze(): void {
-    const width = this.squeeze.valueAsNumber;
-    document.querySelector("#squeeze-width")!.textContent = `${width.toFixed(2)} m`;
-    this.game?.setRules({ squeezeBelow: width });
   }
 
   /** Metres above the floor where the rooms are cut away. Infinity at the end of the slider. */
@@ -132,18 +160,29 @@ export class GmWindow {
     this.board.cutAbove(Infinity);
   }
 
+  private follow(change: Change): void {
+    if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
+    if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
+    if (change.kind !== "ground") this.tokensPanel!.refresh();
+    this.refresh();
+  }
+
   /** After any change in the game, or in what is on show. */
   private refresh(): void {
     const height = this.cutHeight;
     document.querySelector("#cut-height")!.textContent = Number.isFinite(height) ? `${height.toFixed(1)} m` : "nothing";
     this.squares?.filter((square) => square.spot.z < height);
     this.tokens?.filter((token) => token.square.spot.z < height);
-    this.undoButton.disabled = !this.game?.canUndo;
+    const last = this.game?.lastDone;
+    this.undoButton.disabled = !last;
+    this.undoButton.textContent = last ? `Undo ${last}` : "Undo";
     this.pickUp(this.inHand?.token);
   }
 
   private under(e: MouseEvent): { token?: Token; square?: Square } {
     if (!this.squares || !this.tokens) return {};
+    const onlySquares = this.marking.checked || this.placing;
+    if (onlySquares) return { square: this.board.under(e, this.squares.targets)?.userData.square };
     const thing = this.board.under(e, [...this.tokens.bodies, ...this.squares.targets]);
     const token = thing && TokensView.tokenOf(thing);
     if (token) return { token };
@@ -154,7 +193,7 @@ export class GmWindow {
 
   private pointAt(e: MouseEvent): void {
     const { token, square } = this.under(e);
-    this.board.canvas.style.cursor = token || (square && this.inHand) ? "pointer" : "";
+    this.board.canvas.style.cursor = token || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
     this.describe(token ? undefined : square);
   }
 
@@ -167,10 +206,13 @@ export class GmWindow {
     this.hardPath.show(showHard ? options.any.pathTo(to) : []);
     this.board.draw();
     if (!options) {
-      this.status.textContent = this.game ? "Click a token to pick it up. Drag to turn, right-drag to move, scroll to zoom." : "";
+      this.status.textContent = !this.game ? ""
+        : this.placing ? "Click a square for the new token, or press Escape."
+        : this.marking.checked ? "Click squares to mark them as challenging, or to clear them. Press Escape when done."
+        : "Click a token to pick it up. Drag to turn, right-drag to move, scroll to zoom.";
       return;
     }
-    const { name, move, run } = options.token.details;
+    const { name } = options.token.details, { move, run } = options.ranges;
     if (!to) {
       this.status.replaceChildren(
         GmWindow.line(undefined, `${name}: click a square to go there, or press Escape to let go.`),
@@ -197,19 +239,14 @@ export class GmWindow {
     const squares = routes.distanceTo(to)!, challenges = routes.challengesTo(to);
     const count = `${squares} square${squares === 1 ? "" : "s"}`;
     if (challenges.length === 0) return count;
-    const names = challenges.map((way: FootPath) => (way.climb > 0 ? `${way.climb.toFixed(1)} m climb` : `${way.width.toFixed(1)} m squeeze`));
+    const names = challenges.map(({ kind, metres }: Challenge) => (kind === "ground" ? "marked" : `${metres.toFixed(1)} m ${kind}`));
     return `${count}, ${challenges.length} challenging (${names.join(", ")}): uses ${routes.costTo(to)}`;
   }
 
   private static line(color: string | undefined, text: string): HTMLDivElement {
-    const line = document.createElement("div");
-    if (color) {
-      const key = document.createElement("span");
-      key.className = "key";
-      key.style.background = color;
-      line.append(key, " ");
-    }
-    line.append(text);
-    return line;
+    if (!color) return Html.make("div", {}, text);
+    const key = Html.make("span", { className: "key" });
+    key.style.background = color;
+    return Html.make("div", {}, key, ` ${text}`);
   }
 }

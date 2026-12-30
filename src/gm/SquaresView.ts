@@ -1,7 +1,7 @@
 import {
-  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
+  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial,
 } from "three";
-import type { Options } from "../game/Game.ts";
+import type { Options } from "../game/Options.ts";
 import type { Square, SquareMap } from "../squares/SquareMap.ts";
 
 type Look = "plain" | "selected" | "move" | "run" | "leftOut";
@@ -15,6 +15,9 @@ export class SquaresView {
    */
   targets: Mesh[] = [];
   private readonly map: SquareMap;
+  /** Hatching on the squares the GM has marked as challenging. */
+  private readonly hatching = new Map<Square, LineSegments>();
+  private isShown: (square: Square) => boolean = () => true;
   private readonly bySquare = new Map<Square, { sheet: Mesh; edge: LineLoop; inner: LineLoop; target: Mesh }>();
 
   private static readonly FILLS: Record<Look, MeshBasicMaterial> = {
@@ -35,6 +38,8 @@ export class SquaresView {
   /** Drawn just inside the pale edge, so that squares show on pale stone as well as dark tiles. */
   private static readonly INNER_EDGE = new LineBasicMaterial({ color: "#23424d", transparent: true, opacity: 0.8 });
 
+  private static readonly HATCH = new LineBasicMaterial({ color: "#ff6a1f" });
+
   private static fill(color: string, opacity: number): MeshBasicMaterial {
     return new MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: DoubleSide });
   }
@@ -49,6 +54,7 @@ export class SquaresView {
       for (const drawn of [sheet, edge, inner, target]) drawn.geometry.dispose();
     }
     this.group.clear();
+    for (const hatch of this.hatching.values()) this.group.add(hatch);
     this.bySquare.clear();
     for (const square of this.map.squares) this.draw(square, "plain");
     // Nobody can get to these, but a token can still be put there once they show.
@@ -57,11 +63,41 @@ export class SquaresView {
 
   /** Shows only some of the squares. The rest can't be pointed at either. */
   filter(isShown: (square: Square) => boolean): void {
+    this.isShown = isShown;
     this.targets = [];
+    for (const [square, hatch] of this.hatching) hatch.visible = isShown(square);
     for (const [square, { sheet, edge, inner, target }] of this.bySquare) {
       const shown = isShown(square);
       for (const drawn of [sheet, edge, inner]) drawn.visible = shown;
       if (shown) this.targets.push(target);
+    }
+  }
+
+  /** Hatches the squares marked as challenging. */
+  hatch(squares: ReadonlySet<Square>): void {
+    for (const [square, hatch] of this.hatching) {
+      if (squares.has(square)) continue;
+      hatch.removeFromParent();
+      hatch.geometry.dispose();
+      this.hatching.delete(square);
+    }
+    for (const square of squares) {
+      if (this.hatching.has(square)) continue;
+      const { minX, maxX, minY, maxY, base, slopeX, slopeY } = square.shape;
+      const [width, depth] = [maxX - minX - 0.2, maxY - minY - 0.2];
+      const at = (u: number, v: number) => {
+        const x = minX + 0.1 + u * width, y = minY + 0.1 + v * depth;
+        return [x, y, base + slopeX * x + slopeY * y + 0.05];
+      };
+      const lines: number[] = [];
+      for (let k = 1; k < 16; k++) {
+        const t = k / 8; // diagonals, by where they cross two sides of the square
+        lines.push(...(t <= 1 ? [...at(0, t), ...at(t, 0)] : [...at(t - 1, 1), ...at(1, t - 1)]));
+      }
+      const hatch = new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(lines, 3)), SquaresView.HATCH);
+      hatch.visible = this.isShown(square);
+      this.hatching.set(square, hatch);
+      this.group.add(hatch);
     }
   }
 

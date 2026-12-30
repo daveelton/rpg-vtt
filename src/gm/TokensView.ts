@@ -26,6 +26,8 @@ export class TokensView {
     board.onZoom = (scale, fromAbove) => { this.labelScale = scale; this.fromAbove = fromAbove; this.sizeLabels(); };
     game.watch((change) => {
       if (change.kind === "added") this.add(change.token);
+      if (change.kind === "removed") this.drop(change.token);
+      if (change.kind === "edited") { this.drop(change.token); this.add(change.token); }
       if (change.kind === "moved") this.glide(change.token, change.path);
     });
   }
@@ -73,6 +75,21 @@ export class TokensView {
     figure.visible = this.isShown(token);
     this.group.add(figure);
     this.sizeLabels();
+    this.settle();
+  }
+
+  private drop(token: Token): void {
+    const figure = this.figures.get(token)!;
+    figure.removeFromParent();
+    figure.traverse((part) => {
+      if ((part as Mesh).isMesh) (part as Mesh).geometry.dispose();
+      for (const material of [(part as Mesh).material ?? []].flat()) {
+        (material as SpriteMaterial).map?.dispose();
+        material.dispose();
+      }
+    });
+    this.figures.delete(token);
+    this.gliding.delete(token);
     this.settle();
   }
 

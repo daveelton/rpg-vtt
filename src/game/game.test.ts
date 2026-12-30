@@ -49,7 +49,7 @@ test("any move is allowed, and undo takes moves back in order", () => {
   assert.equal(place(token.square), place(at(9, -13)));
   game.undo();
   assert.equal(place(token.square), place(at(-1, 3)));
-  assert.ok(!game.canUndo);
+  assert.equal(game.lastDone, "add");
   assert.equal(seen.length, 4);
   const last = seen[3];
   assert.ok(last.kind === "moved" && place(last.path[0]) === place(at(9, -13)));
@@ -60,4 +60,38 @@ test("two tokens can share a square", () => {
   const [a, b] = [game.add(details, at(-1, 3)), game.add(details, at(1, 3))];
   game.move(b, a.square);
   assert.equal(game.tokensOn(a.square).length, 2);
+});
+
+test("a token without ranges of its own follows the usual ones", () => {
+  const game = new Game(squares);
+  const usual = game.add({ name: "Usual", color: "#ffffff", isPlayer: false }, at(-1, 3));
+  const own = game.add({ name: "Own", color: "#ffffff", isPlayer: false, run: 9 }, at(1, 3));
+  game.setUsualRanges({ move: 5, run: 10 });
+  assert.deepEqual(game.rangesOf(usual), { move: 5, run: 10 });
+  assert.deepEqual(game.rangesOf(own), { move: 5, run: 9 });
+});
+
+test("a square marked as challenging costs more to enter, not to leave", () => {
+  const game = new Game(squares);
+  const token = game.add(details, at(-1, 3));
+  const marked = at(-1, 5);
+  game.toggleHardGround(marked);
+  const into = game.optionsFor(token);
+  assert.equal(into.any.costTo(marked), 2);
+  assert.equal(into.easy.distanceTo(marked), undefined);
+  assert.equal(into.any.challengesTo(marked)[0].kind, "ground");
+  game.move(token, marked);
+  assert.equal(game.optionsFor(token).any.costTo(at(-1, 7)), 1);
+  game.undo();
+  game.undo();
+  assert.equal(game.hardGround.size, 0);
+});
+
+test("a removed token comes back where it was", () => {
+  const game = new Game(squares);
+  const [first] = [game.add({ ...details, name: "First" }, at(-1, 3)), game.add({ ...details, name: "Second" }, at(1, 3))];
+  game.remove(first);
+  assert.deepEqual(game.tokens.map((t) => t.details.name), ["Second"]);
+  game.undo();
+  assert.deepEqual(game.tokens.map((t) => t.details.name), ["First", "Second"]);
 });
