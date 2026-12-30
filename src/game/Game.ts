@@ -1,4 +1,4 @@
-import { USUAL_RULES, type CountingRules, type Square, type SquareMap } from "../squares/SquareMap.ts";
+import { USUAL_RULES, type CountingRules, type Place, type Square, type SquareMap } from "../squares/SquareMap.ts";
 import { Options } from "./Options.ts";
 import { Token, type Ranges, type TokenDetails } from "./Token.ts";
 
@@ -20,6 +20,15 @@ export interface RoomView {
   tokens: boolean;
 }
 
+/** A game written down, with no links to anything else, so that it can be saved or sent. */
+export interface GameCopy {
+  tokens: { id: number; details: TokenDetails; at: Place }[];
+  rules: CountingRules;
+  usualRanges: Ranges;
+  hardGround: Place[];
+  rooms: Record<string, RoomView>;
+}
+
 /**
  * The state of play: who is where, and the rules in force. Everything that changes
  * it goes through here, and whoever is watching is told. It knows nothing of the page
@@ -28,6 +37,7 @@ export interface RoomView {
 export class Game {
   readonly squares: SquareMap;
   private readonly inPlay: Token[] = [];
+  private lastId = 0;
   private readonly hard = new Set<Square>();
   private readonly roomViews = new Map<string, RoomView>();
   private currentRules: CountingRules = USUAL_RULES;
@@ -95,7 +105,8 @@ export class Game {
   }
 
   add(details: TokenDetails, square: Square): Token {
-    const token = new Token(details, square);
+    const token = new Token(1 + Math.max(0, ...this.inPlay.map(({ id }) => id), this.lastId), details, square);
+    this.lastId = token.id;
     this.done.push({ what: "add", undo: () => this.take(token) });
     this.put(token, this.inPlay.length);
     return token;
@@ -174,9 +185,22 @@ export class Game {
     return rooms.some((room) => this.isRoomShown(room, player));
   }
 
-  playersSee({ details, square }: Token, player?: string): boolean {
-    return !details.hidden && square.rooms.some((room) =>
+  playersSee(token: Token, player?: string): boolean {
+    return this.playersSeeAt(token, token.square, player);
+  }
+
+  /** Whether the players would see a token if it were on a square. */
+  playersSeeAt({ details }: Token, { rooms }: Square, player?: string): boolean {
+    return !details.hidden && rooms.some((room) =>
       this.isRoomShown(room, player) && (details.isPlayer || this.roomView(room).tokens));
+  }
+
+  /** The stretch of a move that the players see: up to where it ends if they see that, or else the first part they see. */
+  seenByPlayers(token: Token, path: readonly Square[]): readonly Square[] {
+    const seen = path.map((square) => this.playersSeeAt(token, square));
+    if (seen.at(-1)) return path.slice(seen.lastIndexOf(false) + 1);
+    const start = seen.indexOf(true);
+    return start < 0 ? [] : path.slice(start, seen.indexOf(false, start));
   }
 
   // ---- Undo ----
@@ -188,6 +212,77 @@ export class Game {
 
   undo(): void {
     this.done.pop()?.undo();
+  }
+
+  // ---- Copies ----
+
+  copy(): GameCopy {
+    return {
+      tokens: this.inPlay.map(({ id, details, square }) => ({ id, details, at: square.place })),
+      rules: this.currentRules,
+      usualRanges: this.currentRanges,
+      hardGround: [...this.hard].map((square) => square.place),
+      rooms: Object.fromEntries(this.roomViews),
+    };
+  }
+
+  /** A copy with nothing in it that the players may not know. */
+  copyForPlayers(): GameCopy {
+    const { rules, usualRanges } = this.copy();
+    const shown = [...this.roomViews.keys()].filter((name) => this.isRoomShown(name));
+    return {
+      rules, usualRanges,
+      tokens: this.inPlay.filter((token) => this.playersSee(token)).map(({ id, details, square }) => {
+        const { name, color, isPlayer, move, run } = details;
+        return { id, details: isPlayer ? { name, color, isPlayer, move, run } : { name, color, isPlayer }, at: square.place };
+      }),
+      hardGround: [...this.hard].filter(({ rooms }) => this.playersSeeAny(rooms)).map((square) => square.place),
+      rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone", tokens: true }])),
+    };
+  }
+
+  /**
+   * Makes this game the same as a copy, telling the watchers of each difference.
+   * keep: tokens to leave alone, though the copy doesn't have them.
+   * Gives the tokens whose square is no longer there, now on the nearest one.
+   */
+  match(copy: GameCopy, keep: ReadonlySet<number> = new Set()): Token[] {
+    this.currentRules = { ...USUAL_RULES, ...copy.rules };
+    this.currentRanges = copy.usualRanges;
+    this.hard.clear();
+    for (const place of copy.hardGround) this.hard.add(this.squares.nearest(place));
+    this.roomViews.clear();
+    for (const [name, view] of Object.entries(copy.rooms)) this.roomViews.set(name, view);
+    const displaced: Token[] = [];
+    for (const token of [...this.inPlay]) {
+      const same = copy.tokens.find(({ id }) => id === token.id);
+      if (same ? this.squares.nearest(same.at) !== token.square : !keep.has(token.id)) this.take(token);
+    }
+    copy.tokens.forEach(({ id, details, at }, place) => {
+      const known = this.inPlay.find((token) => token.id === id);
+      if (known) {
+        if (JSON.stringify(known.details) !== JSON.stringify(details)) this.edit(known, details);
+        return;
+      }
+      const token = new Token(id, details, this.squares.nearest(at));
+      if (Math.hypot(...token.square.place.map((v, i) => v - at[i])) > 0.3) displaced.push(token);
+      this.put(token, Math.min(place, this.inPlay.length));
+    });
+    for (const kind of ["rules", "ground", "visibility"] as const) this.tell({ kind });
+    return displaced;
+  }
+
+  /** Shows a move made in another window. The token is put at its start if it isn't in play yet. */
+  showMove({ id, details }: Pick<Token, "id" | "details">, path: readonly Square[]): Token {
+    let token = this.inPlay.find((t) => t.id === id);
+    if (!token) this.put((token = new Token(id, details, path[0])), this.inPlay.length);
+    if (path.length > 1) this.follow(token, path);
+    return token;
+  }
+
+  /** Takes a token off the board without a way back. */
+  drop(token: Token): void {
+    if (this.inPlay.includes(token)) this.take(token);
   }
 
   /** Makes what has been done so far the starting point, with nothing before it to take back. */

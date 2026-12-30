@@ -1,0 +1,125 @@
+import { BoardView, type BoardPose } from "../board/BoardView.ts";
+import { SquaresView } from "../board/SquaresView.ts";
+import { TokensView } from "../board/TokensView.ts";
+import { WaysView } from "../board/WaysView.ts";
+import { Game } from "../game/Game.ts";
+import { MapList } from "../scene/MapList.ts";
+import { PlayersLink, type FromPlayers, type HeldToken, type ToPlayers } from "./PlayersLink.ts";
+
+/**
+ * What the players see, for a TV. It has no controls: it keeps a game of its own that
+ * holds only what the GM's window sends, and looks where the GM looks.
+ */
+export class PlayersWindow {
+  private readonly board = new BoardView({ canSteer: false });
+  private readonly link = new PlayersLink<FromPlayers, ToPlayers>((message) => void this.hear(message));
+  private readonly notice = document.querySelector<HTMLElement>("#notice")!;
+  private readonly caption = document.querySelector<HTMLElement>("#caption")!;
+  private readonly ways = new WaysView();
+  private mapKey?: string;
+  private game?: Game;
+  private squares?: SquaresView;
+  private tokens?: TokensView;
+  private cut = Infinity;
+  private held?: HeldToken;
+  /** Tokens on their way out of sight. They stay until they get there. */
+  private readonly leaving = new Set<number>();
+  /** Counts the boards asked for, so that a slow one can't replace a newer one. */
+  private opening = 0;
+
+  start(): void {
+    document.body.prepend(this.board.canvas);
+    addEventListener("dblclick", () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+    this.link.send({ kind: "hello" });
+  }
+
+  private async hear(message: ToPlayers): Promise<void> {
+    if (message.kind === "board") return this.openBoard(message);
+    if (!this.game) return;
+    if (message.kind === "game") {
+      this.game.match(message.game, this.leaving);
+      this.refresh();
+    } else if (message.kind === "moved") {
+      const { token, path, leaves } = message;
+      if (leaves) this.leaving.add(token.id);
+      else this.leaving.delete(token.id);
+      const map = this.game.squares;
+      const shown = this.game.showMove(token, path.map((place) => map.nearest(place)));
+      if (leaves && path.length < 2) this.goneFromSight(shown.id);
+    } else if (message.kind === "held") {
+      this.held = message.held;
+      this.showHeld();
+    } else this.lookAs(message.pose, true);
+  }
+
+  private async openBoard(message: Extract<ToPlayers, { kind: "board" }>): Promise<void> {
+    const turn = ++this.opening;
+    const key = MapList.key(message.map);
+    if (key !== this.mapKey) {
+      this.game = undefined;
+      this.say("Setting the scene…");
+      const place = await MapList.open(message.map);
+      if (turn !== this.opening) return;
+      this.mapKey = key;
+      this.leaving.clear();
+      this.squares = new SquaresView(place.squares);
+      this.squares.rebuild(false);
+      const game = new Game(place.squares);
+      this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS);
+      this.tokens.onStill = ({ id }) => this.goneFromSight(id);
+      this.board.show(place);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
+      this.game = game;
+      this.link.send({ kind: "hello" }); // things may have changed while this was loading
+      this.lookAs(message.pose, false);
+    } else this.lookAs(message.pose, true);
+    this.held = message.held;
+    this.game!.match(message.game, this.leaving);
+    this.refresh();
+  }
+
+  /** Names are bigger than in the GM's window, to be read across a room. */
+  private static readonly LABELS = 0.024;
+
+  private goneFromSight(id: number): void {
+    if (!this.leaving.delete(id)) return;
+    const token = this.game?.tokens.find((t) => t.id === id);
+    if (token) this.game!.drop(token);
+  }
+
+  private lookAs(pose: BoardPose, smoothly: boolean): void {
+    this.board.follow(pose, smoothly);
+    const cut = pose.cut ?? Infinity;
+    if (cut !== this.cut) {
+      this.cut = cut;
+      this.refresh();
+    }
+  }
+
+  private refresh(): void {
+    const { game } = this;
+    if (!game) return;
+    this.squares!.hatch(game.hardGround);
+    this.squares!.filter((square) => square.spot.z < this.cut && game.playersSeeAny(square.rooms));
+    this.tokens!.filter((token) => token.square.spot.z < this.cut);
+    this.board.lightRooms((rooms) => (game.playersSeeAny(rooms) ? "plain" : "gone"));
+    this.say(game.squares.squares.some(({ rooms }) => game.playersSeeAny(rooms)) ? "" : "The game is about to start");
+    this.showHeld();
+  }
+
+  private showHeld(): void {
+    const { game, held } = this;
+    const token = held && game?.tokens.find(({ id }) => id === held.id);
+    const options = token && game!.optionsFor(token);
+    this.squares?.shade(options);
+    const lines = this.ways.show(options, held?.to && game!.squares.nearest(held.to));
+    this.caption.replaceChildren(...lines);
+    this.caption.hidden = lines.length === 0;
+    this.board.draw();
+  }
+
+  private say(text: string): void {
+    this.notice.textContent = text;
+    this.notice.hidden = text === "";
+  }
+}

@@ -1,5 +1,5 @@
 import type { Game, RoomView } from "../../game/Game.ts";
-import { Html } from "./Html.ts";
+import { Html } from "../../page/Html.ts";
 
 interface Column {
   heading: string;

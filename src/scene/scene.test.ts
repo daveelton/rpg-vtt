@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Game } from "../game/Game.ts";
 import { Routes, SquareMap, USUAL_RULES } from "../squares/SquareMap.ts";
 import { SceneModel } from "./SceneModel.ts";
 
@@ -51,4 +52,19 @@ test("every square knows its room, and the strip belongs to both", () => {
   assert.deepEqual(inHall(1, -17, 0).rooms, ["main-hall"]);
   assert.deepEqual(at(1, 17, 0).rooms, ["grand-foyer", "main-hall"]);
   assert.ok(scene.squares.squares.every((s) => s.rooms.length > 0));
+});
+
+test("players see only the part of a move that is in rooms they can see", () => {
+  const game = new Game(scene.squares);
+  const token = game.add({ name: "Walker", color: "#ffffff", isPlayer: true, move: 30, run: 60 }, at(1, 13, 0));
+  const path = game.optionsFor(token).chosen(inHall(1, -13, 0)).pathTo(inHall(1, -13, 0));
+  const rooms = () => new Set(game.seenByPlayers(token, path).flatMap((s) => s.rooms));
+  assert.equal(game.seenByPlayers(token, path).length, 0);
+  game.setRoomViews(["grand-foyer"], { players: "everyone" });
+  assert.equal(game.seenByPlayers(token, path)[0], path[0]);
+  assert.ok(game.seenByPlayers(token, path).every((s) => s.rooms.includes("grand-foyer")));
+  game.setRoomViews(["grand-foyer"], { players: [] });
+  game.setRoomViews(["main-hall"], { players: "everyone" });
+  assert.equal(game.seenByPlayers(token, path).at(-1), path.at(-1));
+  assert.ok(game.seenByPlayers(token, path).length < path.length && rooms().has("main-hall"));
 });

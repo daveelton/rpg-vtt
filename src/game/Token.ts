@@ -15,10 +15,13 @@ export interface TokenDetails extends Partial<Ranges> {
 
 /** A character or creature on the board. */
 export class Token {
+  /** The same in every window and every save of a game. */
+  readonly id: number;
   details: TokenDetails;
   square: Square;
 
-  constructor(details: TokenDetails, square: Square) {
+  constructor(id: number, details: TokenDetails, square: Square) {
+    this.id = id;
     this.details = details;
     this.square = square;
   }

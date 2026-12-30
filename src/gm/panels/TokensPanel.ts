@@ -1,6 +1,6 @@
 import type { Game } from "../../game/Game.ts";
 import type { Token } from "../../game/Token.ts";
-import { Html } from "./Html.ts";
+import { Html } from "../../page/Html.ts";
 
 /** The list of tokens, and a form for the one being changed. */
 export class TokensPanel {

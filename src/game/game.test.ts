@@ -117,3 +117,44 @@ test("the GM's view of a room is separate from the players'", () => {
   assert.ok(!game.gmSeesAny(["foyer"]) && game.playersSeeAny(["foyer"]));
   assert.ok(game.gmSeesAny(["foyer", "hall"]), "the floor between is seen from either room");
 });
+
+test("a copy, sent as text, makes the same game elsewhere", () => {
+  const game = new Game(squares);
+  const token = game.add({ ...details, name: "Mover" }, at(-1, 3));
+  game.add({ ...details, name: "Other", hidden: true }, at(1, 3));
+  game.move(token, at(-1, 7));
+  game.toggleHardGround(at(3, 3));
+  game.setRules({ challengingCost: 3 });
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  const twin = new Game(squares);
+  assert.deepEqual(twin.match(JSON.parse(JSON.stringify(game.copy()))), []);
+  assert.deepEqual(JSON.parse(JSON.stringify(twin.copy())), JSON.parse(JSON.stringify(game.copy())));
+  assert.equal(place(twin.tokens[0].square), place(at(-1, 7)));
+  assert.equal(twin.lastDone, undefined);
+  assert.equal(twin.add(details, at(1, 5)).id, 3, "new tokens don't reuse a number");
+});
+
+test("the players' copy leaves out what they may not know", () => {
+  const game = new Game(squares);
+  game.add({ ...details, name: "Hero" }, at(-1, 3));
+  game.add({ ...details, name: "Lurker", isPlayer: false, hidden: true }, at(1, 3));
+  game.add({ ...details, name: "Guard", isPlayer: false }, at(3, 3));
+  game.toggleHardGround(at(3, 5));
+  const unshown = JSON.stringify(game.copyForPlayers());
+  for (const secret of ["Hero", "Lurker", "Guard", "foyer"]) assert.ok(!unshown.includes(secret), secret);
+  assert.equal(game.copyForPlayers().hardGround.length, 0);
+  game.setRoomViews(["foyer"], { players: "everyone", tokens: true });
+  const shown = game.copyForPlayers();
+  assert.deepEqual(shown.tokens.map((t) => t.details.name), ["Hero", "Guard"]);
+  assert.ok(!("run" in shown.tokens[1].details), "a guard's ranges are the GM's business");
+});
+
+test("a token saved where there is no longer a square goes to the nearest, and is reported", () => {
+  const game = new Game(squares);
+  game.add(details, at(-1, 3));
+  const copy = game.copy();
+  copy.tokens[0].at = [-0.2, 3.1, 0];
+  const twin = new Game(squares);
+  assert.equal(twin.match(copy).length, 1);
+  assert.equal(place(twin.tokens[0].square), place(at(-1, 3)));
+});

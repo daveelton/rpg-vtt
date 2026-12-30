@@ -5,6 +5,21 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
 
+/** Where a board is being looked at from, so that another window can look the same way. */
+export interface BoardPose {
+  fromAbove: boolean;
+  /** The 3D camera, and the point it looks at. */
+  position: number[];
+  target: number[];
+  /** From above: the middle of the view, and how many metres it is from top to bottom. */
+  middle: [x: number, z: number];
+  metres: number;
+  /** The window's width over its height. */
+  aspect: number;
+  /** The height above which the rooms are cut away, if they are. */
+  cut: number | null;
+}
+
 /** The 3D picture: cameras, light, and what is under the pointer. Knows nothing of the game. */
 export class BoardView {
   readonly canvas: HTMLCanvasElement;
@@ -26,8 +41,16 @@ export class BoardView {
   private readonly animations = new Set<(now: number) => boolean>();
   /** Told when things of a fixed size on screen need resizing. */
   onZoom?: (labelScale: number, fromAbove: boolean) => void;
+  /** Told where the board is being looked at from, once for each picture in which that changes. */
+  onPose?: (pose: BoardPose) => void;
+  private poseChanged = false;
+  private readonly canSteer: boolean;
+  /** The pose being moved towards, when following another window. */
+  private goal?: BoardPose;
 
-  constructor() {
+  /** canSteer: whether the mouse moves the camera. */
+  constructor({ canSteer } = { canSteer: true }) {
+    this.canSteer = canSteer;
     this.scene.background = new Color("#dde6e9");
     const sun = new DirectionalLight("#fff6e6", 2);
     sun.position.set(-20, 40, 25);
@@ -41,8 +64,9 @@ export class BoardView {
     this.topOrbit = new OrbitControls(this.topCamera, this.canvas);
     this.topOrbit.enableRotate = false;
     this.topOrbit.mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
+    this.orbit.enabled = canSteer;
     this.topOrbit.enabled = false;
-    for (const orbit of [this.orbit, this.topOrbit]) orbit.addEventListener("change", () => { this.tellZoom(); this.draw(); });
+    for (const orbit of [this.orbit, this.topOrbit]) orbit.addEventListener("change", () => { this.tellZoom(); this.tellPose(); });
     addEventListener("resize", () => this.fit());
     this.fit();
   }
@@ -68,12 +92,74 @@ export class BoardView {
     this.cutAbove(this.cut.constant);
   }
 
+  get pose(): BoardPose {
+    const { x, z } = this.topOrbit.target;
+    return {
+      fromAbove: this.fromAbove, position: this.camera.position.toArray(), target: this.orbit.target.toArray(),
+      middle: [x, z], metres: innerHeight / this.topCamera.zoom, aspect: innerWidth / innerHeight,
+      cut: Number.isFinite(this.cut.constant) ? this.cut.constant : null,
+    };
+  }
+
+  /** Looks from the same place as another window, getting there smoothly or at once. */
+  follow(pose: BoardPose, smoothly: boolean): void {
+    const jumps = !smoothly || pose.fromAbove !== this.fromAbove;
+    this.fromAbove = pose.fromAbove;
+    this.orbit.enabled = this.canSteer && !pose.fromAbove;
+    this.topOrbit.enabled = this.canSteer && pose.fromAbove;
+    const cut = pose.cut ?? Infinity;
+    if (cut !== this.cut.constant) this.cutAbove(cut);
+    const wasMoving = this.goal !== undefined;
+    this.goal = pose;
+    if (jumps) {
+      this.approach(1);
+      this.goal = undefined;
+    } else if (!wasMoving) {
+      let last: number | undefined;
+      this.animate((now) => {
+        if (!this.goal) return false;
+        const near = this.approach(1 - Math.exp(-(now - (last ?? now - 16)) / 140));
+        last = now;
+        if (near) this.goal = undefined;
+        return !near;
+      });
+    }
+    this.tellZoom();
+    this.tellPose();
+  }
+
+  /** Goes part of the way to the goal. Gives true once it is there. */
+  private approach(part: number): boolean {
+    const { position, target, middle, metres, aspect } = this.goal!;
+    // A narrower window stands further back, so that nothing at the sides is lost.
+    const room = Math.max(1, aspect / (innerWidth / innerHeight));
+    const lookAt = new Vector3(...target);
+    const standAt = new Vector3(...position).sub(lookAt).multiplyScalar(room).add(lookAt);
+    this.camera.position.lerp(standAt, part);
+    this.orbit.target.lerp(lookAt, part);
+    this.camera.lookAt(this.orbit.target);
+    const above = this.topOrbit.target.lerp(new Vector3(middle[0], 0, middle[1]), part);
+    this.topCamera.position.set(above.x, 200, above.z);
+    this.topCamera.lookAt(above);
+    const zoom = innerHeight / (metres * room);
+    this.topCamera.zoom += (zoom - this.topCamera.zoom) * part;
+    this.topCamera.updateProjectionMatrix();
+    this.tellZoom();
+    return this.camera.position.distanceTo(standAt) < 0.01 && this.orbit.target.distanceTo(lookAt) < 0.01
+      && Math.abs(zoom - this.topCamera.zoom) < 0.01 * zoom && Math.hypot(above.x - middle[0], above.z - middle[1]) < 0.01;
+  }
+
+  private tellPose(): void {
+    this.poseChanged = true;
+    this.draw();
+  }
+
   /** Switches between looking straight down and the 3D view, keeping the same part of the board in the middle. */
   lookFromAbove(on: boolean): void {
     if (on === this.fromAbove) return;
     this.fromAbove = on;
-    this.orbit.enabled = !on;
-    this.topOrbit.enabled = on;
+    this.orbit.enabled = this.canSteer && !on;
+    this.topOrbit.enabled = this.canSteer && on;
     if (on) {
       this.lookDownAt(this.orbit.target);
       const seen = 2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.orbit.target);
@@ -86,7 +172,7 @@ export class BoardView {
       this.orbit.update();
     }
     this.tellZoom();
-    this.draw();
+    this.tellPose();
   }
 
   private lookDownAt({ x, z }: Vector3): void {
@@ -108,7 +194,7 @@ export class BoardView {
         material.needsUpdate = true;
       });
     }
-    this.draw();
+    this.tellPose();
   }
 
   /** Decides how each room is drawn, given the rooms a part belongs to: as it is, darkened, or not at all. */
@@ -152,6 +238,10 @@ export class BoardView {
       this.drawPending = false;
       for (const step of this.animations) if (!step(now)) this.animations.delete(step);
       this.renderer.render(this.scene, this.fromAbove ? this.topCamera : this.camera);
+      if (this.poseChanged) {
+        this.poseChanged = false;
+        this.onPose?.(this.pose);
+      }
       if (this.animations.size > 0) this.draw();
     });
   }
@@ -170,6 +260,6 @@ export class BoardView {
     this.topCamera.updateProjectionMatrix();
     this.renderer.setSize(innerWidth, innerHeight);
     this.tellZoom();
-    this.draw();
+    this.tellPose();
   }
 }

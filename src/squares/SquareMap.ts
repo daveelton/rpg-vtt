@@ -8,6 +8,9 @@ export interface SquareShape {
   base: number; slopeX: number; slopeY: number;
 }
 
+/** The middle of a square, in the scene's axes. */
+export type Place = [x: number, y: number, z: number];
+
 /** One square: a place a token can be. What it links to is where it can go next. */
 export class Square {
   private static made = 0;
@@ -26,6 +29,11 @@ export class Square {
     this.centre = centre;
     this.spot = spot;
     this.shape = shape;
+  }
+
+  /** Where it is, for writing down. Unlike a number, this outlasts changes to how squares are found. */
+  get place(): Place {
+    return [this.centre.x, this.centre.y, this.centre.z];
   }
 
   linkTo(other: Square, way: FootPath): void {
@@ -59,6 +67,12 @@ export class SquareMap {
     return this.squares
       .filter((s) => Math.abs(s.centre.x - x) < 0.01 && Math.abs(s.centre.y - y) < 0.01)
       .sort((a, b) => Math.abs(a.centre.z - z) - Math.abs(b.centre.z - z))[0];
+  }
+
+  /** The square nearest to a place, including those nobody can get to. */
+  nearest([x, y, z]: Place): Square {
+    const far = ({ centre }: Square) => Math.hypot(centre.x - x, centre.y - y, centre.z - z);
+    return [...this.squares, ...this.leftOut].reduce((best, s) => (far(s) < far(best) ? s : best));
   }
 
   /** Groups of squares with no way between them, largest first. counts: which moves join two squares. */

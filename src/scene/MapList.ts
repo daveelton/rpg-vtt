@@ -1,0 +1,25 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { SceneModel } from "./SceneModel.ts";
+
+/** One line of maps.json: a scene's folder, and which of its rooms to use if not all. */
+export interface MapChoice { title: string; folder: string; rooms?: string[] }
+
+/** The maps there are, and how to open one from the web server. */
+export class MapList {
+  static async fetch(): Promise<MapChoice[]> {
+    return (await fetch("/maps.json")).json();
+  }
+
+  static open({ folder, rooms }: MapChoice): Promise<SceneModel> {
+    return SceneModel.load(new GLTFLoader(), async (path) => {
+      const answer = await fetch(`/${folder}/${path}`);
+      if (!answer.ok) throw new Error(`couldn't read ${folder}/${path}`);
+      return answer.arrayBuffer();
+    }, rooms);
+  }
+
+  /** Tells maps apart, for as long as they keep their folder and rooms. */
+  static key({ folder, rooms }: MapChoice): string {
+    return rooms ? `${folder}/${rooms.join("+")}` : folder;
+  }
+}

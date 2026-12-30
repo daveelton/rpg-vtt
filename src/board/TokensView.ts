@@ -20,9 +20,15 @@ export class TokensView {
   /** The glide each token is on, so that a newer one takes over from it. */
   private readonly gliding = new Map<Token, WalkLine>();
 
-  constructor(game: Game, board: BoardView) {
+  /** Told when a token has finished gliding. */
+  onStill?: (token: Token) => void;
+  private readonly labelHeight: number;
+
+  /** labelHeight: of the names, as a share of the window's height, near enough. */
+  constructor(game: Game, board: BoardView, labelHeight = 0.015) {
     this.game = game;
     this.board = board;
+    this.labelHeight = labelHeight;
     board.onZoom = (scale, fromAbove) => { this.labelScale = scale; this.fromAbove = fromAbove; this.sizeLabels(); };
     game.watch((change) => {
       if (change.kind === "added") this.add(change.token);
@@ -86,7 +92,7 @@ export class TokensView {
   }
 
   private add(token: Token): void {
-    const figure = TokensView.makeFigure(token);
+    const figure = TokensView.makeFigure(token, this.labelHeight);
     this.figures.set(token, figure);
     figure.visible = this.isShown(token);
     this.group.add(figure);
@@ -128,6 +134,7 @@ export class TokensView {
       if (t < 1) return true;
       this.gliding.delete(token);
       this.settle();
+      this.onStill?.(token);
       return false;
     });
   }
@@ -155,7 +162,7 @@ export class TokensView {
   }
 
   /** As wide as the counters used in the playtest: 1.1 m, and 1.8 m tall. */
-  private static makeFigure(token: Token): Group {
+  private static makeFigure(token: Token, labelHeight: number): Group {
     const paint = new MeshStandardMaterial({ color: token.details.color, roughness: 0.5 });
     const disc = new Mesh(new CylinderGeometry(0.55, 0.55, 0.15, 40), paint);
     disc.position.y = 0.075;
@@ -164,14 +171,15 @@ export class TokensView {
     const body = new Mesh(new CapsuleGeometry(0.28, 1.05, 8, 20), paint);
     body.position.z = 0.98;
     body.rotation.x = Math.PI / 2; // three.js shapes stand along Y; the scene's up is Z
-    const label = TokensView.makeLabel(token.details.name);
+    const label = TokensView.makeLabel(token.details.name, labelHeight);
     label.position.z = 2;
     const figure = new Group().add(base, body, label);
     figure.userData.token = token;
     return figure;
   }
 
-  private static makeLabel(name: string): Sprite {
+  /** The height is the same on screen however far off the token is. */
+  private static makeLabel(name: string, height: number): Sprite {
     const canvas = document.createElement("canvas");
     const pen = canvas.getContext("2d")!;
     const font = "600 44px system-ui, sans-serif";
@@ -189,7 +197,6 @@ export class TokensView {
     const picture = new CanvasTexture(canvas);
     picture.colorSpace = SRGBColorSpace;
     const label = new Sprite(new SpriteMaterial({ map: picture, depthTest: false, sizeAttenuation: false }));
-    const height = 0.015; // the same on screen however far off: about 1/50 of the window's height
     label.scale.set((height * canvas.width) / canvas.height, height, 1);
     label.userData.size = label.scale.clone();
     label.center.set(0.5, 0);

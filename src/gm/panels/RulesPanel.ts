@@ -1,5 +1,5 @@
 import type { Game } from "../../game/Game.ts";
-import { Html } from "./Html.ts";
+import { Html } from "../../page/Html.ts";
 
 /** How movement is counted, for every token. */
 export class RulesPanel {

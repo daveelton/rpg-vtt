@@ -1,35 +1,29 @@
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Game, type Change } from "../game/Game.ts";
 import type { Options } from "../game/Options.ts";
 import type { Token } from "../game/Token.ts";
-import { SceneModel } from "../scene/SceneModel.ts";
-import type { Challenge, Routes, Square } from "../squares/SquareMap.ts";
-import { BoardView } from "./BoardView.ts";
-import { Html } from "./panels/Html.ts";
+import { MapList, type MapChoice } from "../scene/MapList.ts";
+import type { Square } from "../squares/SquareMap.ts";
+import { BoardView } from "../board/BoardView.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
-import { PathView } from "./PathView.ts";
-import { SquaresView } from "./SquaresView.ts";
+import { SquaresView } from "../board/SquaresView.ts";
 import { StarterTokens } from "./StarterTokens.ts";
-import { TokensView } from "./TokensView.ts";
-
-/** One line of maps.json. */
-interface MapChoice { title: string; folder: string; rooms?: string[] }
+import { TokensView } from "../board/TokensView.ts";
+import { WaysView } from "../board/WaysView.ts";
+import { PlayersFeed } from "./PlayersFeed.ts";
 
 /** The GM's page. Turns clicks into moves in the game, and shows what they would do. */
 export class GmWindow {
-  private static readonly EASY = "#ffd34d";
-  private static readonly HARD = "#ff6a1f";
-
   private readonly board = new BoardView();
-  private readonly easyPath = new PathView(GmWindow.EASY, 4, 1);
-  private readonly hardPath = new PathView(GmWindow.HARD, 11, 0); // wide enough to show either side of the easy way
+  private readonly players = new PlayersFeed(this.board);
+  private readonly ways = new WaysView();
   private readonly status = document.querySelector<HTMLOutputElement>("#status")!;
   private readonly mapChoice = document.querySelector<HTMLSelectElement>("#map")!;
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
   private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
   private readonly asPlayers = document.querySelector<HTMLInputElement>("#as-players")!;
+  private readonly freeze = document.querySelector<HTMLInputElement>("#freeze")!;
   private readonly panels = document.querySelector<HTMLElement>("#panels")!;
   private readonly topDown = document.querySelector<HTMLInputElement>("#top-down")!;
   private readonly cut = document.querySelector<HTMLInputElement>("#cut")!;
@@ -46,29 +40,25 @@ export class GmWindow {
   async start(): Promise<void> {
     document.body.prepend(this.board.canvas);
     this.listen();
-    const maps: MapChoice[] = await (await fetch("/maps.json")).json();
+    const maps = await MapList.fetch();
     this.mapChoice.append(...maps.map((map) => new Option(map.title)));
     this.mapChoice.addEventListener("change", () => void this.open(maps[this.mapChoice.selectedIndex]));
     await this.open(maps[0]);
   }
 
-  private async open({ folder, rooms }: MapChoice): Promise<void> {
+  private async open(map: MapChoice): Promise<void> {
     this.status.textContent = "Loading and finding squares…";
     this.mapChoice.disabled = true;
     this.pickUp(undefined);
     try {
-      const place = await SceneModel.load(new GLTFLoader(), async (path) => {
-        const answer = await fetch(`/${folder}/${path}`);
-        if (!answer.ok) throw new Error(`couldn't read ${folder}/${path}`);
-        return answer.arrayBuffer();
-      }, rooms);
+      const place = await MapList.open(map);
       const game = new Game(place.squares);
       this.game = game;
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
       this.tokens = new TokensView(game, this.board);
       this.board.show(place);
-      place.axes.add(this.squares.group, this.tokens.group, this.hardPath.group, this.easyPath.group);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
       new StarterTokens(place.squares, game.rules).addTo(game);
       this.tokensPanel = new TokensPanel(game, () => this.startPlacing());
       const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
@@ -78,6 +68,7 @@ export class GmWindow {
       this.setCutRange(place.squares.squares);
       this.refresh();
       this.describe();
+      this.players.open(map, game);
     } catch (error) {
       this.status.textContent = `Something went wrong: ${(error as Error).message}`;
     } finally {
@@ -100,6 +91,8 @@ export class GmWindow {
       if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); this.undo(); }
     });
     this.asPlayers.addEventListener("change", () => { this.pickUp(undefined); this.refresh(); });
+    this.freeze.addEventListener("change", () => this.players.freeze(this.freeze.checked));
+    document.querySelector("#open-players")!.addEventListener("click", () => open("/players.html", "rpg-vtt players", "popup,width=1280,height=720"));
     this.undoButton.addEventListener("click", () => this.undo());
     this.marking.addEventListener("change", () => { this.placing = false; this.pickUp(undefined); });
     this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
@@ -215,9 +208,8 @@ export class GmWindow {
   private describe(over?: Square): void {
     const options = this.inHand;
     const to = options && over !== options.token.square ? over : undefined;
-    const showHard = options && to && options.hasShortcut(to);
-    this.easyPath.show(options && to ? options.easy.pathTo(to) : []);
-    this.hardPath.show(showHard ? options.any.pathTo(to) : []);
+    const lines = this.ways.show(options, to);
+    this.players.hold(options?.token, to);
     this.board.draw();
     if (!options) {
       this.status.textContent = !this.game ? ""
@@ -232,38 +224,13 @@ export class GmWindow {
     const { name } = options.token.details, { move, run } = options.ranges;
     if (!to) {
       this.status.replaceChildren(
-        GmWindow.line(undefined, `${name}: click a square to go there, or press Escape to let go.`),
-        GmWindow.line("#35d07f", `move ${move}`), GmWindow.line("#4d9dff", `run ${run}`));
+        WaysView.line(undefined, `${name}: click a square to go there, or press Escape to let go.`),
+        WaysView.line("#35d07f", `move ${move}`), WaysView.line("#4d9dff", `run ${run}`));
       return;
     }
-    const ways: [Routes, string][] = [[options.easy, GmWindow.EASY]];
-    if (showHard) ways.push([options.any, GmWindow.HARD]);
-    const lines = ways.filter(([routes]) => routes.distanceTo(to) !== undefined).map(([routes, color]) => {
-      const line = GmWindow.line(color, GmWindow.costOf(routes, to));
-      if (ways.length > 1 && routes === options.chosen(to)) {
-        line.style.fontWeight = "600";
-        line.append(` (${name} goes this way)`);
-      }
-      return line;
-    });
     const range = options.rangeOf(to);
     const reach = lines.length === 0 ? "No way there. Click to put it there anyway."
       : range === "move" ? "Within its move." : range === "run" ? "Within its run." : "Further than it can run. Click to go anyway.";
-    this.status.replaceChildren(...lines, GmWindow.line(undefined, reach));
-  }
-
-  private static costOf(routes: Routes, to: Square): string {
-    const squares = routes.distanceTo(to)!, challenges = routes.challengesTo(to);
-    const count = `${squares} square${squares === 1 ? "" : "s"}`;
-    if (challenges.length === 0) return count;
-    const names = challenges.map(({ kind, metres }: Challenge) => (kind === "ground" ? "marked" : `${metres.toFixed(1)} m ${kind}`));
-    return `${count}, ${challenges.length} challenging (${names.join(", ")}): uses ${routes.costTo(to)}`;
-  }
-
-  private static line(color: string | undefined, text: string): HTMLDivElement {
-    if (!color) return Html.make("div", {}, text);
-    const key = Html.make("span", { className: "key" });
-    key.style.background = color;
-    return Html.make("div", {}, key, ` ${text}`);
+    this.status.replaceChildren(...lines, WaysView.line(undefined, reach));
   }
 }
