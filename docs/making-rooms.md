@@ -6,8 +6,16 @@ A room is a full-size 3D model to look at and move figures around in, like a bat
 - **Room for a figure.** It is 1.8 m tall, takes steps of up to 0.25 m, and is comfortable in a doorway 0.8 m wide or more.
 - **Doors that open.** Each door leaf is a part of its own.
 - **Only the room.** Leave out counters, and anything standing in for the rooms around it.
-- **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The rooms' grids needn't match, and the app can fill a gap between two doors with plain floor.
-- **Walls of any height.** The app can cut away tall ones to see in. Figures can climb a wall lower than 1.8 m.
+- **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The other room then needs no name for it.
+
+## What needn't be perfect
+
+The app makes the best of these, so don't change a room to put them right:
+
+- **Open edges and low walls.** Figures never step off an edge, and climb a low wall only if there is somewhere to stand beyond it.
+- **Neighbouring rooms.** Their grids needn't match. They may touch, overlap a little, or leave a gap: figures step over 0.4 m, and more can be filled with plain floor between two doors.
+- **Doorways a little out of line,** as long as 0.8 m of the opening is shared.
+- **Doors and stairs made in both rooms.** The app can leave a part out by name.
 
 ## Map tokens, if you like
 
@@ -19,7 +27,7 @@ Suggest who might be met in the room, as a list of names and places kept apart f
 
 ## Checking or mending a room
 
-The app makes the best of a room that isn't perfect, so make the smallest change that puts a fault right, and leave the rest alone. Keep the names of parts and doors.
+Make the smallest change that puts a real fault right, and leave the rest alone. Keep the names of parts and doors.
 
 ## Read next
 
