@@ -43,13 +43,10 @@ export class BoardView {
   onZoom?: (labelScale: number, fromAbove: boolean) => void;
   private readonly poseWatchers: ((pose: BoardPose) => void)[] = [];
   private poseChanged = false;
-  private readonly canSteer: boolean;
-  /** The pose being moved towards, when following another window. */
+  /** The pose being moved towards, after being snapped to another window's. */
   private goal?: BoardPose;
 
-  /** canSteer: whether the mouse moves the camera. */
-  constructor({ canSteer } = { canSteer: true }) {
-    this.canSteer = canSteer;
+  constructor() {
     this.scene.background = new Color("#dde6e9");
     const sun = new DirectionalLight("#fff6e6", 2);
     sun.position.set(-20, 40, 25);
@@ -63,9 +60,11 @@ export class BoardView {
     this.topOrbit = new OrbitControls(this.topCamera, this.canvas);
     this.topOrbit.enableRotate = false;
     this.topOrbit.mouseButtons = { LEFT: MOUSE.PAN, MIDDLE: MOUSE.DOLLY, RIGHT: MOUSE.PAN };
-    this.orbit.enabled = canSteer;
     this.topOrbit.enabled = false;
-    for (const orbit of [this.orbit, this.topOrbit]) orbit.addEventListener("change", () => { this.tellZoom(); this.tellPose(); });
+    for (const orbit of [this.orbit, this.topOrbit]) {
+      orbit.addEventListener("change", () => { this.tellZoom(); this.tellPose(); });
+      orbit.addEventListener("start", () => { this.goal = undefined; }); // whoever takes the mouse has the camera
+    }
     addEventListener("resize", () => this.fit());
     this.fit();
   }
@@ -106,11 +105,11 @@ export class BoardView {
   }
 
   /** Looks from the same place as another window, getting there smoothly or at once. */
-  follow(pose: BoardPose, smoothly: boolean): void {
+  lookAs(pose: BoardPose, smoothly: boolean): void {
     const jumps = !smoothly || pose.fromAbove !== this.fromAbove;
     this.fromAbove = pose.fromAbove;
-    this.orbit.enabled = this.canSteer && !pose.fromAbove;
-    this.topOrbit.enabled = this.canSteer && pose.fromAbove;
+    this.orbit.enabled = !pose.fromAbove;
+    this.topOrbit.enabled = pose.fromAbove;
     const cut = pose.cut ?? Infinity;
     if (cut !== this.cut.constant) this.cutAbove(cut);
     const wasMoving = this.goal !== undefined;
@@ -162,8 +161,8 @@ export class BoardView {
   lookFromAbove(on: boolean): void {
     if (on === this.fromAbove) return;
     this.fromAbove = on;
-    this.orbit.enabled = this.canSteer && !on;
-    this.topOrbit.enabled = this.canSteer && on;
+    this.orbit.enabled = !on;
+    this.topOrbit.enabled = on;
     if (on) {
       this.lookDownAt(this.orbit.target);
       const seen = 2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.orbit.target);

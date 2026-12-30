@@ -21,6 +21,7 @@ Replace Roll20 for maps, movement and positioning, using 3D rooms instead of fla
 9. **No hand editing of squares** (decided later, in Claude Code). The user sees two cases: a map that isn't quite perfect should still run a game without pausing to fix it; and a GM testing maps before a session needs to be told where things don't fit, to accept it or pass it back, probably to the Claude session that made the model. Don't design for either yet: wait for a map that doesn't fit, try it, then define the requirements.
 10. **Move and run have a default for the whole game**, which a token's own numbers override (decided in Claude Code). In SWADE the run is partly a die roll, so tokens often differ, and how to set that well is still to be worked out.
 11. **Challenging moves are named and counted, not judged** (decided in Claude Code). A climb, a squeeze or a square the GM has marked is challenging. Every second diagonal counts as two, by default.
+12. **The players' window has its own camera** (decided in Claude Code, instead of following the GM's with a freeze button). One button in the GM's window snaps it to the GM's view. Following gave away what the GM was doing.
 
 ## Worked well in the playtest, so keep
 
@@ -35,7 +36,7 @@ The user raised no objection to these, but did not specifically agree to them ei
 - **Each room keeps its own grid**, and rooms link only at their doors. The rooms' grids do not all line up.
 - **Squares are generated** from the model's surfaces.
 - **Two ranges per token** (such as move and run/dash), set in squares so they suit either system. They bend around walls.
-- **Two windows on one computer:** a GM window with controls and a clean player window to cast. The TV camera follows the GM's by default, with a freeze button.
+- **Two windows on one computer:** a GM window with controls and a clean player window to cast. (See decision 12 for the cameras.)
 - **Each token can also be hidden individually**, besides the switch for all.
 - **Walls fade** when they block the view into a room behind.
 - **A top-down button** for the Roll20 feel.

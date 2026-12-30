@@ -8,6 +8,7 @@ import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
+import { OutlinesView } from "../board/OutlinesView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
 import { SavedGames, type SavedGame } from "./SavedGames.ts";
 import { StarterTokens } from "./StarterTokens.ts";
@@ -25,7 +26,6 @@ export class GmWindow {
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
   private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
   private readonly asPlayers = document.querySelector<HTMLInputElement>("#as-players")!;
-  private readonly freeze = document.querySelector<HTMLInputElement>("#freeze")!;
   private readonly panels = document.querySelector<HTMLElement>("#panels")!;
   private readonly topDown = document.querySelector<HTMLInputElement>("#top-down")!;
   private readonly cut = document.querySelector<HTMLInputElement>("#cut")!;
@@ -37,6 +37,8 @@ export class GmWindow {
   private game?: Game;
   private squares?: SquaresView;
   private tokens?: TokensView;
+  /** Shows where the rooms out of the GM's view are, and which of them the players can see. */
+  private outlines?: OutlinesView;
   private tokensPanel?: TokensPanel;
   private roomsPanel?: RoomsPanel;
   /** What the token in hand could do. Nothing, when none is picked up. */
@@ -69,7 +71,8 @@ export class GmWindow {
       this.squares.rebuild(false);
       this.tokens = new TokensView(game, this.board);
       this.board.show(place);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
+      this.outlines = new OutlinesView(place);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.outlines.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
       if (!saved) new StarterTokens(place.squares, game.rules).addTo(game);
@@ -147,10 +150,11 @@ export class GmWindow {
   private lookAs(pose: BoardPose): void {
     this.topDown.checked = pose.fromAbove;
     if (pose.cut !== null) this.cut.value = String(pose.cut);
-    this.board.follow(pose, false);
+    this.board.lookAs(pose, false);
   }
 
   private listen(): void {
+    this.players.onWatched = () => this.describe();
     this.board.watchPose(() => this.saveSoon());
     addEventListener("pagehide", () => this.save());
     const { canvas } = this.board;
@@ -167,8 +171,8 @@ export class GmWindow {
       if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); this.undo(); }
     });
     this.asPlayers.addEventListener("change", () => { this.pickUp(undefined); this.refresh(); });
-    this.freeze.addEventListener("change", () => this.players.freeze(this.freeze.checked));
-    document.querySelector("#open-players")!.addEventListener("click", () => open("/players.html", "rpg-vtt players", "popup,width=1280,height=720"));
+    document.querySelector("#snap")!.addEventListener("click", () => this.players.snap());
+    document.querySelector("#open-players")!.addEventListener("click", () => open("/players.html", "rpg-vtt players"));
     this.undoButton.addEventListener("click", () => this.undo());
     this.marking.addEventListener("change", () => { this.placing = false; this.pickUp(undefined); });
     this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
@@ -254,6 +258,7 @@ export class GmWindow {
       this.squares!.filter((square) => square.spot.z < height && inView(square.rooms));
       this.tokens!.filter(isShown);
       this.tokens!.fade((token) => !game.playersSee(token));
+      this.outlines!.show((rooms) => (asPlayers || inView(rooms) ? "none" : game.playersSeeAny(rooms) ? "seen" : "unseen"));
       this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : game.playersSeeAny(rooms) ? "plain" : "dark"));
       if (this.inHand && !isShown(this.inHand.token)) this.inHand = undefined; // out of sight, so not in hand
     }
@@ -292,7 +297,7 @@ export class GmWindow {
       this.status.textContent = !this.game ? ""
         : this.placing ? "Click a square for the new token, or press Escape."
         : this.marking.checked ? "Click squares to mark them as challenging, or to clear them. Press Escape when done."
-        : this.asPlayers.checked && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
+        : (this.asPlayers.checked || this.players.isWatched) && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
         : "Click a token to pick it up. Drag to turn, right-drag to move, scroll to zoom.";

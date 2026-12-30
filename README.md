@@ -29,7 +29,7 @@ npm run dev
 
 Then open http://localhost:5180. To keep it running in the background, start it with `tmux new-session -d -s rpg-vtt 'npm run dev'` instead, and stop it with `tmux kill-session -t rpg-vtt`.
 
-Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. "Open players' window" opens a clean window to put on a TV: it shows only what has been shown to the players, and looks where you look. The TV has to be a second display, not a mirror of this one.
+Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. "Open players' window" opens a clean view in a new tab, to drag out and put on a TV: it shows only what has been shown to the players. It has its own view, moved with the mouse, and "Snap players' view to this one" makes it match yours. The TV has to be a second display, not a mirror of this one.
 
 Each map's game is kept in the browser as you play. "This game" saves it to a file, opens one, or starts again.
 

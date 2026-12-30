@@ -7,11 +7,12 @@ import { MapList } from "../scene/MapList.ts";
 import { PlayersLink, type FromPlayers, type HeldToken, type ToPlayers } from "./PlayersLink.ts";
 
 /**
- * What the players see, for a TV. It has no controls: it keeps a game of its own that
- * holds only what the GM's window sends, and looks where the GM looks.
+ * What the players see, for a TV. It keeps a game of its own that holds only what the
+ * GM's window sends. The mouse moves its view, and the GM can snap that to theirs, so
+ * it never gives away where the GM is looking.
  */
 export class PlayersWindow {
-  private readonly board = new BoardView({ canSteer: false });
+  private readonly board = new BoardView();
   private readonly link = new PlayersLink<FromPlayers, ToPlayers>((message) => void this.hear(message));
   private readonly notice = document.querySelector<HTMLElement>("#notice")!;
   private readonly caption = document.querySelector<HTMLElement>("#caption")!;
@@ -71,8 +72,10 @@ export class PlayersWindow {
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
       this.game = game;
       this.link.send({ kind: "hello" }); // things may have changed while this was loading
-      this.lookAs(message.pose, false);
-    } else this.lookAs(message.pose, true);
+      this.cut = Infinity;
+      this.board.cutAbove(Infinity);
+      if (message.pose) this.lookAs(message.pose, false);
+    }
     this.held = message.held;
     this.game!.match(message.game, this.leaving);
     this.refresh();
@@ -88,7 +91,7 @@ export class PlayersWindow {
   }
 
   private lookAs(pose: BoardPose, smoothly: boolean): void {
-    this.board.follow(pose, smoothly);
+    this.board.lookAs(pose, smoothly);
     const cut = pose.cut ?? Infinity;
     if (cut !== this.cut) {
       this.cut = cut;
@@ -103,7 +106,7 @@ export class PlayersWindow {
     this.squares!.filter((square) => square.spot.z < this.cut && game.playersSeeAny(square.rooms));
     this.tokens!.filter((token) => token.square.spot.z < this.cut);
     this.board.lightRooms((rooms) => (game.playersSeeAny(rooms) ? "plain" : "gone"));
-    this.say(game.squares.squares.some(({ rooms }) => game.playersSeeAny(rooms)) ? "" : "The game is about to start");
+    this.say(game.squares.squares.some(({ rooms }) => game.playersSeeAny(rooms)) ? "" : "Waiting for the GM to show a room");
     this.showHeld();
   }
 

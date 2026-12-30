@@ -5,19 +5,26 @@ import { PlayersLink, type FromPlayers, type HeldToken, type ToPlayers } from ".
 import type { MapChoice } from "../scene/MapList.ts";
 import type { Square } from "../squares/SquareMap.ts";
 
-/** Keeps the players' window up to date with the game, and with where the GM is looking. */
+/** Keeps the players' window up to date with the game. It looks where it likes, until the GM snaps it to their own view. */
 export class PlayersFeed {
-  private readonly link = new PlayersLink<ToPlayers, FromPlayers>(() => this.sendBoard());
+  private readonly link = new PlayersLink<ToPlayers, FromPlayers>(() => {
+    this.isWatched = true;
+    this.sendBoard();
+    this.onWatched?.();
+  });
+  /** Whether a players' window has been opened. */
+  isWatched = false;
+  /** Told when a players' window opens. */
+  onWatched?: () => void;
   private readonly board: BoardView;
   private map?: MapChoice;
   private game?: Game;
   private held?: HeldToken;
-  /** What the players' view is held to while it is frozen. */
-  private frozenAt?: BoardPose;
+  /** Where the players' view was last snapped to on this map, for a window opened later. */
+  private snappedTo?: BoardPose;
 
   constructor(board: BoardView) {
     this.board = board;
-    board.watchPose((pose) => { if (!this.frozenAt) this.link.send({ kind: "pose", pose }); });
   }
 
   /** Call once a game is ready to be seen. */
@@ -25,15 +32,16 @@ export class PlayersFeed {
     this.map = map;
     this.game = game;
     this.held = undefined;
-    if (this.frozenAt) this.frozenAt = this.board.pose; // the old view is of another map
+    this.snappedTo = undefined;
     game.watch((change) => { if (game === this.game) this.follow(change); });
     this.sendBoard();
   }
 
-  /** Holds the players' view still while the GM looks around, or lets it catch up. */
-  freeze(on: boolean): void {
-    this.frozenAt = on ? this.board.pose : undefined;
-    if (!on) this.link.send({ kind: "pose", pose: this.board.pose });
+  /** Makes the players' window look from where the GM is looking now, cut away in the same place. */
+  snap(): void {
+    const { pose } = this.board;
+    this.snappedTo = pose;
+    this.link.send({ kind: "pose", pose });
   }
 
   /** Shows the players what their own token could do. For any other token they are told nothing. */
@@ -70,6 +78,6 @@ export class PlayersFeed {
 
   private sendBoard(): void {
     if (!this.map || !this.game) return;
-    this.link.send({ kind: "board", map: this.map, game: this.game.copyForPlayers(), pose: this.frozenAt ?? this.board.pose, held: this.held });
+    this.link.send({ kind: "board", map: this.map, game: this.game.copyForPlayers(), pose: this.snappedTo, held: this.held });
   }
 }

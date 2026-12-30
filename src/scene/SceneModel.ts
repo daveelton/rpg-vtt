@@ -28,7 +28,7 @@ export class SceneModel {
   readonly axes = new Group();
   readonly squares: SquareMap;
   /** The rooms and the floors between them, without anything added to the axes. */
-  readonly solids: { model: Object3D; rooms: readonly string[] }[] = [];
+  readonly solids: { model: Object3D; rooms: readonly string[]; floor: Box3 }[] = [];
   /** The rooms' names, as files and joins know them, and the titles people read. */
   readonly titles: ReadonlyMap<string, string>;
   private readonly rooms: ReadonlyMap<string, RoomModel>;
@@ -39,7 +39,7 @@ export class SceneModel {
     this.titles = new Map([...rooms.keys()].map((name) => [name, info.rooms[name].title]));
     this.model.add(this.axes);
     for (const [name, room] of rooms) {
-      this.solids.push({ model: room.model, rooms: [name] });
+      this.solids.push({ model: room.model, rooms: [name], floor: room.floor });
       this.model.add(room.model);
       SceneModel.assign(room.squares, [name]);
     }
@@ -114,6 +114,6 @@ export class SceneModel {
     const floor = new Mesh(new BoxGeometry(size.x, size.y, size.z), new MeshStandardMaterial({ color: "#8d8778", roughness: 0.9 }));
     strip.getCenter(floor.position);
     this.axes.add(floor);
-    this.solids.push({ model: floor, rooms });
+    this.solids.push({ model: floor, rooms, floor: strip });
   }
 }

@@ -21,6 +21,8 @@ export class RoomModel {
   readonly placement: Vector3;
   readonly surfaces: RoomSurfaces;
   readonly squares: SquareMap;
+  /** The most ground the room covers, walls included, up to the level of its lowest square. */
+  readonly floor: Box3;
   /** The model's "room" node, whose children are the parts, in the room's own axes. */
   private readonly axes: Object3D;
   /** The space each door leaf fills when shut, in the scene's axes. */
@@ -38,6 +40,8 @@ export class RoomModel {
     this.surfaces = RoomSurfaces.fromModel(axes, new Set(info.doors.map((door) => door.part)), placement);
     const bounds = new Box3(new Vector3(...info.bounds.min), new Vector3(...info.bounds.max)).translate(placement);
     this.squares = new SquareFinder(this.surfaces, info.squareSize, placement).find(bounds, [...this.leaves.values()]);
+    this.floor = bounds.clone();
+    this.floor.max.z = Math.min(...this.squares.squares.map((square) => square.spot.z));
   }
 
   static async parse(loader: GLTFLoader, info: RoomInfo, glb: ArrayBuffer, placement = new Vector3()): Promise<RoomModel> {

@@ -68,3 +68,13 @@ test("players see only the part of a move that is in rooms they can see", () => 
   assert.equal(game.seenByPlayers(token, path).at(-1), path.at(-1));
   assert.ok(game.seenByPlayers(token, path).length < path.length && rooms().has("main-hall"));
 });
+
+test("each room's floor takes in all of its squares", () => {
+  for (const { floor, rooms } of scene.solids) {
+    const squares = scene.squares.squares.filter((s) => s.rooms.join() === rooms.join());
+    assert.ok(squares.length > 0);
+    for (const { centre } of squares) {
+      assert.ok(centre.x > floor.min.x && centre.x < floor.max.x && centre.y > floor.min.y && centre.y < floor.max.y);
+    }
+  }
+});

@@ -32,7 +32,7 @@ Each move is counted afresh, so two short diagonals cost one each. Whether that 
 
 ## Scenes and rooms
 
-A scene is a folder with a `scene.json`, saying where each room sits and which doors meet. It is read when the page loads, so adding a scene needs no change to the code. Each room keeps a grid of its own, as rooms' grids don't all line up, and `SceneModel` links them at their doors. Where floor is missing between two doors, a plain strip is added.
+A scene is a folder with a `scene.json`, saying where each room sits and which doors meet. It is read when the page loads, so adding a scene needs no change to the code. Each room keeps a grid of its own, as rooms' grids don't all line up, and `SceneModel` links them at their doors. Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
 Rooms come from 3D Builds through `tools/cad-to-glb.mjs`. The originals are not to be changed.
 
@@ -41,7 +41,9 @@ Rooms come from 3D Builds through `tools/cad-to-glb.mjs`. The originals are not 
 `Game` is the state of play: tokens, rules, marked squares, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
 
 - **The GM's window** (`GmWindow`) turns clicks into moves and has the panels.
-- **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and looks where the GM looks unless its view is frozen.
+- **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and its own camera, moved with the mouse. A button in the GM's window snaps it to the GM's view, cut away in the same place. It doesn't follow the GM by itself: that was tried, and it gave away what the GM was up to.
+
+The GM can take a room out of their own view and leave it in the players'. A dashed outline takes its place in the GM's window, red if the players can see the room and grey if not. The players never see the outlines.
 
 A room starts hidden from the players. Showing it does not show the tokens in it, so an ambush isn't given away. What the players may not know about the game is left out of what is sent, not only of what is drawn. The exception is the 3D models: the players' window loads every room and doesn't draw the hidden ones, so that a room can appear at once.
 
@@ -56,6 +58,7 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Tokens fill one square. Doors between joined rooms always stand open; other doors are shut, and none can be worked.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
 - Three of the five Callindra Falls rooms are not placed yet.
+- Where rooms sit, which doors meet, and how much floor is missing between them are all written in `scene.json` by hand. How that should work when users add rooms themselves is left until there is a case to try.
 
 ## Checking that it works
 

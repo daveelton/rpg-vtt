@@ -6,7 +6,8 @@
 <title>Players</title>
 <link rel="icon" href="data:,">
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; font: 28px/1.4 system-ui, sans-serif; color: #1d2b33; background: #dde6e9; cursor: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font: 28px/1.4 system-ui, sans-serif; color: #1d2b33; background: #dde6e9; }
+  :fullscreen, :fullscreen body { cursor: none; }
   canvas { display: block; }
   #notice { position: fixed; inset: 0; display: grid; place-content: center; font-size: 40px; color: #51636c; }
   #caption { position: fixed; left: 24px; bottom: 24px; padding: 10px 20px; background: #fffffff0; border-radius: 10px; box-shadow: 0 1px 4px #0003; }
@@ -19,7 +20,7 @@
 <body>
 <div id="notice">Waiting for the GM’s window</div>
 <div id="caption" hidden></div>
-<div id="hint">Double-click for full screen</div>
+<div id="hint">Drag to turn, right-drag to move, scroll to zoom. Double-click for full screen.</div>
 <script type="module" src="/src/players/main.ts"></script>
 </body>
 </html>

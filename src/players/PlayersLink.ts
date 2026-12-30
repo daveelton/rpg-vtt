@@ -9,7 +9,8 @@ export interface HeldToken { id: number; to?: Place }
 
 /** What the GM's window tells the players'. Everything in it is something the players may know. */
 export type ToPlayers =
-  | { kind: "board"; map: MapChoice; game: GameCopy; pose: BoardPose; held?: HeldToken }
+  /** pose: where the GM last snapped the players' view to, if they have. */
+  | { kind: "board"; map: MapChoice; game: GameCopy; pose?: BoardPose; held?: HeldToken }
   | { kind: "game"; game: GameCopy }
   /** leaves: the token goes out of the players' sight at the end of the path. */
   | { kind: "moved"; token: { id: number; details: TokenDetails }; path: Place[]; leaves: boolean }
