@@ -11,6 +11,8 @@ export const FIGURE = {
   step: 0.25,
   /** The highest lip it can climb up or down: head height. */
   climb: 1.8,
+  /** The widest slot in the floor it steps over without noticing. */
+  stride: 0.4,
   /** Half the width of the gap it needs. */
   halfWidth: 0.25,
 };
@@ -96,6 +98,35 @@ export class RoomSurfaces {
     this.addTriangle([minX, minY, z, maxX, maxY, z, minX, maxY, z]);
   }
 
+  /**
+   * A corner of the grid drawn on the floor, found from where the sides of its squares
+   * fall. Along an axis with no such squares, the corner given is used.
+   */
+  gridCorner(size: number, otherwise: Vector3): Vector3 {
+    const bin = 0.05, bins = Math.round(size / bin), enough = 12;
+    const c = this.corners;
+    const corner = otherwise.clone();
+    for (const [across, along] of [[0, 1], [1, 0]]) {
+      const sides = new Array<number>(bins).fill(0);
+      for (let i = 0; i < c.length; i += 9) {
+        for (const [a, b] of [[0, 3], [3, 6], [6, 0]]) {
+          const length = Math.abs(c[i + a + along] - c[i + b + along]);
+          if (Math.abs(c[i + a + across] - c[i + b + across]) > 0.001 || length < size / 2 || length > size * 1.01) continue;
+          const v = c[i + a + across];
+          sides[Math.round((v - Math.floor(v / size) * size) / bin) % bins]++;
+        }
+      }
+      // Tiles stop a little short of the line between them, on both sides of it.
+      const near = sides.map((n, i) => sides[(i + bins - 1) % bins] + n + sides[(i + 1) % bins]);
+      const most = Math.max(...near);
+      if (most < enough) continue;
+      const peak = near.map((n, i) => (n === most ? i : -1)).filter((i) => i >= 0);
+      const middle = peak.includes(0) && peak.includes(bins - 1) ? 0 : peak[Math.floor(peak.length / 2)];
+      corner.setComponent(across, middle * bin);
+    }
+    return corner;
+  }
+
   private crossings(x: number, y: number): Crossing[] {
     const c = this.corners;
     const found: Crossing[] = this.others.flatMap((other) => other.crossings(x, y));
@@ -147,13 +178,30 @@ export class RoomSurfaces {
     return best;
   }
 
+  /** Whether there is nothing at all here at a figure's height: a slot in the floor, not a wall. */
+  private isOpen(x: number, y: number, z: number): boolean {
+    const above = this.crossings(x, y).find((face) => face.z > z - FIGURE.step);
+    // An upward face next above means this is inside something solid.
+    return !above || (!above.up && above.z - z >= FIGURE.headroom);
+  }
+
   /** Walks a straight line on foot. Gives the height reached, or undefined if stopped. */
   walk(from: Vector3, x: number, y: number): number | undefined {
     const pace = 0.05;
-    const paces = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / pace));
-    let z: number | undefined = from.z;
-    for (let i = 0; i <= paces && z !== undefined; i++) {
-      z = this.stepFrom(from.x + ((x - from.x) * i) / paces, from.y + ((y - from.y) * i) / paces, z);
+    const length = Math.hypot(x - from.x, y - from.y);
+    const paces = Math.max(1, Math.ceil(length / pace));
+    let { z } = from;
+    let slot = 0;
+    for (let i = 0; i <= paces; i++) {
+      const px = from.x + ((x - from.x) * i) / paces, py = from.y + ((y - from.y) * i) / paces;
+      const next = this.stepFrom(px, py, z);
+      if (next !== undefined) {
+        z = next;
+        slot = 0;
+      } else {
+        slot += length / paces;
+        if (slot > FIGURE.stride || i === paces || !this.isOpen(px, py, z)) return undefined;
+      }
     }
     return z;
   }
@@ -204,10 +252,18 @@ export class RoomSurfaces {
     const pace = 0.05;
     // Looks at points on a 5 cm grid, so that neighbouring measurements share answers.
     const snap = (v: number) => Math.round(v * 20) / 20;
-    let z: number | undefined = from.z;
+    let { z } = from;
+    let slot = 0;
     for (let run = pace; run <= limit; run += pace) {
-      z = this.stepFrom(snap(from.x + run * Math.cos(angle)), snap(from.y + run * Math.sin(angle)), z);
-      if (z === undefined) return run - pace / 2;
+      const x = snap(from.x + run * Math.cos(angle)), y = snap(from.y + run * Math.sin(angle));
+      const next = this.stepFrom(x, y, z);
+      if (next !== undefined) {
+        z = next;
+        slot = 0;
+      } else {
+        slot += pace;
+        if (slot > FIGURE.stride || !this.isOpen(x, y, z)) return run - slot + pace / 2;
+      }
     }
     return limit;
   }

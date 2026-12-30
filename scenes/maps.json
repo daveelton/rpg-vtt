@@ -1,5 +1,6 @@
 [
-  { "title": "Foyer and main hall", "folder": "callindra-falls" },
+  { "title": "Callindra Falls", "folder": "callindra-falls" },
+  { "title": "Foyer and main hall", "folder": "callindra-falls", "rooms": ["grand-foyer", "main-hall"] },
   { "title": "Grand foyer", "folder": "callindra-falls", "rooms": ["grand-foyer"] },
   { "title": "Main hall", "folder": "callindra-falls", "rooms": ["main-hall"] },
   { "title": "Botched foyer", "folder": "botched-foyer" }

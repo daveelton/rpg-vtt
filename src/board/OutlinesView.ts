@@ -3,9 +3,10 @@ import { Line2 } from "three/addons/lines/Line2.js";
 import { LineGeometry } from "three/addons/lines/LineGeometry.js";
 import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
+import { Footprint } from "../squares/Footprint.ts";
 
 /**
- * Dashed rectangles for the GM, in place of whatever is out of their view: each room, and
+ * Dashed outlines for the GM, in place of whatever is out of their view: each room, and
  * the floor joining two rooms. Red if the players can see it, or else grey.
  */
 export class OutlinesView {
@@ -15,12 +16,14 @@ export class OutlinesView {
   private readonly unseen = OutlinesView.dashes("#7d8a91");
 
   constructor(place: SceneModel) {
-    for (const { floor: { min, max }, rooms } of place.solids) {
-      const corners = [[min.x, min.y], [max.x, min.y], [max.x, max.y], [min.x, max.y], [min.x, min.y]];
-      const line = new Line2(new LineGeometry().setPositions(corners.flatMap(([x, y]) => [x, y, max.z])), this.unseen);
-      line.computeLineDistances(); // dashes are measured along the line
-      this.group.add(line);
-      this.outlines.push({ line, rooms });
+    for (const { rooms } of place.solids) {
+      const squares = place.squares.squares.filter((square) => square.rooms.join() === rooms.join());
+      for (const loop of new Footprint(squares, place.squares.squareSize).loops) {
+        const line = new Line2(new LineGeometry().setPositions([...loop, loop[0]].flatMap((p) => p.toArray())), this.unseen);
+        line.computeLineDistances(); // dashes are measured along the line
+        this.group.add(line);
+        this.outlines.push({ line, rooms });
+      }
     }
   }
 

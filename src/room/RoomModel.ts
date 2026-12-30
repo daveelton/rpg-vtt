@@ -20,32 +20,33 @@ export class RoomModel {
   /** Where the room's own origin sits in the scene. Metres, Z up. */
   readonly placement: Vector3;
   readonly surfaces: RoomSurfaces;
+  /** A corner of the room's grid. */
+  readonly grid: Vector3;
   readonly squares: SquareMap;
-  /** The most ground the room covers, walls included, up to the level of its lowest square. */
-  readonly floor: Box3;
   /** The model's "room" node, whose children are the parts, in the room's own axes. */
   private readonly axes: Object3D;
   /** The space each door leaf fills when shut, in the scene's axes. */
   private readonly leaves = new Map<string, Box3>();
 
-  private constructor(info: RoomInfo, model: Object3D, placement: Vector3) {
+  private constructor(info: RoomInfo, model: Object3D, placement: Vector3, hide: readonly string[]) {
     this.info = info;
     this.model = model;
     this.placement = placement;
     const axes = model.getObjectByName("room");
     if (!axes) throw new Error(`${info.room}: the model has no "room" node`);
     this.axes = axes;
+    for (const name of hide) this.part(name).removeFromParent();
     for (const door of info.doors) this.leaves.set(door.joint, this.extentOf(door.part));
     model.position.set(placement.x, placement.z, -placement.y); // models are Y up
     this.surfaces = RoomSurfaces.fromModel(axes, new Set(info.doors.map((door) => door.part)), placement);
+    this.grid = this.surfaces.gridCorner(info.squareSize, placement);
     const bounds = new Box3(new Vector3(...info.bounds.min), new Vector3(...info.bounds.max)).translate(placement);
-    this.squares = new SquareFinder(this.surfaces, info.squareSize, placement).find(bounds, [...this.leaves.values()]);
-    this.floor = bounds.clone();
-    this.floor.max.z = Math.min(...this.squares.squares.map((square) => square.spot.z));
+    this.squares = new SquareFinder(this.surfaces, info.squareSize, this.grid).find(bounds, [...this.leaves.values()]);
   }
 
-  static async parse(loader: GLTFLoader, info: RoomInfo, glb: ArrayBuffer, placement = new Vector3()): Promise<RoomModel> {
-    return new RoomModel(info, (await loader.parseAsync(glb, "")).scene, placement);
+  /** hide: parts to leave out altogether, such as one that another room has too. */
+  static async parse(loader: GLTFLoader, info: RoomInfo, glb: ArrayBuffer, placement = new Vector3(), hide: readonly string[] = []): Promise<RoomModel> {
+    return new RoomModel(info, (await loader.parseAsync(glb, "")).scene, placement, hide);
   }
 
   /** A door by its joint's name, with the leaves that move along with it. */
@@ -73,13 +74,18 @@ export class RoomModel {
         : new Matrix4().makeTranslation(origin)
           .multiply(new Matrix4().makeRotationAxis(axis, (Math.max(-90, Math.min(90, amount)) * Math.PI) / 180))
           .multiply(new Matrix4().makeTranslation(origin.clone().negate()));
-      this.axes.getObjectByName(leaf.part)!.applyMatrix4(move);
+      this.part(leaf.part).applyMatrix4(move);
     }
   }
 
-  private extentOf(part: string): Box3 {
-    const node = this.axes.getObjectByName(part);
-    if (!node) throw new Error(`${this.info.room}: no part called ${part}`);
+  private part(name: string): Object3D {
+    const node = this.axes.getObjectByName(name);
+    if (!node) throw new Error(`${this.info.room}: no part called ${name}`);
+    return node;
+  }
+
+  private extentOf(name: string): Box3 {
+    const node = this.part(name);
     this.axes.updateWorldMatrix(true, true);
     const toScene = new Matrix4().copy(this.axes.matrixWorld).invert().premultiply(new Matrix4().makeTranslation(this.placement));
     return new Box3().setFromObject(node, true).applyMatrix4(toScene);

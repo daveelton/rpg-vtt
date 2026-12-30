@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { Game } from "../game/Game.ts";
 import { Routes, SquareMap, USUAL_RULES } from "../squares/SquareMap.ts";
+import { Footprint } from "../squares/Footprint.ts";
 import { SceneModel } from "./SceneModel.ts";
 
 const scene = await SceneModel.load(new GLTFLoader(), async (path) => {
@@ -69,12 +70,24 @@ test("players see only the part of a move that is in rooms they can see", () => 
   assert.ok(game.seenByPlayers(token, path).length < path.length && rooms().has("main-hall"));
 });
 
-test("each room's floor takes in all of its squares", () => {
-  for (const { floor, rooms } of scene.solids) {
-    const squares = scene.squares.squares.filter((s) => s.rooms.join() === rooms.join());
-    assert.ok(squares.length > 0);
-    for (const { centre } of squares) {
-      assert.ok(centre.x > floor.min.x && centre.x < floor.max.x && centre.y > floor.min.y && centre.y < floor.max.y);
+test("an outline follows the edge of the floor", () => {
+  const outline = (room: string) => {
+    const { loops } = new Footprint(scene.squares.squares.filter((s) => s.rooms.join() === room), 2);
+    assert.equal(loops.length, 1, `${room} is in one piece`);
+    return loops[0].map(({ x, y }) => `${x},${y}`);
+  };
+  assert.deepEqual(new Set(outline("grand-foyer")), new Set(["-12,-16", "12,-16", "12,16", "-12,16"]), "no holes for the furniture");
+  assert.ok(outline("lift-lobby").length > 4, "the lifts stick out");
+});
+
+test("every room is joined to the rest, lifts and all", () => {
+  const start = at(1, 1, 0);
+  const routes = new Routes(start);
+  for (const room of ["lift-lobby", "backstage", "main-hall"]) {
+    for (const square of scene.squares.squares.filter((s) => s.rooms.includes(room))) {
+      assert.notEqual(routes.distanceTo(square), undefined, `cut off: ${room} ${square.centre.toArray()}`);
     }
   }
+  const easy = new Routes(start, USUAL_RULES, true);
+  assert.ok(scene.squares.squares.some((s) => s.rooms.includes("backstage") && easy.distanceTo(s) !== undefined));
 });

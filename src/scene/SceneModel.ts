@@ -11,8 +11,11 @@ type DoorName = [room: string, joint: string];
 /** What a scene's scene.json says: which rooms there are, where they sit, and which doors meet. */
 export interface SceneInfo {
   scene: string;
-  /** placement: metres, Z up. null until it has been worked out; such rooms are not shown. */
-  rooms: Record<string, { title: string; placement: [number, number, number] | null }>;
+  /**
+   * placement: metres, Z up. null until it has been worked out; such rooms are not shown.
+   * hide: parts to leave out, such as a stair that two rooms both have.
+   */
+  rooms: Record<string, { title: string; placement: [number, number, number] | null; hide?: string[] }>;
   /** gapSquares: squares of floor missing between the two doors. */
   joins: { from: DoorName; to: DoorName; gapSquares?: number }[];
 }
@@ -28,7 +31,7 @@ export class SceneModel {
   readonly axes = new Group();
   readonly squares: SquareMap;
   /** The rooms and the floors between them, without anything added to the axes. */
-  readonly solids: { model: Object3D; rooms: readonly string[]; floor: Box3 }[] = [];
+  readonly solids: { model: Object3D; rooms: readonly string[] }[] = [];
   /** The rooms' names, as files and joins know them, and the titles people read. */
   readonly titles: ReadonlyMap<string, string>;
   private readonly rooms: ReadonlyMap<string, RoomModel>;
@@ -39,7 +42,7 @@ export class SceneModel {
     this.titles = new Map([...rooms.keys()].map((name) => [name, info.rooms[name].title]));
     this.model.add(this.axes);
     for (const [name, room] of rooms) {
-      this.solids.push({ model: room.model, rooms: [name], floor: room.floor });
+      this.solids.push({ model: room.model, rooms: [name] });
       this.model.add(room.model);
       SceneModel.assign(room.squares, [name]);
     }
@@ -54,10 +57,10 @@ export class SceneModel {
     const json = async (path: string) => JSON.parse(new TextDecoder().decode(await read(path)));
     const info: SceneInfo = await json("scene.json");
     const rooms = new Map<string, RoomModel>();
-    for (const [name, { placement }] of Object.entries(info.rooms)) {
+    for (const [name, { placement, hide }] of Object.entries(info.rooms)) {
       if (!placement || (only && !only.includes(name))) continue;
       const [about, glb] = await Promise.all([json(`rooms/${name}.json`), read(`rooms/${name}.glb`)]);
-      rooms.set(name, await RoomModel.parse(loader, about, glb, new Vector3(...placement)));
+      rooms.set(name, await RoomModel.parse(loader, about, glb, new Vector3(...placement), hide));
     }
     if (rooms.size === 0) throw new Error(`${info.scene}: none of its rooms has been placed`);
     return new SceneModel(info, rooms);
@@ -72,14 +75,14 @@ export class SceneModel {
     const size = here.squares.squareSize;
     if (gapSquares === 0) {
       const near = (map: SquareMap, door: Box3) => map.squares.filter((s) => door.distanceToPoint(s.centre) < 1.5 * size);
-      new SquareFinder(new RoomSurfaces([here.surfaces, there.surfaces]), size, here.placement)
+      new SquareFinder(new RoomSurfaces([here.surfaces, there.surfaces]), size, here.grid)
         .linkAcross(near(here.squares, exit), near(there.squares, entry));
       return undefined;
     }
-    const strip = SceneModel.stripBetween(exit, entry, gapSquares * size, size, here.placement);
+    const strip = SceneModel.stripBetween(exit, entry, gapSquares * size, size, here.grid);
     const surfaces = new RoomSurfaces([here.surfaces, there.surfaces]);
     surfaces.addFloor(strip.min.x, strip.min.y, strip.max.x, strip.max.y, strip.max.z);
-    const finder = new SquareFinder(surfaces, size, here.placement);
+    const finder = new SquareFinder(surfaces, size, here.grid);
     const squares = finder.find(strip, []);
     finder.linkAcross(here.squares.squares, squares.squares);
     finder.linkAcross(squares.squares, there.squares.squares);
@@ -114,6 +117,6 @@ export class SceneModel {
     const floor = new Mesh(new BoxGeometry(size.x, size.y, size.z), new MeshStandardMaterial({ color: "#8d8778", roughness: 0.9 }));
     strip.getCenter(floor.position);
     this.axes.add(floor);
-    this.solids.push({ model: floor, rooms, floor: strip });
+    this.solids.push({ model: floor, rooms });
   }
 }

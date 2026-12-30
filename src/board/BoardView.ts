@@ -80,7 +80,7 @@ export class BoardView {
     this.colors.clear();
     this.scene.add(place.model);
     this.orbit.target.copy(centre);
-    this.camera.position.set(22, 32, 34).setLength(1.25 * Math.hypot(size.x, size.z)).add(centre);
+    this.standBack(extent, centre);
     this.orbit.update();
     if (this.fromAbove) {
       this.lookDownAt(centre);
@@ -88,6 +88,18 @@ export class BoardView {
       this.topCamera.updateProjectionMatrix();
     }
     this.cutAbove(this.cut.constant);
+  }
+
+  /** Puts the 3D camera at its usual slant, just far enough off for all of an extent to be in view. */
+  private standBack({ min, max }: Box3, centre: Vector3): void {
+    const corners = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => new Vector3(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z));
+    const slant = new Vector3(22, 32, 34).normalize();
+    for (let distance = min.distanceTo(max) / 2; distance < this.camera.far; distance *= 1.05) {
+      this.camera.position.copy(slant).multiplyScalar(distance).add(centre);
+      this.camera.lookAt(centre);
+      this.camera.updateMatrixWorld();
+      if (corners.every((corner) => corner.clone().project(this.camera).toArray().every((v) => Math.abs(v) < 0.95))) return;
+    }
   }
 
   /** Tells where the board is being looked at from, once for each picture in which that changes. */
