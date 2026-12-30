@@ -88,7 +88,7 @@ test("every room is joined to the rest, lifts and all", () => {
   for (const square of building.squares.squares) {
     assert.notEqual(routes.distanceTo(square), undefined, `cut off: ${square.rooms} ${square.centre.toArray()}`);
   }
-  for (const room of ["backstage", "main-hall", "staff-passages"]) {
+  for (const room of ["backstage", "main-hall", "left-staff-passages", "right-staff-passages"]) {
     assert.ok(building.squares.squares.some((s) => s.rooms.includes(room) && easy.distanceTo(s) !== undefined), `no easy way to ${room}`);
   }
 });
@@ -98,7 +98,7 @@ test("an easy way leads from the lobby up the staff stair and out onto a hall ga
   const path = new Routes(lobby, USUAL_RULES, true).pathTo(gallery);
   assert.ok(path.length > 0, "no way there");
   const rooms = path.map((s) => s.rooms[0]).filter((room, i, all) => room !== all[i - 1]);
-  assert.deepEqual(rooms, ["lift-lobby", "staff-passages", "main-hall"]);
+  assert.deepEqual(rooms, ["lift-lobby", "right-staff-passages", "main-hall"]);
 });
 
 test("markers land on squares of their own room, and rooms that aren't loaded are passed over", () => {
@@ -109,4 +109,13 @@ test("markers land on squares of their own room, and rooms that aren't loaded ar
   assert.deepEqual(markers.map((m) => m.name), ["Judge", "Guard"]);
   assert.equal(markers[1].square, inHall(21, -7, 4.9));
   assert.ok(markers.every((m) => m.square.rooms.includes("main-hall")));
+});
+
+test("the two sides of the staff passages are rooms of their own, each on the grid of its own tiles", () => {
+  // Tiles run inwards from each outer wall, so the two sides are 0.8 m out of step.
+  for (const [room, line] of [["left-staff-passages", 1.4], ["right-staff-passages", 0.6]] as const) {
+    const squares = building.squares.squares.filter((s) => s.rooms[0] === room);
+    assert.ok(squares.length > 20);
+    for (const { centre } of squares) assert.ok(Math.abs((((centre.x - 1) % 2) + 2) % 2 - line) < 0.01, `off the tiles at ${centre.toArray()}`);
+  }
 });

@@ -1,0 +1,29 @@
+{
+  "room": "left-staff-passages",
+  "model": "left-staff-passages.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-28.9, -0.32, -0.5],
+    "max": [-8.28, 10.3, 3.4]
+  },
+  "doors": [
+    {
+      "joint": "foyer_door_left_swing",
+      "part": "foyer_door_left",
+      "kind": "swing",
+      "origin": [-10.6, 0, 0],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    },
+    {
+      "joint": "gallery_door_left_swing",
+      "part": "gallery_door_left",
+      "kind": "swing",
+      "origin": [-24.3, 8, 0],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    }
+  ]
+}

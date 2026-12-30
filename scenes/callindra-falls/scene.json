@@ -5,17 +5,18 @@
     "grand-foyer": { "title": "Grand foyer", "placement": [0, 0, 0] },
     "main-hall": { "title": "Main hall", "placement": [0, 38, 0] },
     "lift-lobby": { "title": "Lift lobby", "placement": [0, -24.6, 0], "hide": ["staff_stair", "staff_rail"] },
-    "staff-passages": { "title": "Staff passages", "placement": [0, 16, 4.9], "hide": ["block"] },
+    "left-staff-passages": { "title": "Left staff passages", "placement": [0, 16, 4.9] },
+    "right-staff-passages": { "title": "Right staff passages", "placement": [0, 16, 4.9] },
     "backstage": { "title": "Backstage", "placement": [0, 55, 0] }
   },
   "joins": [
     { "from": ["grand-foyer", "inner_doors"], "to": ["main-hall", "main_doors"], "gapSquares": 2 },
     { "from": ["lift-lobby", "grand_doors"], "to": ["grand-foyer", "grand_doors"] },
-    { "from": ["lift-lobby", "staff_door_swing"], "to": ["staff-passages"] },
-    { "from": ["grand-foyer", "upper_door_left_swing"], "to": ["staff-passages", "foyer_door_left_swing"] },
-    { "from": ["grand-foyer", "upper_door_right_swing"], "to": ["staff-passages", "foyer_door_right_swing"] },
-    { "from": ["staff-passages", "gallery_door_left_swing"], "to": ["main-hall", "gallery_door_left_swing"] },
-    { "from": ["staff-passages", "gallery_door_right_swing"], "to": ["main-hall", "gallery_door_right_swing"] },
+    { "from": ["lift-lobby", "staff_door_swing"], "to": ["right-staff-passages"] },
+    { "from": ["grand-foyer", "upper_door_left_swing"], "to": ["left-staff-passages", "foyer_door_left_swing"] },
+    { "from": ["grand-foyer", "upper_door_right_swing"], "to": ["right-staff-passages", "foyer_door_right_swing"] },
+    { "from": ["left-staff-passages", "gallery_door_left_swing"], "to": ["main-hall", "gallery_door_left_swing"] },
+    { "from": ["right-staff-passages", "gallery_door_right_swing"], "to": ["main-hall", "gallery_door_right_swing"] },
     { "from": ["main-hall", "wing_door_left_swing"], "to": ["backstage", "wing_door_left_swing"] },
     { "from": ["main-hall", "wing_door_right_swing"], "to": ["backstage", "wing_door_right_swing"] }
   ]
