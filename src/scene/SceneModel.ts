@@ -28,14 +28,21 @@ export class SceneModel {
   readonly axes = new Group();
   readonly squares: SquareMap;
   /** The rooms and the floors between them, without anything added to the axes. */
-  readonly solids: Object3D[] = [];
+  readonly solids: { model: Object3D; rooms: readonly string[] }[] = [];
+  /** The rooms' names, as files and joins know them, and the titles people read. */
+  readonly titles: ReadonlyMap<string, string>;
   private readonly rooms: ReadonlyMap<string, RoomModel>;
 
   private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>) {
     this.rooms = rooms;
     this.axes.rotation.x = -Math.PI / 2;
-    this.solids.push(...[...rooms.values()].map((room) => room.model));
-    this.model.add(this.axes, ...this.solids);
+    this.titles = new Map([...rooms.keys()].map((name) => [name, info.rooms[name].title]));
+    this.model.add(this.axes);
+    for (const [name, room] of rooms) {
+      this.solids.push({ model: room.model, rooms: [name] });
+      this.model.add(room.model);
+      SceneModel.assign(room.squares, [name]);
+    }
     const strips = info.joins
       .filter((join) => rooms.has(join.from[0]) && rooms.has(join.to[0]))
       .map((join) => this.join(join));
@@ -76,7 +83,8 @@ export class SceneModel {
     const squares = finder.find(strip, []);
     finder.linkAcross(here.squares.squares, squares.squares);
     finder.linkAcross(squares.squares, there.squares.squares);
-    this.drawStrip(strip);
+    this.drawStrip(strip, [from[0], to[0]]);
+    SceneModel.assign(squares, [from[0], to[0]]);
     return squares;
   }
 
@@ -97,11 +105,15 @@ export class SceneModel {
     return strip;
   }
 
-  private drawStrip(strip: Box3): void {
+  private static assign(map: SquareMap, rooms: readonly string[]): void {
+    for (const square of [...map.squares, ...map.leftOut]) square.rooms = rooms;
+  }
+
+  private drawStrip(strip: Box3, rooms: readonly string[]): void {
     const size = strip.getSize(new Vector3());
     const floor = new Mesh(new BoxGeometry(size.x, size.y, size.z), new MeshStandardMaterial({ color: "#8d8778", roughness: 0.9 }));
     strip.getCenter(floor.position);
     this.axes.add(floor);
-    this.solids.push(floor);
+    this.solids.push({ model: floor, rooms });
   }
 }

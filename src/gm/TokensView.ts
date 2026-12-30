@@ -53,6 +53,22 @@ export class TokensView {
     this.board.draw();
   }
 
+  /** Fades the tokens that the players can't see. */
+  fade(isFaded: (token: Token) => boolean): void {
+    for (const [token, figure] of this.figures) {
+      const faded = isFaded(token);
+      figure.traverse((part) => {
+        for (const material of [(part as Mesh).material ?? []].flat()) {
+          material.opacity = faded ? 0.4 : 1;
+          if ((part as Mesh).isMesh && material.transparent !== faded) {
+            material.transparent = faded;
+            material.needsUpdate = true;
+          }
+        }
+      });
+    }
+  }
+
   private sizeLabels(): void {
     for (const figure of this.figures.values()) {
       for (const part of figure.children) {

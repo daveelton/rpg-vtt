@@ -45,3 +45,10 @@ test("the rooms meet only at the doorway, and nothing is cut off", () => {
   }
   assert.equal(SquareMap.groups(scene.squares.squares).length, 1);
 });
+
+test("every square knows its room, and the strip belongs to both", () => {
+  assert.deepEqual(at(7, -15, 0).rooms, ["grand-foyer"]);
+  assert.deepEqual(inHall(1, -17, 0).rooms, ["main-hall"]);
+  assert.deepEqual(at(1, 17, 0).rooms, ["grand-foyer", "main-hall"]);
+  assert.ok(scene.squares.squares.every((s) => s.rooms.length > 0));
+});

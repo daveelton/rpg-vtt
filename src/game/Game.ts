@@ -6,7 +6,10 @@ import { Token, type Ranges, type TokenDetails } from "./Token.ts";
 export type Change =
   | { kind: "added" | "removed" | "edited"; token: Token }
   | { kind: "moved"; token: Token; path: readonly Square[] }
-  | { kind: "rules" | "ground" };
+  | { kind: "rules" | "ground" | "visibility" };
+
+/** Who may see a room: everyone, or the players named. */
+export type Audience = "everyone" | readonly string[];
 
 /**
  * The state of play: who is where, and the rules in force. Everything that changes
@@ -17,6 +20,8 @@ export class Game {
   readonly squares: SquareMap;
   private readonly inPlay: Token[] = [];
   private readonly hard = new Set<Square>();
+  private readonly audiences = new Map<string, Audience>();
+  private hidingOthers = false;
   private currentRules: CountingRules = USUAL_RULES;
   private currentRanges: Ranges = { move: 6, run: 12 };
   private readonly watchers: ((change: Change) => void)[] = [];
@@ -131,6 +136,39 @@ export class Game {
   private follow(token: Token, path: readonly Square[]): void {
     token.square = path.at(-1)!;
     this.tell({ kind: "moved", token, path });
+  }
+
+  // ---- What the players see ----
+
+  /** Rooms start hidden, until the GM shows them. */
+  showRoom(name: string, to: Audience): void {
+    this.audiences.set(name, to);
+    this.tell({ kind: "visibility" });
+  }
+
+  /** Whether everyone may see a room, or one player if one is named. */
+  isRoomShown(name: string, player?: string): boolean {
+    const audience = this.audiences.get(name) ?? [];
+    return audience === "everyone" || (player !== undefined && audience.includes(player));
+  }
+
+  /** One switch for every token that isn't run by a player. */
+  get othersHidden(): boolean {
+    return this.hidingOthers;
+  }
+
+  hideOthers(on: boolean): void {
+    this.hidingOthers = on;
+    this.tell({ kind: "visibility" });
+  }
+
+  /** The floor between two rooms is seen from either. */
+  playersSeeAny(rooms: readonly string[], player?: string): boolean {
+    return rooms.some((room) => this.isRoomShown(room, player));
+  }
+
+  playersSee({ details, square }: Token, player?: string): boolean {
+    return !details.hidden && (details.isPlayer || !this.hidingOthers) && this.playersSeeAny(square.rooms, player);
   }
 
   // ---- Undo ----

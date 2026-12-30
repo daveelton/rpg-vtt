@@ -17,6 +17,8 @@ export class Square {
   /** Where a token stands: the middle, or the nearest clear place if that is blocked. */
   readonly spot: Vector3;
   readonly shape: SquareShape;
+  /** The rooms it belongs to: one, or both sides of a doorway for the floor between. */
+  rooms: readonly string[] = [];
   /** The squares that can be moved to from here, and how each is walked to. */
   readonly links = new Map<Square, FootPath>();
 

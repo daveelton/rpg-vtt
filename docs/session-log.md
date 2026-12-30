@@ -19,6 +19,8 @@ Replace Roll20 for maps, movement and positioning, using 3D rooms instead of fla
 7. **"Peek" is out of version one** (a brief look into a hidden room through a door). Revisit it once the rest hangs together.
 8. **The project is general.** The user rejected a Callindra-specific name.
 9. **No hand editing of squares** (decided later, in Claude Code). The user sees two cases: a map that isn't quite perfect should still run a game without pausing to fix it; and a GM testing maps before a session needs to be told where things don't fit, to accept it or pass it back, probably to the Claude session that made the model. Don't design for either yet: wait for a map that doesn't fit, try it, then define the requirements.
+10. **Move and run have a default for the whole game**, which a token's own numbers override (decided in Claude Code). In SWADE the run is partly a die roll, so tokens often differ, and how to set that well is still to be worked out.
+11. **Challenging moves are named and counted, not judged** (decided in Claude Code). A climb, a squeeze or a square the GM has marked is challenging. Every second diagonal counts as two, by default.
 
 ## Worked well in the playtest, so keep
 

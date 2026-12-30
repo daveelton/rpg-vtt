@@ -69,7 +69,11 @@ export class TokensPanel {
     button.title = `Change ${name}`;
     button.setAttribute("aria-pressed", String(token === this.editing));
     button.append(swatch, Html.make("span", { className: "name" }, name), Html.make("small", { title: "move / run" }, `${move} / ${run}`));
-    return Html.make("li", {}, button);
+    const { hidden = false } = token.details;
+    const hide = Html.button(hidden ? "Show" : "Hide", () => this.game.edit(token, { hidden: !hidden }));
+    hide.className = "hide";
+    hide.title = `${hidden ? "Let the players see" : "Hide from the players"}: ${name}`;
+    return Html.make("li", { className: hidden ? "hidden" : "" }, button, hide);
   }
 
   private edit(details: Parameters<Game["edit"]>[1]): void {

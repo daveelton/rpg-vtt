@@ -95,3 +95,19 @@ test("a removed token comes back where it was", () => {
   game.undo();
   assert.deepEqual(game.tokens.map((t) => t.details.name), ["First", "Second"]);
 });
+
+test("players see a token only if its room is shown and nothing hides it", () => {
+  const game = new Game(squares);
+  const [hero, guard] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false }, at(1, 3))];
+  const seen = () => [hero, guard].map((token) => game.playersSee(token));
+  assert.deepEqual(seen(), [false, false], "rooms start hidden");
+  game.showRoom("foyer", "everyone");
+  assert.deepEqual(seen(), [true, true]);
+  game.hideOthers(true);
+  assert.deepEqual(seen(), [true, false]);
+  game.hideOthers(false);
+  game.edit(guard, { hidden: true });
+  assert.deepEqual(seen(), [true, false]);
+  game.showRoom("foyer", ["Ann"]);
+  assert.ok(!game.playersSee(hero) && game.playersSee(hero, "Ann") && !game.playersSee(hero, "Ben"));
+});

@@ -1,6 +1,6 @@
 import {
   AmbientLight, Box3, Color, DirectionalLight, DoubleSide, HemisphereLight, MOUSE, OrthographicCamera, PerspectiveCamera, Plane,
-  Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type Object3D, type Side,
+  Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
@@ -20,6 +20,7 @@ export class BoardView {
   /** Hides whatever part of the rooms is above it. */
   private readonly cut = new Plane(new Vector3(0, -1, 0), Infinity);
   private readonly sides = new Map<Material, Side>();
+  private readonly colors = new Map<MeshStandardMaterial, Color>();
   private drawPending = false;
   /** Called before each picture with the time in milliseconds. Each stays until it returns false. */
   private readonly animations = new Set<(now: number) => boolean>();
@@ -53,6 +54,8 @@ export class BoardView {
     const size = extent.getSize(new Vector3());
     if (this.place) this.scene.remove(this.place.model);
     this.place = place;
+    this.sides.clear();
+    this.colors.clear();
     this.scene.add(place.model);
     this.orbit.target.copy(centre);
     this.camera.position.set(22, 32, 34).setLength(1.25 * Math.hypot(size.x, size.z)).add(centre);
@@ -96,19 +99,36 @@ export class BoardView {
   cutAbove(height: number): void {
     this.cut.constant = height;
     const cutting = Number.isFinite(height);
-    for (const solid of this.place?.solids ?? []) {
-      solid.traverse((node) => {
-        if (!(node as Mesh).isMesh) return;
-        for (const material of [(node as Mesh).material].flat()) {
-          if (!this.sides.has(material)) this.sides.set(material, material.side);
-          material.clippingPlanes = cutting ? [this.cut] : null;
-          // A wall cut through is hollow: show its inside faces, or it can be seen straight through.
-          material.side = cutting ? DoubleSide : this.sides.get(material)!;
-          material.needsUpdate = true;
-        }
+    for (const { model } of this.place?.solids ?? []) {
+      BoardView.eachMaterial(model, (material) => {
+        if (!this.sides.has(material)) this.sides.set(material, material.side);
+        material.clippingPlanes = cutting ? [this.cut] : null;
+        // A wall cut through is hollow: show its inside faces, or it can be seen straight through.
+        material.side = cutting ? DoubleSide : this.sides.get(material)!;
+        material.needsUpdate = true;
       });
     }
     this.draw();
+  }
+
+  /** Decides how each room is drawn, given the rooms a part belongs to: as it is, darkened, or not at all. */
+  lightRooms(lookOf: (rooms: readonly string[]) => "plain" | "dark" | "gone"): void {
+    for (const { model, rooms } of this.place?.solids ?? []) {
+      const look = lookOf(rooms);
+      model.visible = look !== "gone";
+      BoardView.eachMaterial(model, (material) => {
+        const { color } = material as MeshStandardMaterial;
+        if (!this.colors.has(material as MeshStandardMaterial)) this.colors.set(material as MeshStandardMaterial, color.clone());
+        color.copy(this.colors.get(material as MeshStandardMaterial)!).multiplyScalar(look === "dark" ? 0.4 : 1);
+      });
+    }
+    this.draw();
+  }
+
+  private static eachMaterial(model: Object3D, change: (material: Material) => void): void {
+    model.traverse((node) => {
+      if ((node as Mesh).isMesh) for (const material of [(node as Mesh).material].flat()) change(material);
+    });
   }
 
   /** What is under the pointer, nearest first. */

@@ -9,6 +9,8 @@ export interface TokenDetails extends Partial<Ranges> {
   color: string;
   /** Whether a player runs it. All the others can be hidden at once. */
   isPlayer: boolean;
+  /** Kept from the players, whatever else is shown. */
+  hidden?: boolean;
 }
 
 /** A character or creature on the board. */
