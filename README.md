@@ -2,11 +2,12 @@
 
 A browser-based 3D virtual tabletop: 3D rooms to look at, with the simplicity of moving tokens on a 2D grid. It is for any game and any scene. "Callindra Falls", from a SWADE game, is the first test case.
 
-**Start with [docs/session-log.md](docs/session-log.md).** It has the decisions so far, what is done, what comes next, and the conversation behind it.
+**Start with [docs/design.md](docs/design.md)** for how it works and why. [docs/session-log.md](docs/session-log.md) has the user's decisions, and the conversation the project began with.
 
 ## What is here
 
-- `docs/session-log.md`: handover and conversation log
+- `docs/design.md`: how it works, and why
+- `docs/session-log.md`: the user's decisions, and the first conversation
 - `tools/cad-to-glb.mjs`: converts a room export to GLB plus metadata (Node only, no packages)
 - `scenes/callindra-falls/scene.json`: how the rooms fit together (a first draft)
 - `scenes/callindra-falls/rooms/`: converted rooms, a `.glb` and a `.json` each
@@ -28,7 +29,9 @@ npm run dev
 
 Then open http://localhost:5180. To keep it running in the background, start it with `tmux new-session -d -s rpg-vtt 'npm run dev'` instead, and stop it with `tmux kill-session -t rpg-vtt`.
 
-Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. Nothing is saved yet, so a refresh starts again.
+Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. "Open players' window" opens a clean window to put on a TV: it shows only what has been shown to the players, and looks where you look. The TV has to be a second display, not a mirror of this one.
+
+Each map's game is kept in the browser as you play. "This game" saves it to a file, opens one, or starts again.
 
 "Botched foyer" is a deliberately bad map, made by `tools/botch-foyer.mjs`, for seeing how squares cope when a model doesn't fit the grid. `npm test` checks the squares, routes and moves on the real rooms.
 
@@ -38,6 +41,8 @@ Click a token to pick it up: green squares are within its move, blue within its 
 - `src/squares/SquareMap.ts` is the centre of it: the squares, what each links to, and the routes between them. `SquareFinder` works them out from a model's shape.
 - `src/room/` holds one room: its model, and the questions a figure asks of its surfaces (can I stand here, can I walk or climb there).
 - `src/game/Game.ts` is the state of play: the tokens, the counting rules, what the players may see, and every change to them. It knows nothing of the page.
-- `src/gm/GmWindow.ts` is the GM's page. It turns clicks into moves in the game, and the views beside it draw the result.
+- `src/gm/GmWindow.ts` is the GM's page, and `src/players/PlayersWindow.ts` the players'. Both draw the board with the views in `src/board/`.
+
+[docs/design.md](docs/design.md) explains how these work and why.
 
 To add a scene, make a folder in `scenes/` with a `scene.json` and a `rooms/` folder of converted rooms, and list it in `scenes/maps.json`.

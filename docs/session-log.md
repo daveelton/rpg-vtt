@@ -52,7 +52,7 @@ The user raised no objection to these, but did not specifically agree to them ei
 - Checked by loading rooms in three.js in headless Chrome: all five were looked at, and colours, stairs, glass and opening doors came through correctly.
 - See `docs/images/foyer-and-hall-joined.png`.
 
-**Nothing else is built.** There is no app yet.
+This was written before the app was begun. For what exists now, see [design.md](design.md).
 
 | Room | Parts | Triangles | Moving doors | GLB |
 |---|---|---|---|---|
@@ -62,7 +62,7 @@ The user raised no objection to these, but did not specifically agree to them ei
 | backstage | 45 | 42,830 | 4 | 0.9 MB |
 | staff-passages | 36 | 21,352 | 6 | 0.6 MB |
 
-## Next steps
+## Next steps, as they were then
 
 2. **Lay the squares** on the foyer and main hall, including stairs, stage and galleries. Join the two rooms, with the missing strip of floor between them.
 3. **GM window:** click to move with route and distance, two ranges per token, room and token visibility, top-down view. The user can first try the feel of movement here, so stop for feedback.
