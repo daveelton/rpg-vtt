@@ -8,6 +8,7 @@ A browser-based 3D virtual tabletop: 3D rooms to look at, with the simplicity of
 
 - `docs/design.md`: how it works, and why
 - `docs/session-log.md`: the user's decisions, and the first conversation
+- `docs/making-rooms.md`: the starting point for anyone making a room, with a page each for 3D Builds and for the file format
 - `tools/cad-to-glb.mjs`: converts a room export to GLB plus metadata (Node only, no packages)
 - `scenes/callindra-falls/scene.json`: where the rooms sit, and which doors meet
 - `scenes/callindra-falls/rooms/`: converted rooms, a `.glb` and a `.json` each
@@ -29,7 +30,7 @@ npm run dev
 
 Then open http://localhost:5180. To keep it running in the background, start it with `tmux new-session -d -s rpg-vtt 'npm run dev'` instead, and stop it with `tmux kill-session -t rpg-vtt`.
 
-Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. "Open players' window" opens a clean view in a new tab, to drag out and put on a TV: it shows only what has been shown to the players. It has its own view, moved with the mouse, and "Snap players' view to this one" makes it match yours. The TV has to be a second display, not a mirror of this one.
+Click a token to pick it up: green squares are within its move, blue within its run. Point at a square to see the way there, and click to go. The panel on the right adds and changes tokens, chooses what the players can see, and sets the rules for counting moves. "Open players' window" opens a clean view in a new tab, to drag out and put on a TV: it shows only what has been shown to the players. It has its own view, moved with the mouse. "Snap players' view to this one" makes it match yours, and "Centre players' view on visible rooms" fits in everything they can see. The TV has to be a second display, not a mirror of this one.
 
 Each map's game is kept in the browser as you play. "This game" saves it to a file, opens one, or starts again.
 
@@ -45,4 +46,4 @@ Each map's game is kept in the browser as you play. "This game" saves it to a fi
 
 [docs/design.md](docs/design.md) explains how these work and why.
 
-To add a scene, make a folder in `scenes/` with a `scene.json` and a `rooms/` folder of converted rooms, and list it in `scenes/maps.json`.
+To add a scene, make a folder for it in `scenes/` and list it in `scenes/maps.json`. [docs/room-files.md](docs/room-files.md) says what goes in it.
