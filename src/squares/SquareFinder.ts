@@ -19,6 +19,9 @@ export class SquareFinder {
   /** A square with less standing room than this share of itself is not worth having. */
   private static readonly LEAST_ROOM = 0.35;
 
+  /** The furthest that a figure in the middle of a square is shifted to give it room. */
+  private static readonly SHIFT = 0.4;
+
   /** Surfaces closer in height than this, in one square, share one square: a planter top and the floor beside it, say. */
   private static readonly STOREY = FIGURE.headroom;
 
@@ -64,12 +67,24 @@ export class SquareFinder {
           const shape = this.shapeAround(centre, spot);
           if (shape) here.push(new Square(centre, spot, shape));
         };
-        for (const z of this.surfaces.standingHeights(x, y)) add(new Vector3(x, y, z));
+        for (const z of this.surfaces.standingHeights(x, y)) add(this.withRoom(new Vector3(x, y, z)));
         this.addToOneSide(x, y, here, add);
         found.push(...here);
       }
     }
     return found;
+  }
+
+  /** Shifts a standing place a little if something close by, such as a handrail, leaves no elbow room. */
+  private withRoom(middle: Vector3): Vector3 {
+    if (this.surfaces.fits(middle)) return middle;
+    for (const [dx, dy] of this.offsets) {
+      if (Math.hypot(dx, dy) > SquareFinder.SHIFT) break;
+      const x = middle.x + dx, y = middle.y + dy;
+      const z = this.surfaces.walk(middle, x, y);
+      if (z !== undefined && this.surfaces.fits(new Vector3(x, y, z))) return new Vector3(x, y, z);
+    }
+    return middle;
   }
 
   /** Where a storey's middle is blocked, stands to one side: at the nearest place with elbow room, or else that just fits. */
@@ -143,7 +158,7 @@ export class SquareFinder {
 
     // Leave out rows and columns that are mostly out of reach. A square shared with a pillar or
     // wall has odd-shaped ground, so all of what can be reached is drawn.
-    const share = spot.distanceTo(centre) < 0.01 ? 0.5 : 0;
+    const share = spot.distanceTo(centre) <= SquareFinder.SHIFT ? 0.5 : 0;
     const extent = (counts: number[], middle: number): [number, number] => {
       const enough = Math.max(1, Math.max(...counts) * share);
       const low = middle - this.size / 2;

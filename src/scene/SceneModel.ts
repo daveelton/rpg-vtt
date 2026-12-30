@@ -5,8 +5,8 @@ import { RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { SquareFinder } from "../squares/SquareFinder.ts";
 import { SquareMap } from "../squares/SquareMap.ts";
 
-/** A door in a room: the room's name, then the door's. */
-type DoorName = [room: string, joint: string];
+/** A door in a room: the room's name, then the door's. A room by itself is met wherever the other door leads. */
+type DoorName = [room: string, joint?: string];
 
 /** What a scene's scene.json says: which rooms there are, where they sit, and which doors meet. */
 export interface SceneInfo {
@@ -69,9 +69,11 @@ export class SceneModel {
   /** Opens the doors between two rooms and links the squares either side. Gives the squares of any floor added between them. */
   private join({ from, to, gapSquares = 0 }: SceneInfo["joins"][number]): SquareMap | undefined {
     const [here, there] = [this.rooms.get(from[0])!, this.rooms.get(to[0])!];
-    const [exit, entry] = [here.doorway(from[1]), there.doorway(to[1])];
-    here.openDoor(from[1]);
-    there.openDoor(to[1]);
+    const doors = [from[1] && here.doorway(from[1]), to[1] && there.doorway(to[1])];
+    const exit = doors[0] || doors[1], entry = doors[1] || doors[0];
+    if (!exit || !entry) throw new Error(`${from[0]} and ${to[0]} are joined without a door`);
+    if (from[1]) here.openDoor(from[1]);
+    if (to[1]) there.openDoor(to[1]);
     const size = here.squares.squareSize;
     if (gapSquares === 0) {
       const near = (map: SquareMap, door: Box3) => map.squares.filter((s) => door.distanceToPoint(s.centre) < 1.5 * size);

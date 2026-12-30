@@ -9,7 +9,7 @@ A browser-based 3D virtual tabletop: 3D rooms to look at, with the simplicity of
 - `docs/design.md`: how it works, and why
 - `docs/session-log.md`: the user's decisions, and the first conversation
 - `tools/cad-to-glb.mjs`: converts a room export to GLB plus metadata (Node only, no packages)
-- `scenes/callindra-falls/scene.json`: how the rooms fit together (a first draft)
+- `scenes/callindra-falls/scene.json`: where the rooms sit, and which doors meet
 - `scenes/callindra-falls/rooms/`: converted rooms, a `.glb` and a `.json` each
 - `scenes/callindra-falls/built/`: the 3D Builds exports that the converter reads
 - `scenes/callindra-falls/source/`: copies of the original Partdown (CAD text) files, for reference

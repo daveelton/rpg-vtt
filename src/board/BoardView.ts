@@ -98,7 +98,8 @@ export class BoardView {
       this.camera.position.copy(slant).multiplyScalar(distance).add(centre);
       this.camera.lookAt(centre);
       this.camera.updateMatrixWorld();
-      if (corners.every((corner) => corner.clone().project(this.camera).toArray().every((v) => Math.abs(v) < 0.95))) return;
+      const seen = corners.map((corner) => corner.clone().project(this.camera));
+      if (seen.every(({ x, y, z }) => Math.abs(x) < 0.95 && Math.abs(y) < 0.95 && z < 1)) return;
     }
   }
 

@@ -7,10 +7,12 @@ import { Routes, SquareMap, USUAL_RULES } from "../squares/SquareMap.ts";
 import { Footprint } from "../squares/Footprint.ts";
 import { SceneModel } from "./SceneModel.ts";
 
-const scene = await SceneModel.load(new GLTFLoader(), async (path) => {
+const load = (rooms?: string[]) => SceneModel.load(new GLTFLoader(), async (path) => {
   const bytes = await readFile(`scenes/callindra-falls/${path}`);
   return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-});
+}, rooms);
+/** The foyer and hall by themselves, then all five rooms. */
+const [scene, building] = [await load(["grand-foyer", "main-hall"]), await load()];
 const at = (x: number, y: number, z: number) => {
   const square = scene.squares.at(x, y, z);
   assert.ok(square && Math.abs(square.centre.z - z) < 0.3, `no square at ${x}, ${y}, ${z}`);
@@ -72,7 +74,7 @@ test("players see only the part of a move that is in rooms they can see", () => 
 
 test("an outline follows the edge of the floor", () => {
   const outline = (room: string) => {
-    const { loops } = new Footprint(scene.squares.squares.filter((s) => s.rooms.join() === room), 2);
+    const { loops } = new Footprint(building.squares.squares.filter((s) => s.rooms.join() === room), 2);
     assert.equal(loops.length, 1, `${room} is in one piece`);
     return loops[0].map(({ x, y }) => `${x},${y}`);
   };
@@ -81,13 +83,20 @@ test("an outline follows the edge of the floor", () => {
 });
 
 test("every room is joined to the rest, lifts and all", () => {
-  const start = at(1, 1, 0);
-  const routes = new Routes(start);
-  for (const room of ["lift-lobby", "backstage", "main-hall"]) {
-    for (const square of scene.squares.squares.filter((s) => s.rooms.includes(room))) {
-      assert.notEqual(routes.distanceTo(square), undefined, `cut off: ${room} ${square.centre.toArray()}`);
-    }
+  const start = building.squares.at(1, 1, 0)!;
+  const routes = new Routes(start), easy = new Routes(start, USUAL_RULES, true);
+  for (const square of building.squares.squares) {
+    assert.notEqual(routes.distanceTo(square), undefined, `cut off: ${square.rooms} ${square.centre.toArray()}`);
   }
-  const easy = new Routes(start, USUAL_RULES, true);
-  assert.ok(scene.squares.squares.some((s) => s.rooms.includes("backstage") && easy.distanceTo(s) !== undefined));
+  for (const room of ["backstage", "main-hall", "staff-passages"]) {
+    assert.ok(building.squares.squares.some((s) => s.rooms.includes(room) && easy.distanceTo(s) !== undefined), `no easy way to ${room}`);
+  }
+});
+
+test("an easy way leads from the lobby up the staff stair and out onto a hall gallery", () => {
+  const lobby = building.squares.at(11, -19.6, 0)!, gallery = building.squares.at(23, 23, 4.9)!;
+  const path = new Routes(lobby, USUAL_RULES, true).pathTo(gallery);
+  assert.ok(path.length > 0, "no way there");
+  const rooms = path.map((s) => s.rooms[0]).filter((room, i, all) => room !== all[i - 1]);
+  assert.deepEqual(rooms, ["lift-lobby", "staff-passages", "main-hall"]);
 });

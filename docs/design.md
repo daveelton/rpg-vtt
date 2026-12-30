@@ -14,8 +14,9 @@ A square is a place to stand, with links to the squares that can be reached from
 
 **Nothing is set by hand.** `SquareFinder` works the squares out from the shape of a model, by asking where a figure could stand and walk:
 
-- In each square of the room's grid, any surface with headroom can be stood on. The figure stands in the middle, or at the nearest clear spot, so a square can be shared with a column.
-- Two squares link if a figure can get from one to the other without leaving the two of them.
+- A room's grid is read from the squares drawn on its floor, or starts at the room's origin if there are none.
+- In each square of the grid, any surface with headroom can be stood on. The figure stands in the middle, or at the nearest clear spot, so a square can be shared with a column.
+- Two squares link if a figure can get from one to the other without leaving the two of them. It steps over narrow slots in the floor.
 - Places that can be reached are kept. That leaves out only things like the tops of outer walls, and the GM can still put a token there.
 
 A model that doesn't fit the grid still has to be playable without stopping to fix it. "Botched foyer" is a deliberately bad map for testing that. There is no editor: when a real map turns up that doesn't work, decide then what is needed.
@@ -32,7 +33,15 @@ Each move is counted afresh, so two short diagonals cost one each. Whether that 
 
 ## Scenes and rooms
 
-A scene is a folder with a `scene.json`, saying where each room sits and which doors meet. It is read when the page loads, so adding a scene needs no change to the code. Each room keeps a grid of its own, as rooms' grids don't all line up, and `SceneModel` links them at their doors. Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
+`maps.json` lists the maps to choose from. Each names a scene's folder, and may use only some of its rooms. The scene's `scene.json` says:
+
+- which rooms there are, and where each one sits. A room's name is also the name of its files: a model, and a details file with its doors;
+- any parts to leave out, such as a stair that two rooms both have;
+- which doors meet, and whether floor is missing between them. A room can also be joined to whatever a door opens onto.
+
+All of this is read when the page loads, so adding a scene needs no change to the code. `SceneModel` loads the rooms, lets each find its own squares on its own grid, and then links them at the doors, wherever a figure can walk across. The doors that meet stand open.
+
+Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
 Rooms come from 3D Builds through `tools/cad-to-glb.mjs`. The originals are not to be changed.
 
@@ -55,9 +64,9 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 
 - Finding squares takes a few seconds each time a map is opened, in each window. Left alone while there is no server to keep the results.
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
-- Tokens fill one square. Doors between joined rooms always stand open; other doors are shut, and none can be worked.
+- Tokens fill one square. Doors where rooms join always stand open. Others, such as the lifts and the passages' fire doors, are drawn shut but stop nobody. None can be worked.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
-- Three of the five Callindra Falls rooms are not placed yet.
+- The two halves of the staff passages are painted on grids 0.8 m apart. A room has one grid, so on the left the squares don't match the tiles. It can be played; whether to accept it or mend the model is for the user to decide.
 - Where rooms sit, which doors meet, and how much floor is missing between them are all written in `scene.json` by hand. How that should work when users add rooms themselves is left until there is a case to try.
 
 ## Checking that it works
