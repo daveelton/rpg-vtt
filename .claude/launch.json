@@ -1,6 +1,6 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "rpg-vtt", "runtimeExecutable": "/opt/homebrew/bin/npm", "runtimeArgs": ["run", "dev"], "port": 5180 }
+    { "name": "rpg-vtt", "url": "http://localhost:5180", "port": 5180 }
   ]
 }

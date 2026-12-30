@@ -25,6 +25,8 @@ export class GmWindow {
   private readonly mapChoice = document.querySelector<HTMLSelectElement>("#map")!;
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
   private readonly leftOut = document.querySelector<HTMLInputElement>("#left-out")!;
+  private readonly topDown = document.querySelector<HTMLInputElement>("#top-down")!;
+  private readonly cut = document.querySelector<HTMLInputElement>("#cut")!;
   private readonly squeeze = document.querySelector<HTMLInputElement>("#squeeze")!;
   private game?: Game;
   private squares?: SquaresView;
@@ -51,16 +53,17 @@ export class GmWindow {
         if (!answer.ok) throw new Error(`couldn't read ${folder}/${path}`);
         return answer.arrayBuffer();
       }, rooms);
-      this.board.show(place.model);
       const game = new Game(place.squares);
       this.game = game;
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(this.leftOut.checked);
       this.tokens = new TokensView(game, this.board);
+      this.board.show(place);
       place.axes.add(this.squares.group, this.tokens.group, this.hardPath.group, this.easyPath.group);
       this.setSqueeze();
       new StarterTokens(place.squares, game.rules).addTo(game);
       game.watch(() => this.refresh());
+      this.setCutRange(place.squares.squares);
       this.refresh();
       this.describe();
     } catch (error) {
@@ -85,6 +88,8 @@ export class GmWindow {
     });
     this.undoButton.addEventListener("click", () => this.undo());
     this.leftOut.addEventListener("change", () => { this.squares?.rebuild(this.leftOut.checked); this.refresh(); });
+    this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
+    this.cut.addEventListener("input", () => { this.board.cutAbove(this.cutHeight); this.refresh(); });
     this.squeeze.addEventListener("input", () => this.setSqueeze());
   }
 
@@ -115,8 +120,24 @@ export class GmWindow {
     this.game?.setRules({ squeezeBelow: width });
   }
 
-  /** After any change in the game. */
+  /** Metres above the floor where the rooms are cut away. Infinity at the end of the slider. */
+  private get cutHeight(): number {
+    return this.cut.value === this.cut.max ? Infinity : this.cut.valueAsNumber;
+  }
+
+  /** Lets the slider run from just over a figure's head to above the highest square, for whatever scene this is. */
+  private setCutRange(squares: readonly Square[]): void {
+    this.cut.max = String(Math.ceil(Math.max(...squares.map((s) => s.spot.z))) + 3);
+    this.cut.value = this.cut.max;
+    this.board.cutAbove(Infinity);
+  }
+
+  /** After any change in the game, or in what is on show. */
   private refresh(): void {
+    const height = this.cutHeight;
+    document.querySelector("#cut-height")!.textContent = Number.isFinite(height) ? `${height.toFixed(1)} m` : "nothing";
+    this.squares?.filter((square) => square.spot.z < height);
+    this.tokens?.filter((token) => token.square.spot.z < height);
     this.undoButton.disabled = !this.game?.canUndo;
     this.pickUp(this.inHand?.token);
   }

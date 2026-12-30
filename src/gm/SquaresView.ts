@@ -13,7 +13,7 @@ export class SquaresView {
    * Unseen sheets to point at, with no gaps between neighbours: a gap in a gallery
    * would let the pointer through to the floor below. userData.square is each one's square.
    */
-  readonly targets: Mesh[] = [];
+  targets: Mesh[] = [];
   private readonly map: SquareMap;
   private readonly bySquare = new Map<Square, { sheet: Mesh; edge: LineLoop; inner: LineLoop; target: Mesh }>();
 
@@ -43,16 +43,26 @@ export class SquaresView {
     this.map = map;
   }
 
+  /** Draws every square afresh. */
   rebuild(showLeftOut: boolean): void {
     for (const { sheet, edge, inner, target } of this.bySquare.values()) {
       for (const drawn of [sheet, edge, inner, target]) drawn.geometry.dispose();
     }
     this.group.clear();
     this.bySquare.clear();
-    this.targets.length = 0;
     for (const square of this.map.squares) this.draw(square, "plain");
     // Nobody can get to these, but a token can still be put there once they show.
     if (showLeftOut) for (const square of this.map.leftOut) this.draw(square, "leftOut");
+  }
+
+  /** Shows only some of the squares. The rest can't be pointed at either. */
+  filter(isShown: (square: Square) => boolean): void {
+    this.targets = [];
+    for (const [square, { sheet, edge, inner, target }] of this.bySquare) {
+      const shown = isShown(square);
+      for (const drawn of [sheet, edge, inner]) drawn.visible = shown;
+      if (shown) this.targets.push(target);
+    }
   }
 
   /** Shades how far a token can go. Without one, clears the shading. */
@@ -79,7 +89,6 @@ export class SquaresView {
     const sheet = sheetOn(position), target = sheetOn(outline(0));
     target.visible = false;
     target.userData.square = square;
-    this.targets.push(target);
     const edge = new LineLoop(new BufferGeometry().setAttribute("position", position), SquaresView.EDGES[look]);
     const inner = new LineLoop(new BufferGeometry().setAttribute("position", outline(0.1)), SquaresView.INNER_EDGE);
     this.group.add(sheet, edge, inner, target);

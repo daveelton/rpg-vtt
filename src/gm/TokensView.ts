@@ -14,12 +14,16 @@ export class TokensView {
   private readonly game: Game;
   private readonly board: BoardView;
   private readonly figures = new Map<Token, Group>();
+  private labelScale = 1;
+  private fromAbove = false;
+  private isShown: (token: Token) => boolean = () => true;
   /** The glide each token is on, so that a newer one takes over from it. */
   private readonly gliding = new Map<Token, WalkLine>();
 
   constructor(game: Game, board: BoardView) {
     this.game = game;
     this.board = board;
+    board.onZoom = (scale, fromAbove) => { this.labelScale = scale; this.fromAbove = fromAbove; this.sizeLabels(); };
     game.watch((change) => {
       if (change.kind === "added") this.add(change.token);
       if (change.kind === "moved") this.glide(change.token, change.path);
@@ -28,12 +32,34 @@ export class TokensView {
 
   /** The figures to point at, without their names. */
   get bodies(): Object3D[] {
-    return this.group.children.flatMap((figure) => figure.children.filter((part) => !(part as Sprite).isSprite));
+    return this.shown.flatMap((figure) => figure.children.filter((part) => !(part as Sprite).isSprite));
   }
 
   /** The names, which hang over other things and so shouldn't take clicks meant for them. */
   get labels(): Object3D[] {
-    return this.group.children.flatMap((figure) => figure.children.filter((part) => (part as Sprite).isSprite));
+    return this.shown.flatMap((figure) => figure.children.filter((part) => (part as Sprite).isSprite));
+  }
+
+  private get shown(): Object3D[] {
+    return this.group.children.filter((figure) => figure.visible);
+  }
+
+  /** Shows only some of the tokens. The rest can't be pointed at either. */
+  filter(isShown: (token: Token) => boolean): void {
+    this.isShown = isShown;
+    for (const [token, figure] of this.figures) figure.visible = isShown(token);
+    this.board.draw();
+  }
+
+  private sizeLabels(): void {
+    for (const figure of this.figures.values()) {
+      for (const part of figure.children) {
+        if (!(part as Sprite).isSprite) continue;
+        part.scale.copy(part.userData.size).multiplyScalar(this.labelScale);
+        // From above, its height over the figure doesn't show, so it is moved up the screen instead.
+        (part as Sprite).center.y = this.fromAbove ? -0.65 / part.scale.y : 0;
+      }
+    }
   }
 
   static tokenOf(thing: Object3D): Token | undefined {
@@ -44,7 +70,9 @@ export class TokensView {
   private add(token: Token): void {
     const figure = TokensView.makeFigure(token);
     this.figures.set(token, figure);
+    figure.visible = this.isShown(token);
     this.group.add(figure);
+    this.sizeLabels();
     this.settle();
   }
 
@@ -130,6 +158,7 @@ export class TokensView {
     const label = new Sprite(new SpriteMaterial({ map: picture, depthTest: false, sizeAttenuation: false }));
     const height = 0.015; // the same on screen however far off: about 1/50 of the window's height
     label.scale.set((height * canvas.width) / canvas.height, height, 1);
+    label.userData.size = label.scale.clone();
     label.center.set(0.5, 0);
     label.renderOrder = 20;
     return label;

@@ -1,4 +1,4 @@
-import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3 } from "three";
+import { Box3, BoxGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D } from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomModel } from "../room/RoomModel.ts";
 import { RoomSurfaces } from "../room/RoomSurfaces.ts";
@@ -27,12 +27,15 @@ export class SceneModel {
   /** Things added to this use the scene's axes: metres, Z up. */
   readonly axes = new Group();
   readonly squares: SquareMap;
+  /** The rooms and the floors between them, without anything added to the axes. */
+  readonly solids: Object3D[] = [];
   private readonly rooms: ReadonlyMap<string, RoomModel>;
 
   private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>) {
     this.rooms = rooms;
     this.axes.rotation.x = -Math.PI / 2;
-    this.model.add(this.axes, ...[...rooms.values()].map((room) => room.model));
+    this.solids.push(...[...rooms.values()].map((room) => room.model));
+    this.model.add(this.axes, ...this.solids);
     const strips = info.joins
       .filter((join) => rooms.has(join.from[0]) && rooms.has(join.to[0]))
       .map((join) => this.join(join));
@@ -99,5 +102,6 @@ export class SceneModel {
     const floor = new Mesh(new BoxGeometry(size.x, size.y, size.z), new MeshStandardMaterial({ color: "#8d8778", roughness: 0.9 }));
     strip.getCenter(floor.position);
     this.axes.add(floor);
+    this.solids.push(floor);
   }
 }
