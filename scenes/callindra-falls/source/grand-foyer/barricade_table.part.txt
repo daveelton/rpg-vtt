@@ -1,0 +1,14 @@
+partdown 3
+part "Tipped table" {
+  material "Oak" (density: 720 kg/m3)
+  color "#8a5a36"
+  made by saw then glue
+
+  // A long table on its side, legs pointing into the room.
+  sketch top_plan on xz { outline = rect(2.6 m, 1.2 m, center: [0, 0.6 m], corner: 60 mm) }
+  top = extrude(top_plan, 80 mm)
+  sketch leg_plan on xz { outline = repeat(rect(0.1 m, 0.1 m), at: grid(center: [0, 0.6 m], count: [2, 2], step: [2.2 m, 0.9 m])) }
+  legs = extrude(leg_plan, 0.72 m, down: true)
+  color legs "#b07c3f" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

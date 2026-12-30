@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Routes, SquareMap, USUAL_RULES } from "../squares/SquareMap.ts";
+import { SceneModel } from "./SceneModel.ts";
+
+const scene = await SceneModel.load(new GLTFLoader(), async (path) => {
+  const bytes = await readFile(`scenes/callindra-falls/${path}`);
+  return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+});
+const at = (x: number, y: number, z: number) => {
+  const square = scene.squares.at(x, y, z);
+  assert.ok(square && Math.abs(square.centre.z - z) < 0.3, `no square at ${x}, ${y}, ${z}`);
+  return square;
+};
+// The hall sits 38 m on from the foyer.
+const inHall = (x: number, y: number, z: number) => at(x, y + 38, z);
+
+test("an easy route runs from the foyer's front, through the doorway, to each hall gallery", () => {
+  const routes = new Routes(at(7, -15, 0), USUAL_RULES, true);
+  for (const side of [1, -1]) {
+    const path = routes.pathTo(inHall(21 * side, -7, 4.9));
+    assert.ok(path.length > 0, "no way through");
+    const between = path.filter((s) => s.centre.y > 16 && s.centre.y < 20);
+    assert.ok(between.length >= 2 && between.every((s) => Math.abs(s.centre.x) < 4), "doesn't use the doorway");
+  }
+});
+
+test("the strip between the rooms is four squares by two, and all of it joins both rooms", () => {
+  const strip = scene.squares.squares.filter((s) => s.centre.y > 16 && s.centre.y < 20);
+  assert.equal(strip.length, 8);
+  for (const x of [-3, -1, 1, 3]) {
+    for (const y of [15, 17, 19]) {
+      const way = at(x, y, 0).links.get(at(x, y + 2, 0));
+      assert.ok(way && !Routes.isChallenging(way, USUAL_RULES), `not an easy move from ${x}, ${y}`);
+    }
+  }
+});
+
+test("the rooms meet only at the doorway, and nothing is cut off", () => {
+  for (const s of scene.squares.squares) for (const next of s.links.keys()) {
+    if (s.centre.y < 16 && next.centre.y > 16) assert.ok(Math.abs(s.centre.x) < 4 && s.centre.z < 0.1, `through the wall at ${s.centre.toArray()}`);
+    assert.ok(!(s.centre.y < 16 && next.centre.y > 20), "skips the strip");
+  }
+  assert.equal(SquareMap.groups(scene.squares.squares).length, 1);
+});

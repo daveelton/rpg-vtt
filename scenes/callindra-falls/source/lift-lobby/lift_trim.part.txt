@@ -1,0 +1,20 @@
+partdown 3
+part "Lift surround" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by cast then weld
+
+  // A bronze frame, with a dial above it.
+  sketch trim_plan on yz(-12 m) {
+    outer = rect(2.8 m, 2.8 m, center: [0, 1.4 m])
+    inner = rect(2.4 m, 2.7 m, center: [0, 1.25 m])
+    dial = circle(r: 0.7 m, center: [0, 3.05 m]) & rect(2 m, 1 m, center: [0, 3.55 m])
+    link = rect(1.4 m, 0.3 m, center: [0, 2.93 m])
+    outline = outer - inner + dial + link
+  }
+  trim = extrude(trim_plan, 80 mm)
+  sketch hand_plan on yz(-11.92 m) { outline = stroke([[0, 3.1 m], [0.3 m, 3.55 m]], width: 60 mm) }
+  hand = extrude(hand_plan, 30 mm)
+  color hand "#f2ead8" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

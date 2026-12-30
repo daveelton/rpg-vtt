@@ -1,0 +1,12 @@
+partdown 3
+part "Front wall, drawn flat" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  // This wall is drawn as a line on the floor, so counters can slide in over it.
+  sketch plan on xy(-40 mm) { outline = rect(1.98 m, 0.6 m, center: [-16.99 m, -5.3 m]) + rect(28 m, 0.6 m, center: [0 m, -5.3 m]) + rect(2.6 m, 0.6 m, center: [17.3 m, -5.3 m]) }
+  line = extrude(plan, 35 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

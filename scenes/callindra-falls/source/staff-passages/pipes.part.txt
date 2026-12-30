@@ -1,0 +1,13 @@
+partdown 3
+part "Service pipes" {
+  material "Copper" (density: 8960 kg/m3)
+  color "#b8693c"
+  made by bend then braze
+
+  // Hot water for the spas runs along the walls, just over head height.
+  long_low = tube(along: [[24.76 m, -33.5 m, 2.97 m], [24.76 m, -0.3 m, 2.97 m]], d: 140 mm)
+  long_high = tube(along: [[24.74 m, -33.5 m, 3.2 m], [24.74 m, -0.3 m, 3.2 m]], d: 100 mm)
+  right_run = tube(along: [[8.8 m, 3.86 m, 2.97 m], [24.1 m, 3.86 m, 2.97 m]], d: 140 mm)
+  left_run = tube(along: [[-28.3 m, 3.86 m, 2.97 m], [-8.8 m, 3.86 m, 2.97 m]], d: 140 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

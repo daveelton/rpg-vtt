@@ -1,0 +1,20 @@
+partdown 3
+part "Fern-tree" {
+  material "Fern" (density: 300 kg/m3)
+  color "#4f8a4a"
+  bought
+
+  param trunk_h = 0.7 m in 0.2..2 m "Trunk height"
+  // One arching frond, spun into a crown.
+  sketch trunk_plan on xy { outline = circle(d: 0.16 m) }
+  trunk = extrude(trunk_plan, trunk_h + 0.05 m)
+  color trunk "#7a5a3c"
+  let z0 = trunk_h
+  frond = skin([
+    [[0.02 m, -0.05 m, z0], [0.35 m, -0.15 m, z0 + 0.5 m], [0.75 m, -0.17 m, z0 + 0.66 m], [1.1 m, -0.1 m, z0 + 0.5 m], [1.35 m, -0.02 m, z0 + 0.15 m]],
+    [[0.02 m, 0, z0], [0.35 m, 0, z0 + 0.56 m], [0.75 m, 0, z0 + 0.73 m], [1.1 m, 0, z0 + 0.55 m], [1.36 m, 0, z0 + 0.16 m]],
+    [[0.02 m, 0.05 m, z0], [0.35 m, 0.15 m, z0 + 0.5 m], [0.75 m, 0.17 m, z0 + 0.66 m], [1.1 m, 0.1 m, z0 + 0.5 m], [1.35 m, 0.02 m, z0 + 0.15 m]]
+  ], thick: 30 mm)
+  fronds = spin(frond, count: 8, about: z)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

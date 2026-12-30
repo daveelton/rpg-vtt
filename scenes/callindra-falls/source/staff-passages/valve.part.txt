@@ -1,0 +1,12 @@
+partdown 3
+part "Valve wheel" {
+  material "Cast iron" (density: 7200 kg/m3)
+  color "#b3302a"
+  made by cast then coat
+
+  sketch wheel_plan on yz { outline = circle(d: 0.5 m) - circle(d: 0.38 m) + rect(0.42 m, 50 mm) + rect(50 mm, 0.42 m) }
+  wheel = extrude(wheel_plan, 60 mm)
+  sketch stem_plan on yz(-0.18 m) { outline = circle(d: 80 mm) }
+  stem = extrude(stem_plan, 0.19 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

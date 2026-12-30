@@ -1,0 +1,12 @@
+partdown 3
+part "Gallery column" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by "extruding" then grind
+
+  param column_d = 0.7 m in 0.4..1 m "Column diameter"
+  // Wide enough to stand behind.
+  sketch shaft_plan on xz { half = polygon([[0, 0], [column_d * 0.75, 0], [column_d * 0.75, 0.25 m], [column_d / 2, 0.4 m], [column_d / 2, 3.9 m], [column_d * 0.8, 4.35 m], [column_d * 0.8, 4.5 m], [0, 4.5 m]]) }
+  shaft = revolve(shaft_plan, axis: y)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,18 @@
+partdown 3
+part "Ring of chairs" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by bend then weld
+
+  param ring_r = 1.18 m in 1.15..1.4 m "Distance from the table"
+  // One chair, then four more round the table.
+  sketch legs_plan on xy { outline = repeat(circle(d: 40 mm), at: [[ring_r - 0.18 m, -0.19 m], [ring_r - 0.18 m, 0.19 m], [ring_r + 0.2 m, -0.19 m], [ring_r + 0.2 m, 0.19 m]]) }
+  legs = extrude(legs_plan, 0.44 m)
+  sketch seat_plan on xy(0.42 m) { outline = rect(0.46 m, 0.46 m, center: [ring_r + 0.01 m, 0], corner: 80 mm) }
+  pad = extrude(seat_plan, 80 mm)
+  sketch back_plan on yz(ring_r + 0.17 m) { outline = rect(0.44 m, 0.56 m, center: [0, 0.74 m], corner: 60 mm) }
+  back = extrude(back_plan, 50 mm)
+  color pad "#efe2cb"
+  more_chairs = spin(legs + pad + back, count: 5, about: z)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

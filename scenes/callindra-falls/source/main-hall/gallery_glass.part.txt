@@ -1,0 +1,11 @@
+partdown 3
+part "Gallery balustrade glass" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#8fd3d8"
+  made by "float glass" then cut
+
+  // Waist-high panes between the rail posts.
+  sketch pane_plan on yz(17.925 m) { outline = repeat(rect(1.8 m, 0.9 m, center: [0, 5.45 m]), at: row(from: [-16.907 m, 0], to: [0.967 m, 0], count: 10)) }
+  panes = extrude(pane_plan, 30 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,21 @@
+partdown 3
+part "Staff signs" {
+  material "Acrylic" (density: 1190 kg/m3)
+  color "#f4efe2"
+  made by laser then coat
+
+  // Which way is which, for staff.
+  sketch words_plan on xz(-4 m) {
+    right_word = text("GALLERY", height: 0.45 m, font: serif, at: [20.6 m, 1.65 m], align: center)
+    right_arrow = polygon([[22.3 m, 1.68 m], [22.3 m, 2.06 m], [22.75 m, 1.87 m]])
+    left_word = text("GALLERY", height: 0.45 m, font: serif, at: [-21.4 m, 1.65 m], align: center)
+    left_arrow = polygon([[-23.1 m, 1.68 m], [-23.1 m, 2.06 m], [-23.55 m, 1.87 m]])
+    outline = right_word + right_arrow + left_word + left_arrow
+  }
+  words = extrude(words_plan, 50 mm)
+  sketch lobby_plan on xz(34 m) { word = text("LOBBY", height: 0.45 m, font: serif, at: [22.6 m, 1.65 m], align: center) }
+  lobby_word = extrude(lobby_plan, 50 mm)
+  color words "#1f3f3a"
+  color lobby_word "#1f3f3a"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,14 @@
+{
+  "scene": "Botched foyer",
+  "rooms": {
+    "foyer": {
+      "title": "Botched foyer",
+      "placement": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "joins": []
+}

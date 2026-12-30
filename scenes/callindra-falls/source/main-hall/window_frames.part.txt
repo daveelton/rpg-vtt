@@ -1,0 +1,25 @@
+partdown 3
+part "Window frames" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by "extruding" then weld
+
+  param bar = 120 mm in 60..200 mm "Frame width"
+  let low_bays = row(from: [-15 m, 0], to: [7.5 m, 0], count: 6)
+  let high_bays = row(from: [-10.5 m, 0], to: [7.5 m, 0], count: 5)
+  // A frame round each opening, with a mullion and a transom across it.
+  sketch frame_plan on yz(-24.45 m) {
+    low = rect(2.8 m, 3 m, center: [0, 2.2 m])
+    low_hole = rect(2.8 m - 2 * bar, 3 m - 2 * bar, center: [0, 2.2 m])
+    low_post = rect(bar, 2.9 m, center: [0, 2.2 m])
+    low_frame = low - low_hole + low_post
+    high = rect(2.8 m, 2.4 m, center: [0, 6.8 m]) + circle(r: 1.4 m, center: [0, 8 m])
+    high_hole = rect(2.8 m - 2 * bar, 2.4 m - bar, center: [0, 6.8 m + bar / 2]) + circle(r: 1.4 m - bar, center: [0, 8 m])
+    high_post = rect(bar, 3.7 m, center: [0, 7.5 m])
+    high_rail = rect(2.7 m, bar, center: [0, 8 m])
+    high_frame = high - high_hole + high_post + high_rail
+    outline = repeat(low_frame, at: low_bays) + repeat(high_frame, at: high_bays)
+  }
+  frames = extrude(frame_plan, 0.3 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

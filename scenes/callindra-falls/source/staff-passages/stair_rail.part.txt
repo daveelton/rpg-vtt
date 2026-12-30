@@ -1,0 +1,10 @@
+partdown 3
+part "Stair rails" {
+  material "1018 steel" (density: 7850 kg/m3)
+  color "#8b9296"
+  made by bend then weld
+
+  near = tube(along: [[12.7 m, -37.2 m, -4.72 m], [12.7 m, -37.2 m, -3.75 m], [20.05 m, -37.2 m, 0.8 m], [20.05 m, -37.2 m, -0.17 m]], d: 60 mm, bend: 0.12 m)
+  far = tube(along: [[12.7 m, -34.8 m, -4.72 m], [12.7 m, -34.8 m, -3.75 m], [20.05 m, -34.8 m, 0.8 m], [20.05 m, -34.8 m, -0.17 m]], d: 60 mm, bend: 0.12 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

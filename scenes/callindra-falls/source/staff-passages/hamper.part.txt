@@ -1,0 +1,17 @@
+partdown 3
+part "Laundry hamper" {
+  material "Canvas" (density: 500 kg/m3)
+  color "#d8c9a3"
+  made by cut then sew
+
+  // A canvas tub on wheels, heaped with towels.
+  sketch tub_plan on xy(0.2 m) { outline = rect(1.4 m, 0.9 m, corner: 0.12 m) }
+  tub = extrude(tub_plan, 0.85 m)
+  sketch linen_plan on xy(1.05 m) { outline = rect(1.2 m, 0.7 m, corner: 0.2 m) }
+  linen = extrude(linen_plan, 0.18 m)
+  color linen "#f7f6f1"
+  sketch wheel_plan on xy { outline = repeat(circle(d: 0.16 m), at: grid(center: [0, 0], count: [2, 2], step: [1.1 m, 0.6 m])) }
+  wheels = extrude(wheel_plan, 0.21 m)
+  color wheels "#5d6468"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

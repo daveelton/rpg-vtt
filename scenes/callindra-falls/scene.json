@@ -1,0 +1,21 @@
+{
+  "scene": "Callindra Falls",
+  "note": "Placements use the grand foyer as the origin, in metres, Z up. Only the foyer and main hall are placed so far. A null placement has not been worked out yet.",
+  "rooms": {
+    "grand-foyer": { "title": "Grand foyer", "placement": [0, 0, 0] },
+    "main-hall": { "title": "Main hall", "placement": [0, 38, 0] },
+    "lift-lobby": { "title": "Lift lobby", "placement": null },
+    "staff-passages": { "title": "Staff passages", "placement": null },
+    "backstage": { "title": "Backstage", "placement": null }
+  },
+  "joins": [
+    { "from": ["grand-foyer", "inner_doors"], "to": ["main-hall", "main_doors"], "gapSquares": 2 },
+    { "from": ["lift-lobby", "grand_doors"], "to": ["grand-foyer", "grand_doors"] },
+    { "from": ["grand-foyer", "upper_door_left_swing"], "to": ["staff-passages", "foyer_door_left_swing"] },
+    { "from": ["grand-foyer", "upper_door_right_swing"], "to": ["staff-passages", "foyer_door_right_swing"] },
+    { "from": ["staff-passages", "gallery_door_left_swing"], "to": ["main-hall", "gallery_door_left_swing"] },
+    { "from": ["staff-passages", "gallery_door_right_swing"], "to": ["main-hall", "gallery_door_right_swing"] },
+    { "from": ["main-hall", "wing_door_left_swing"], "to": ["backstage", "wing_door_left_swing"] },
+    { "from": ["main-hall", "wing_door_right_swing"], "to": ["backstage", "wing_door_right_swing"] }
+  ]
+}

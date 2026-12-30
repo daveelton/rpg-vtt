@@ -1,0 +1,13 @@
+partdown 3
+part "Counter, large yellow" {
+  material "ABS" (density: 1050 kg/m3)
+  color "#f0c62e"
+  made by injection_mold
+  or made by print
+
+  param size = 1.6 m in 1..1.9 m "Width"
+  // One large round counter, flat underneath.
+  sketch plan on xz { half = path([0, 0], line([size / 4, 0]), arc([0, size * 0.93], through: [size / 2, size / 2]) ) }
+  counter = revolve(plan, axis: y)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

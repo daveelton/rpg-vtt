@@ -1,0 +1,16 @@
+partdown 3
+part "Stage backdrop" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by "extruding" then weld
+
+  // A rising sun of bronze blades on the wall behind the bowl.
+  sketch ray_plan on xz(-11.8 m) {
+    ray = polygon([[-0.22 m, 3 m], [0.22 m, 3 m], [0.5 m, 7.6 m], [0, 8.1 m], [-0.5 m, 7.6 m]])
+    hub = circle(d: 6.2 m)
+    sun = move(spin(ray, count: 24) + hub, by: [0, 1.2 m])
+    outline = sun & rect(20 m, 10 m, center: [0, 6.2 m])
+  }
+  rays = extrude(ray_plan, 0.2 m, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

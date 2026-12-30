@@ -1,0 +1,11 @@
+partdown 3
+part "Door surround" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by cast then grind
+
+  // A deep bronze frame round the grand doors.
+  sketch frame_plan on xz(-7.7 m) { outline = rect(7.2 m, 7.1 m, center: [0, 3.55 m]) - rect(6 m, 6.5 m, center: [0, 3.25 m]) }
+  surround = extrude(frame_plan, 0.29 m, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

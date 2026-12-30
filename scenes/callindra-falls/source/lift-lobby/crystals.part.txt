@@ -1,0 +1,18 @@
+partdown 3
+part "Crystal cluster" {
+  material "Quartz" (density: 2650 kg/m3)
+  color "#7fd4f0"
+  made by grind
+
+  // Six-sided crystals, each leaning out from the middle.
+  sketch main_plan on xy { outline = ngon(6, across: 0.5 m) }
+  main = extrude(main_plan, 1.7 m)
+  sketch main_tip_plan on main.top { outline = ngon(6, across: 0.5 m) }
+  main_tip = loft([main_tip_plan], to: [0.05 m, 0, 2.2 m])
+  sketch side_plan on place(origin: [0.16 m, 0, 0.1 m], z: [0.5, 0, 1], x: [0, 1, 0]) { outline = ngon(6, across: 0.3 m) }
+  side_one = loft([side_plan], to: [0.85 m, 0, 1.5 m])
+  sides_five = spin(side_one, count: 5, about: z)
+  color side_one "#c39af0"
+  color sides_five "#c39af0" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

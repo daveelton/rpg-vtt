@@ -1,0 +1,15 @@
+partdown 3
+part "Lantern column" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by "extruding" then grind
+
+  param column_d = 0.8 m in 0.4..1.2 m "Column diameter"
+  // Wide enough to stand behind, with a glass globe on top.
+  sketch shaft_plan on xz { half = polygon([[0, 0], [column_d * 0.75, 0], [column_d * 0.75, 0.25 m], [column_d / 2, 0.4 m], [column_d / 2, 3.5 m], [column_d * 0.7, 3.8 m], [column_d * 0.7, 3.95 m], [0, 3.95 m]]) }
+  shaft = revolve(shaft_plan, axis: y)
+  sketch globe_plan on xz { half = path([0, 3.85 m], line([0.2 m, 3.94 m]), arc([0, 4.9 m], through: [0.5 m, 4.42 m])) }
+  globe = revolve(globe_plan, axis: y)
+  color globe "#f6d79a" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

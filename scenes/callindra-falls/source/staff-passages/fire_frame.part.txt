@@ -1,0 +1,11 @@
+partdown 3
+part "Fire door frame" {
+  material "1018 steel" (density: 7850 kg/m3)
+  color "#a3392f"
+  made by bend then weld
+
+  // Red steel, right across the long passage.
+  sketch frame_plan on xz(11.95 m) { outline = rect(4 m, 2.85 m, center: [26.6 m, 1.425 m]) - rect(3.6 m, 2.7 m, center: [26.6 m, 1.25 m]) }
+  surround = extrude(frame_plan, 0.3 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

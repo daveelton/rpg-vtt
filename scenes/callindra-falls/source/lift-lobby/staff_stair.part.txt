@@ -1,0 +1,24 @@
+partdown 3
+part "Staff stair" {
+  material "Concrete" (density: 2400 kg/m3)
+  color "#a9aba6"
+  made by cast
+
+  param deck_z = 4.9 m in 4..5.5 m "Landing height"
+  param risers: count = 28 in 20..36 "Stair steps"
+  // Bare concrete, one square wide, up to a landing on the gallery level.
+  let rise = deck_z / risers
+  let run = 0.28 m
+  let head = 13.2 m + (risers - 1) * run
+  sketch stair_plan on xz(-4 m) {
+    slope = polygon([[13.2 m, 0], [14.4 m, 0], [head + 2 m, deck_z - 0.8 m], [head + 2 m, deck_z], [head, deck_z], [head, deck_z - rise]])
+    tread = rect(run + 10 mm, 1.4 * rise, center: [head - run / 2, deck_z - 1.7 * rise])
+    outline = slope + repeat(tread, at: plot(i, from: 0, to: risers - 2, count: risers - 1, at: [-i * run, -i * rise])) & rect(60 m, 20 m, center: [0, 10 m])
+  }
+  stair = extrude(stair_plan, 2 m, down: true)
+  sketch pad_plan on xy(-0.54 m) { outline = rect(2.4 m, 2.6 m, center: [13.8 m, 5 m]) }
+  pad = extrude(pad_plan, 0.54 m)
+  sketch pier_plan on xy(-0.54 m) { outline = rect(0.6 m, 1.6 m, center: [head + 1.4 m, 5 m]) }
+  pier = extrude(pier_plan, deck_z)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

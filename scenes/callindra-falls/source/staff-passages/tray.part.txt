@@ -1,0 +1,14 @@
+partdown 3
+part "Counter tray" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#6f4a2e"
+  made by cnc_router
+
+  // Parked beside the room, off the play grid.
+  sketch plan on xy(-0.3 m) { outline = rect(6.1 m, 1.8 m, center: [24 m, -41.5 m], corner: 0.4 m) }
+  tray = extrude(plan, 0.3 m)
+  // Two legs carry it up from the ground.
+  sketch leg_plan on xy(-4.9 m) { outline = repeat(rect(0.6 m, 0.6 m, center: [0, -41.5 m]), at: [[21.75 m, 0], [26.25 m, 0]]) }
+  legs = extrude(leg_plan, 4.7 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

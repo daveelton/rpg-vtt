@@ -1,0 +1,16 @@
+partdown 3
+part "Far wall" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  param wall_h = 6 m in 5..12 m "Wall height"
+  sketch wall_plan on xz(-5 m) {
+    whole = rect(36.6 m, wall_h, center: [0.3 m, wall_h / 2])
+    staff = rect(2 m, 2.6 m, center: [9 m, 1.3 m])
+    outline = whole - staff
+  }
+  wall = extrude(wall_plan, 0.4 m, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

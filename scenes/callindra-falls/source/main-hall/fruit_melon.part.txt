@@ -1,0 +1,19 @@
+partdown 3
+part "Giant melon" {
+  material "Foam" (density: 30 kg/m3)
+  color "#3f8a4a"
+  made by carve then coat
+  or made by mold
+
+  param size = 1.9 m in 0.4..2.2 m "Diameter"
+  // Carved foam, sprayed: a prop, not real fruit.
+  sketch half_plan on xz { half = path([0, -size / 2], arc([0, size / 2], through: [size / 2, 0])) }
+  body = revolve(half_plan, axis: y)
+  // Pale stripes, standing slightly proud of the skin.
+  sketch stripe_plan on xz { half = path([0.1 * size, -0.45 * size], line([0.11 * size, -0.495 * size]), arc([0.11 * size, 0.495 * size], through: [0.507 * size, 0]), line([0.1 * size, 0.45 * size]), arc([0.1 * size, -0.45 * size], through: [0.46 * size, 0])) }
+  stripe = revolve(stripe_plan, axis: y, angle: 16 deg)
+  stripes = spin(stripe, count: 9, about: z)
+  color stripe "#a9d08a"
+  color stripes "#a9d08a"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

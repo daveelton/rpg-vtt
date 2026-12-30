@@ -1,0 +1,17 @@
+partdown 3
+part "Cut-away walls" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  param cut_h = 1 m in 0.3..3 m "Height they are cut at"
+  // These walls are drawn cut low, so the floor can be seen over them.
+  sketch plan on xy { outline = rect(0.6 m, 31.96 m, center: [12.3 m, 0 m]) }
+  walls = extrude(plan, cut_h - 60 mm)
+  // A bronze line marks the cut.
+  sketch cap_plan on xy(cut_h - 60 mm) { outline = rect(0.64 m, 32 m, center: [12.3 m, 0 m]) }
+  cap = extrude(cap_plan, 60 mm)
+  color cap "#b07c3f"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,10 @@
+partdown 3
+part "Staff door, cut low" {
+  material "1018 steel"
+  color "#8b9296"
+  made by laser then bend
+
+  sketch plan on xy { outline = rect(2.12 m, 0.08 m, center: [1.09 m, -0.08 m]) }
+  leaf = extrude(plan, 0.98 m, from: 10 mm)
+  frame hinge = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

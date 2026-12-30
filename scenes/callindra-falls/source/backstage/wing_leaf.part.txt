@@ -1,0 +1,13 @@
+partdown 3
+part "Wing door, cut low" {
+  material "Oak" (density: 720 kg/m3)
+  color "#12606c"
+  made by saw then glue then coat
+
+  sketch plan on xy { outline = rect(1.92 m, 0.12 m, center: [1 m, -0.1 m]) }
+  leaf = extrude(plan, 0.93 m, from: 10 mm)
+  sketch cap_plan on xy(0.94 m) { outline = rect(1.94 m, 0.14 m, center: [1 m, -0.1 m]) }
+  cap = extrude(cap_plan, 60 mm)
+  color cap "#c8924a"
+  frame hinge = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

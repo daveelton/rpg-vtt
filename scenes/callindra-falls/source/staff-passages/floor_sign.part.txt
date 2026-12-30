@@ -1,0 +1,11 @@
+partdown 3
+part "Wet floor sign" {
+  material "Polypropylene" (density: 900 kg/m3)
+  color "#f2c21c"
+  made by mold
+
+  // Yellow, and folded like a tent.
+  sketch side_plan on yz(-0.25 m) { outline = polygon([[-0.32 m, 0], [-0.26 m, 0], [0, 0.88 m], [0.26 m, 0], [0.32 m, 0], [0.04 m, 0.98 m], [-0.04 m, 0.98 m]]) }
+  sides = extrude(side_plan, 0.5 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

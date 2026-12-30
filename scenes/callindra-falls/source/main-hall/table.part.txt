@@ -1,0 +1,20 @@
+partdown 3
+part "Banquet table" {
+  material "Linen" (density: 600 kg/m3)
+  color "#12707c"
+  made by sew
+
+  param table_d = 1.8 m in 1.2..2 m "Table width"
+  param table_h = 0.75 m in 0.7..0.8 m "Table height"
+  // One table fills one square of the play grid. The cloth hangs to the floor.
+  sketch hem on xy { outline = circle(d: table_d - 0.14 m) + spin(circle(d: 0.24 m, center: [table_d / 2 - 0.12 m, 0]), count: 14) }
+  cloth = extrude(hem, table_h - 20 mm)
+  sketch top_plan on xy(table_h - 30 mm) { outline = circle(d: table_d) }
+  top = extrude(top_plan, 30 mm)
+  color top "#f1e8d8"
+  // A bronze lamp marks the middle.
+  sketch lamp_plan on xz { half = polygon([[0, table_h - 10 mm], [0.14 m, table_h - 10 mm], [0.14 m, table_h + 30 mm], [40 mm, table_h + 60 mm], [40 mm, table_h + 0.3 m], [0.12 m, table_h + 0.42 m], [0.12 m, table_h + 0.54 m], [0, table_h + 0.62 m]]) }
+  lamp = revolve(lamp_plan, axis: y)
+  color lamp "#e9b45c"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,14 @@
+partdown 3
+part "Window glass" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#f0c987"
+  made by "float glass" then cut
+
+  // Warm glass.
+  sketch pane_plan on yz(-12.35 m) {
+    slot = rect(1.2 m, 5 m, center: [0, 4.4 m], corner: 0.59 m)
+    outline = repeat(slot, at: row(from: [-12 m, 0], to: [0, 0], count: 4))
+  }
+  panes = extrude(pane_plan, 0.1 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

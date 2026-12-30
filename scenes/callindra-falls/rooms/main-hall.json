@@ -1,0 +1,63 @@
+{
+  "room": "main-hall",
+  "model": "main-hall.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-24.75, -18.8, -0.54],
+    "max": [24.75, 12.6, 10.3]
+  },
+  "doors": [
+    {
+      "joint": "main_doors",
+      "part": "main_doors_left",
+      "kind": "swing",
+      "origin": [-3, -18, 0],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    },
+    {
+      "joint": "main_doors_other",
+      "part": "main_doors_right",
+      "kind": "swing",
+      "origin": [3, -18, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "main_doors",
+      "ratio": -1
+    },
+    {
+      "joint": "wing_door_left_swing",
+      "part": "wing_door_left",
+      "kind": "swing",
+      "origin": [-16, 12, 0],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    },
+    {
+      "joint": "wing_door_right_swing",
+      "part": "wing_door_right",
+      "kind": "swing",
+      "origin": [14, 12, 0],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    },
+    {
+      "joint": "gallery_door_left_swing",
+      "part": "gallery_door_left",
+      "kind": "swing",
+      "origin": [-23.7, -14, 4.9],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    },
+    {
+      "joint": "gallery_door_right_swing",
+      "part": "gallery_door_right",
+      "kind": "swing",
+      "origin": [23.7, -16, 4.9],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    }
+  ]
+}

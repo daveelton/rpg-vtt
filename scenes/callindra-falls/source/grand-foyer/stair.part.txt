@@ -1,0 +1,30 @@
+partdown 3
+part "Stair and landing" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  param deck_z = 4.9 m in 4..5.5 m "Landing height"
+  param risers: count = 28 in 20..36 "Stair steps"
+  // A landing two squares deep, outside the upper door.
+  sketch deck_plan on xy(deck_z - 0.4 m) { outline = rect(4 m, 3.89 m, center: [10 m, 13.945 m]) }
+  deck = extrude(deck_plan, 0.4 m)
+  // The stair runs up toward it from the middle of the room.
+  let rise = deck_z / risers
+  let run = 0.28 m
+  let foot = 12 m - (risers - 1) * run
+  sketch stair_plan on yz(8.5 m) {
+    slope = polygon([[12.01 m, deck_z - 1 m], [12.01 m, deck_z - rise], [12 m, deck_z - rise], [foot, 0], [foot + 1.2 m, 0]])
+    tread = rect(run + 10 mm, 1.4 * rise, center: [12 m - run / 2, deck_z - 1.7 * rise])
+    outline = slope + repeat(tread, at: plot(i, from: 0, to: risers - 2, count: risers - 1, at: [-i * run, -i * rise])) & rect(40 m, 20 m, center: [0, 10 m])
+  }
+  stair = extrude(stair_plan, 3 m)
+  // Two square posts carry the landing.
+  sketch leg_plan on xy { outline = repeat(rect(0.5 m, 0.5 m), at: [[8.3 m, 12.4 m], [8.3 m, 15.5 m]]) }
+  legs = extrude(leg_plan, deck_z - 0.35 m)
+  sketch score_plan on xy(deck_z) { outline = rect(4.2 m, 60 mm, center: [10 m, 14 m]) + rect(60 mm, 5 m, center: [10 m, 14 m]) }
+  score = cut(score_plan, depth: 20 mm)
+  color score "#8a6a45" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

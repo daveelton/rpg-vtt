@@ -1,0 +1,11 @@
+partdown 3
+part "Stair rail" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by "extruding" then weld
+
+  rail = tube(along: [[8.45 m, 15.8 m, 5.9 m], [8.45 m, 12 m, 5.9 m], [8.45 m, 4.6 m, 1.15 m], [8.45 m, 4.6 m, 0]], d: 80 mm, bend: 0.15 m)
+  sketch post_plan on xy(4.9 m) { outline = repeat(circle(d: 60 mm), at: row(from: [8.45 m, 12.1 m], to: [8.45 m, 15.7 m], count: 4)) }
+  posts = extrude(post_plan, 1 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

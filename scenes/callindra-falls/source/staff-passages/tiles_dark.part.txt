@@ -1,0 +1,13 @@
+partdown 3
+part "Dark vinyl tiles" {
+  material "Vinyl" (density: 1400 kg/m3)
+  color "#74857c"
+  made by mold then cut
+
+  param gap = 60 mm in 20..120 mm "Grid line width"
+  param thick = 40 mm in 20..80 mm "Tile thickness"
+  // One square of the play grid is 2 m. Dark and light tiles alternate, so distances are easy to count.
+  sketch plan on xy(-thick) { outline = repeat(rect(2 m - gap, 2 m - gap), at: [[-27.6 m, 3 m], [-27.6 m, 7 m], [-25.6 m, 1 m], [-25.6 m, 5 m], [-25.6 m, 9 m], [-23.6 m, 3 m], [-21.6 m, 1 m], [-19.6 m, 3 m], [-17.6 m, 1 m], [-15.6 m, 3 m], [-13.6 m, 1 m], [-11.6 m, 3 m], [-9.6 m, 1 m], [9.6 m, 1 m], [11.6 m, 3 m], [13.6 m, 1 m], [15.6 m, 3 m], [17.6 m, 1 m], [19.6 m, 3 m], [21.6 m, -35 m], [21.6 m, 1 m], [23.6 m, -37 m], [23.6 m, 3 m], [25.6 m, -35 m], [25.6 m, -31 m], [25.6 m, -27 m], [25.6 m, -23 m], [25.6 m, -19 m], [25.6 m, -15 m], [25.6 m, -11 m], [25.6 m, -7 m], [25.6 m, -3 m], [25.6 m, 1 m], [25.6 m, 5 m], [25.6 m, 9 m], [27.6 m, -37 m], [27.6 m, -33 m], [27.6 m, -29 m], [27.6 m, -25 m], [27.6 m, -21 m], [27.6 m, -17 m], [27.6 m, -13 m], [27.6 m, -9 m], [27.6 m, -5 m], [27.6 m, -1 m], [27.6 m, 3 m], [27.6 m, 7 m]]) }
+  tiles = extrude(plan, thick)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

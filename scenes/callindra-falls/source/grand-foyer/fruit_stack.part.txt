@@ -1,0 +1,20 @@
+partdown 3
+part "Pyramid of foam fruit" {
+  material "Foam" (density: 30 kg/m3)
+  color "#e8862a"
+  made by carve then coat
+  or made by mold
+
+  param ball = 0.46 m in 0.3..0.5 m "Fruit size"
+  // Loose foam oranges on a low stand.
+  sketch stand_plan on xy { outline = rect(1.95 m, 1.95 m, corner: 0.1 m) }
+  stand = extrude(stand_plan, 0.4 m)
+  color stand "#8a5a36"
+  sketch half_plan on xz { half = path([0, 0.38 m], arc([0, 0.38 m + ball], through: [ball / 2, 0.38 m + ball / 2])) }
+  first = revolve(half_plan, axis: y)
+  let s = ball * 0.96
+  let up = ball * 0.68
+  row_one = repeat(first, at: [[0, 0, 0], [-1.5 * s, -1.5 * s, 0], [-0.5 * s, -1.5 * s, 0], [0.5 * s, -1.5 * s, 0], [1.5 * s, -1.5 * s, 0], [-1.5 * s, -0.5 * s, 0], [1.5 * s, -0.5 * s, 0], [-1.5 * s, 0.5 * s, 0], [1.5 * s, 0.5 * s, 0], [-1.5 * s, 1.5 * s, 0], [-0.5 * s, 1.5 * s, 0], [0.5 * s, 1.5 * s, 0], [1.5 * s, 1.5 * s, 0]])
+  row_two = repeat(first, at: [[0, 0, 0], [-s, -s, up], [0, -s, up], [s, -s, up], [-s, 0, up], [s, 0, up], [-s, s, up], [0, s, up], [s, s, up], [-0.5 * s, -0.5 * s, 2 * up], [0.5 * s, -0.5 * s, 2 * up], [-0.5 * s, 0.5 * s, 2 * up], [0.5 * s, 0.5 * s, 2 * up], [0, 0, 3 * up]])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

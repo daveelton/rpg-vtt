@@ -1,0 +1,28 @@
+partdown 3
+part "Costume rack" {
+  material "1018 steel"
+  color "#8f979b"
+  made by saw then weld then coat
+
+  // A wheeled rail hung with bright cloaks and stalks.
+  sketch foot_plan on yz(-1.4 m) { outline = rect(0.8 m, 60 mm, center: [0, 0.13 m]) }
+  foot_one = extrude(foot_plan, 60 mm)
+  foot_two = repeat(foot_one, count: 2, by: [2.74 m, 0, 0])
+  sketch wheel_plan on xy { outline = repeat(circle(d: 0.12 m), at: grid(center: [0, 0], count: [2, 2], step: [2.74 m, 0.66 m])) }
+  wheels = extrude(wheel_plan, 0.12 m)
+  hoop = tube(along: [[-1.37 m, 0, 0.12 m], [-1.37 m, 0, 2 m], [1.37 m, 0, 2 m], [1.37 m, 0, 0.12 m]], d: 50 mm, bend: 0.15 m)
+  sketch cloak_plan on yz(-1.05 m) { outline = polygon([[0, 2.02 m], [0.16 m, 1.86 m], [0.42 m, 0.5 m], [-0.42 m, 0.5 m], [-0.16 m, 1.86 m]], corner: 40 mm) }
+  cloak_a = extrude(cloak_plan, 0.2 m)
+  cloak_b = repeat(cloak_a, at: [[0, 0, 0], [1.2 m, 0, 0]])
+  sketch cloak_c_plan on yz(-0.65 m) { outline = polygon([[0, 2.02 m], [0.16 m, 1.86 m], [0.38 m, 0.7 m], [-0.38 m, 0.7 m], [-0.16 m, 1.86 m]], corner: 40 mm) }
+  cloak_c = extrude(cloak_c_plan, 0.2 m)
+  cloak_d = repeat(cloak_c, at: [[0, 0, 0], [1.2 m, 0, 0]])
+  sketch cloak_e_plan on yz(-0.25 m) { outline = polygon([[0, 2.02 m], [0.16 m, 1.86 m], [0.4 m, 0.6 m], [-0.4 m, 0.6 m], [-0.16 m, 1.86 m]], corner: 40 mm) }
+  cloak_e = extrude(cloak_e_plan, 0.2 m)
+  color cloak_a "#e8862a"
+  color cloak_b "#c23b34"
+  color cloak_c "#6b3f86"
+  color cloak_d "#3f8a4a"
+  color cloak_e "#e6c435" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

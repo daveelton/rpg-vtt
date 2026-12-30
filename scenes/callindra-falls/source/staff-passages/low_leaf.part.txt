@@ -1,0 +1,14 @@
+partdown 3
+part "Door leaf, cut low" {
+  material "Oak" (density: 720 kg/m3)
+  color "#12606c"
+  made by saw then glue then coat
+
+  param leaf_w = 1.99 m in 0.8..3 m "Leaf width"
+  sketch plan on xy { outline = rect(leaf_w - 45 mm, 0.14 m, center: [leaf_w / 2 + 17.5 mm, -0.11 m]) }
+  leaf = extrude(plan, 0.93 m, from: 10 mm)
+  sketch cap_plan on xy(0.94 m) { outline = rect(leaf_w - 25 mm, 0.16 m, center: [leaf_w / 2 + 17.5 mm, -0.11 m]) }
+  cap = extrude(cap_plan, 60 mm)
+  color cap "#c8924a"
+  frame hinge = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

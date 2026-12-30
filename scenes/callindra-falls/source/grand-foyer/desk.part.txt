@@ -1,0 +1,16 @@
+partdown 3
+part "Reception desk" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#8a5a36"
+  made by bend then glue
+
+  // A curved desk, chest high at the front.
+  sketch front_plan on xy { outline = stroke([1.6 m, -3 m], arc([1.6 m, 3 m], through: [2.4 m, 0]), width: 0.3 m) }
+  front = extrude(front_plan, 1.15 m)
+  sketch top_plan on xy(0.72 m) { outline = stroke([1.25 m, -2.9 m], arc([1.25 m, 2.9 m], through: [2.05 m, 0]), width: 0.7 m) }
+  worktop = extrude(top_plan, 60 mm)
+  sketch cap_plan on xy(1.14 m) { outline = stroke([1.6 m, -3.05 m], arc([1.6 m, 3.05 m], through: [2.4 m, 0]), width: 0.45 m) }
+  cap = extrude(cap_plan, 50 mm)
+  color cap "#b07c3f" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

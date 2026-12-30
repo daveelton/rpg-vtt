@@ -1,0 +1,191 @@
+import type { Vector3 } from "three";
+import type { FootPath } from "../room/FootPath.ts";
+
+/** The part of a square that can be stood on: a rectangle lying on the surface. */
+export interface SquareShape {
+  minX: number; maxX: number; minY: number; maxY: number;
+  /** Height at any point: z = base + slopeX * x + slopeY * y. */
+  base: number; slopeX: number; slopeY: number;
+}
+
+/** One square: a place a token can be. What it links to is where it can go next. */
+export class Square {
+  private static made = 0;
+  readonly id = Square.made++;
+  /** The middle of the square, in the scene's axes. */
+  readonly centre: Vector3;
+  /** Where a token stands: the middle, or the nearest clear place if that is blocked. */
+  readonly spot: Vector3;
+  readonly shape: SquareShape;
+  /** The squares that can be moved to from here, and how each is walked to. */
+  readonly links = new Map<Square, FootPath>();
+
+  constructor(centre: Vector3, spot: Vector3, shape: SquareShape) {
+    this.centre = centre;
+    this.spot = spot;
+    this.shape = shape;
+  }
+
+  linkTo(other: Square, way: FootPath): void {
+    this.links.set(other, way);
+    other.links.set(this, { ...way, points: way.points.toReversed() });
+  }
+}
+
+/** All the squares of a room, or of a scene of joined rooms. The game is played on this; the 3D model only draws it. */
+export class SquareMap {
+  readonly squareSize: number;
+  readonly squares: readonly Square[];
+  /** Places a figure would fit but can't get to even by climbing, such as the tops of outer walls. */
+  readonly leftOut: readonly Square[];
+
+  constructor(squareSize: number, squares: readonly Square[], leftOut: readonly Square[]) {
+    this.squareSize = squareSize;
+    this.squares = squares;
+    this.leftOut = leftOut;
+  }
+
+  /** Several rooms' squares as one map. Links between the rooms are made separately. */
+  static together(maps: readonly SquareMap[]): SquareMap {
+    const size = maps[0].squareSize;
+    if (maps.some((map) => map.squareSize !== size)) throw new Error("Rooms with different square sizes can't be joined");
+    return new SquareMap(size, maps.flatMap((map) => map.squares), maps.flatMap((map) => map.leftOut));
+  }
+
+  /** The square whose centre is at x, y, and nearest to height z. */
+  at(x: number, y: number, z: number): Square | undefined {
+    return this.squares
+      .filter((s) => Math.abs(s.centre.x - x) < 0.01 && Math.abs(s.centre.y - y) < 0.01)
+      .sort((a, b) => Math.abs(a.centre.z - z) - Math.abs(b.centre.z - z))[0];
+  }
+
+  /** Groups of squares with no way between them, largest first. */
+  static groups(squares: readonly Square[]): Square[][] {
+    const seen = new Set<Square>();
+    const groups: Square[][] = [];
+    for (const first of squares) {
+      if (seen.has(first)) continue;
+      const group = new Set([first]);
+      for (const square of group) for (const next of square.links.keys()) group.add(next);
+      group.forEach((square) => seen.add(square));
+      groups.push([...group]);
+    }
+    return groups.sort((a, b) => b.length - a.length);
+  }
+}
+
+/** How moves are counted. These differ between games, so they will become settings. */
+export interface CountingRules {
+  /** Diagonals cost 1, 2, 1, 2 and so on along a route. Otherwise they all cost 1. */
+  everySecondDiagonalIsTwo: boolean;
+  /** Passing anywhere narrower than this, in metres, is a squeeze, which makes the move challenging. */
+  squeezeBelow: number;
+}
+
+/** A door is about 0.8 m wide, and nobody squeezes through a door. */
+export const USUAL_RULES: CountingRules = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75 };
+
+/** A way of arriving at a square. */
+interface Arrival {
+  square: Square;
+  /** Whether the next diagonal is one that costs 2. */
+  diagonalOwed: boolean;
+  /** What the way is judged by: its squares, with challenging moves counted twice. */
+  cost: number;
+  challenges: readonly FootPath[];
+  length: number;
+  from?: Arrival;
+}
+
+/** The cheapest way from one square to every other it can reach. */
+export class Routes {
+  readonly start: Square;
+  private readonly rules: CountingRules;
+  /**
+   * Up to two arrivals for each square, by what the next diagonal would cost. Both
+   * are needed: the cheaper way to a square can be the dearer way to go on from it.
+   */
+  private readonly arrivals = new Map<Square, Arrival[]>();
+
+  /** easyOnly: leave out ways with a challenging move in them. */
+  constructor(start: Square, rules: CountingRules = USUAL_RULES, easyOnly = false) {
+    this.start = start;
+    this.rules = rules;
+    const first: Arrival = { square: start, diagonalOwed: false, cost: 0, challenges: [], length: 0 };
+    this.arrivals.set(start, [first]);
+    // Cheapest first. Every move costs something, so all the arrivals at one cost are final when reached.
+    const byCost: Arrival[][] = [[first]];
+    for (let cost = 0; cost < byCost.length; cost++) {
+      for (const arrival of byCost[cost] ?? []) {
+        if (!this.arrivals.get(arrival.square)!.includes(arrival)) continue; // since bettered
+        for (const [next, way] of arrival.square.links) {
+          const challenging = Routes.isChallenging(way, rules);
+          if (challenging && easyOnly) continue;
+          const onward = this.move(arrival, next, way, challenging);
+          if (this.keepIfBest(onward)) (byCost[onward.cost] ??= []).push(onward);
+        }
+      }
+    }
+  }
+
+  static isChallenging(way: FootPath, rules: CountingRules): boolean {
+    return way.climb > 0 || way.width < rules.squeezeBelow;
+  }
+
+  private move(from: Arrival, square: Square, way: FootPath, challenging: boolean): Arrival {
+    const a = from.square.centre, b = square.centre;
+    // Rooms' grids may not quite line up, so a step to one side at a door isn't a diagonal.
+    const [short, long] = [Math.abs(a.x - b.x), Math.abs(a.y - b.y)].sort((p, q) => p - q);
+    const diagonal = short > long / 2;
+    const dear = diagonal && from.diagonalOwed;
+    return {
+      square, from,
+      diagonalOwed: this.rules.everySecondDiagonalIsTwo && diagonal !== from.diagonalOwed,
+      cost: from.cost + (dear ? 2 : 1) + (challenging ? 1 : 0),
+      challenges: challenging ? [...from.challenges, way] : from.challenges,
+      length: from.length + way.length,
+    };
+  }
+
+  private keepIfBest(arrival: Arrival): boolean {
+    const others = this.arrivals.get(arrival.square) ?? [];
+    const rival = others.find((o) => o.diagonalOwed === arrival.diagonalOwed);
+    if (rival && Routes.compare(rival, arrival) <= 0) return false;
+    this.arrivals.set(arrival.square, [...others.filter((o) => o !== rival), arrival]);
+    return true;
+  }
+
+  /** Cheapest first. Among ways that cost the same, the least climbing, then the straightest. */
+  private static compare(a: Arrival, b: Arrival): number {
+    const climbs = (arrival: Arrival) => arrival.challenges.filter((way) => way.climb > 0).length;
+    return a.cost - b.cost || climbs(a) - climbs(b) || (Math.abs(a.length - b.length) < 1e-6 ? 0 : a.length - b.length);
+  }
+
+  private best(square: Square): Arrival | undefined {
+    return [...(this.arrivals.get(square) ?? [])].sort(Routes.compare)[0];
+  }
+
+  /** Squares of movement to get there, or undefined if there is no way. Challenging moves aren't counted twice. */
+  distanceTo(square: Square): number | undefined {
+    const best = this.best(square);
+    return best && best.cost - best.challenges.length;
+  }
+
+  /** The challenging moves on the way there, in order. */
+  challengesTo(square: Square): readonly FootPath[] {
+    return this.best(square)?.challenges ?? [];
+  }
+
+  /** Whether this has a better way there than the other routes do, counting challenging moves twice. */
+  beats(other: Routes, square: Square): boolean {
+    const mine = this.best(square), theirs = other.best(square);
+    return mine !== undefined && (theirs === undefined || mine.cost < theirs.cost);
+  }
+
+  /** The squares walked through, from the start to the one given. Empty if there is no way. */
+  pathTo(square: Square): Square[] {
+    const path: Square[] = [];
+    for (let at = this.best(square); at; at = at.from) path.unshift(at.square);
+    return path;
+  }
+}

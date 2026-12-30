@@ -1,0 +1,11 @@
+partdown 3
+part "Gallery door frame" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by cast then weld
+
+  // Stands on the gallery floor, over the way in from the upper corridor.
+  sketch frame_plan on yz(23.7 m) { outline = rect(2.4 m, 2.8 m, center: [-15 m, 6.3 m]) - rect(2 m, 2.7 m, center: [-15 m, 6.15 m]) }
+  surround = extrude(frame_plan, 0.3 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,18 @@
+partdown 3
+part "Gallery rail" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by "extruding" then weld
+
+  // A bronze band along the gallery edge, a handrail, and posts every 2 m.
+  sketch band_plan on xz(18 m) { outline = rect(0.12 m, 0.5 m, center: [17.94 m, 4.7 m]) + rect(0.14 m, 0.08 m, center: [17.94 m, 6 m]) }
+  band = extrude(band_plan, 20 m, down: true)
+  sketch post_plan on xy(4.9 m) { outline = repeat(rect(70 mm, 70 mm), at: row(from: [17.94 m, -17.9 m], to: [17.94 m, 1.96 m], count: 11)) }
+  posts = extrude(post_plan, 1.1 m)
+
+  // Across the back end, beside the head of the stair.
+  sketch end_plan on xy(5.96 m) { outline = rect(2.6 m, 0.14 m, center: [19.2 m, 1.93 m]) }
+  end_rail = extrude(end_plan, 80 mm)
+  stair_rail = tube(along: [[20.45 m, 1.93 m, 4.9 m], [20.45 m, 1.93 m, 6 m], [20.45 m, 9.4 m, 1.15 m], [20.45 m, 9.4 m, 0]], d: 80 mm, bend: 0.1 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

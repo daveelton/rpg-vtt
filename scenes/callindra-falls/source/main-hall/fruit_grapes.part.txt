@@ -1,0 +1,14 @@
+partdown 3
+part "Giant grapes" {
+  material "Foam" (density: 30 kg/m3)
+  color "#6b3f86"
+  made by carve then coat
+  or made by mold
+
+  param grape = 0.46 m in 0.3..0.6 m "Grape diameter"
+  sketch half_plan on xz { half = path([0, -grape / 2], arc([0, grape / 2], through: [grape / 2, 0])) }
+  one = revolve(half_plan, axis: y)
+  // A heap that spills over the rim.
+  bunch = repeat(one, at: [[0, 0, 0], [0.38 m, 0.05 m, 0.04 m], [-0.38 m, 0.02 m, 0], [0.18 m, 0.34 m, 0.02 m], [-0.2 m, 0.33 m, 0.05 m], [0.2 m, -0.33 m, 0], [-0.19 m, -0.34 m, -0.04 m], [0.02 m, 0.02 m, 0.36 m], [0.3 m, -0.2 m, 0.32 m], [-0.3 m, -0.16 m, 0.3 m]])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

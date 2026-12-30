@@ -1,0 +1,13 @@
+partdown 3
+part "Giant pear" {
+  material "Foam" (density: 30 kg/m3)
+  color "#c8c04a"
+  made by carve then coat
+  or made by mold
+
+  sketch half_plan on xz { half = path([0, -0.7 m], spline([[0.42 m, -0.62 m], [0.68 m, -0.15 m], [0.46 m, 0.4 m], [0.3 m, 0.85 m], [0.14 m, 1.05 m], [0, 1.08 m]])) }
+  body = revolve(half_plan, axis: y)
+  stalk = tube(along: [[0, 0, 1 m], [0, 0, 1.25 m], [0.1 m, 0, 1.4 m]], d: 70 mm, bend: 0.12 m)
+  color stalk "#6b4a2c"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

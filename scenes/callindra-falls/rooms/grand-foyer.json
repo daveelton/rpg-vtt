@@ -1,0 +1,65 @@
+{
+  "room": "grand-foyer",
+  "model": "grand-foyer.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-12.75, -16.8, -0.54],
+    "max": [12.75, 16.6, 8.8]
+  },
+  "doors": [
+    {
+      "joint": "grand_doors",
+      "part": "grand_doors_left",
+      "kind": "swing",
+      "origin": [-3, -16.6, 0],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    },
+    {
+      "joint": "grand_doors_other",
+      "part": "grand_doors_right",
+      "kind": "swing",
+      "origin": [3, -16.6, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "grand_doors",
+      "ratio": -1
+    },
+    {
+      "joint": "inner_doors",
+      "part": "inner_doors_left",
+      "kind": "swing",
+      "origin": [-3, 15.9, 0],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    },
+    {
+      "joint": "inner_doors_other",
+      "part": "inner_doors_right",
+      "kind": "swing",
+      "origin": [3, 15.9, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "inner_doors",
+      "ratio": -1
+    },
+    {
+      "joint": "upper_door_left_swing",
+      "part": "upper_door_left",
+      "kind": "swing",
+      "origin": [-11, 15.9, 4.9],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    },
+    {
+      "joint": "upper_door_right_swing",
+      "part": "upper_door_right",
+      "kind": "swing",
+      "origin": [9, 15.9, 4.9],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Counter, red" {
+  material "ABS" (density: 1050 kg/m3)
+  color "#9c4038"
+  made by injection_mold
+  or made by print
+
+  param disc_d = 1.1 m in 0.8..1.3 m "Disc width"
+  // A plain disc with a short post to grab. It fits inside one square.
+  sketch plan on xz { half = path([0, 0], line([disc_d / 2, 0]), line([disc_d / 2, 0.22 m]), line([0.22 m, 0.3 m]), line([0.14 m, 1.26 m]), arc([0, 1.8 m], through: [0.3 m, 1.5 m])) }
+  counter = revolve(plan, axis: y)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

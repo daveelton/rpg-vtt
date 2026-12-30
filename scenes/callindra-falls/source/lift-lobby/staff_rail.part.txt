@@ -1,0 +1,11 @@
+partdown 3
+part "Staff stair rail" {
+  material "1018 steel"
+  color "#8b9296"
+  made by bend then weld
+
+  rail = tube(along: [[13.12 m, 4.06 m, 0], [13.12 m, 4.06 m, 1.1 m], [20.76 m, 4.06 m, 5.95 m], [22.6 m, 4.06 m, 5.95 m], [22.6 m, 5.94 m, 5.95 m], [20.76 m, 5.94 m, 5.95 m], [13.12 m, 5.94 m, 1.1 m], [13.12 m, 5.94 m, 0]], d: 60 mm, bend: 0.12 m)
+  sketch post_plan on xy(4.89 m) { outline = repeat(circle(d: 50 mm), at: [[20.9 m, 4.06 m], [22.6 m, 4.2 m], [22.6 m, 5.8 m], [20.9 m, 5.94 m]]) }
+  posts = extrude(post_plan, 1.06 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

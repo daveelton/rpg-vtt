@@ -1,0 +1,23 @@
+partdown 3
+part "Window glass" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#7fc9cf"
+  made by "float glass" then cut
+
+  param bar = 120 mm in 60..200 mm "Frame width"
+  let low_bays = row(from: [-15 m, 0], to: [7.5 m, 0], count: 6)
+  let high_bays = row(from: [-10.5 m, 0], to: [7.5 m, 0], count: 5)
+  // Panes fill what the frames leave open.
+  sketch pane_plan on yz(-24.33 m) {
+    low_hole = rect(2.8 m - 2 * bar, 3 m - 2 * bar, center: [0, 2.2 m])
+    low_post = rect(bar, 4 m, center: [0, 2.2 m])
+    low_pane = low_hole - low_post
+    high_hole = rect(2.8 m - 2 * bar, 2.4 m - bar, center: [0, 6.8 m + bar / 2]) + circle(r: 1.4 m - bar, center: [0, 8 m])
+    high_post = rect(bar, 5 m, center: [0, 7.5 m])
+    high_rail = rect(3 m, bar, center: [0, 8 m])
+    high_pane = high_hole - high_post - high_rail
+    outline = repeat(low_pane, at: low_bays) + repeat(high_pane, at: high_bays)
+  }
+  panes = extrude(pane_plan, 60 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

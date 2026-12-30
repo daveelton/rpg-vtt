@@ -1,0 +1,14 @@
+partdown 3
+part "Giant apple" {
+  material "Foam" (density: 30 kg/m3)
+  color "#c23b34"
+  made by carve then coat
+  or made by mold
+
+  // Dimpled at the top and foot, with a stalk.
+  sketch half_plan on xz { half = path([0, -0.55 m], spline([[0.3 m, -0.68 m], [0.72 m, -0.2 m], [0.75 m, 0.25 m], [0.42 m, 0.62 m], [0.12 m, 0.52 m], [0, 0.42 m]])) }
+  body = revolve(half_plan, axis: y)
+  stalk = tube(along: [[0, 0, 0.35 m], [0, 0, 0.7 m], [0.12 m, 0, 0.95 m]], d: 80 mm, bend: 0.2 m)
+  color stalk "#6b4a2c"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

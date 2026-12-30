@@ -1,0 +1,31 @@
+partdown 3
+part "Judging stage" {
+  material "Walnut" (density: 640 kg/m3)
+  color "#8a5a36"
+  made by saw then glue
+  or made by cnc_router, material "Birch plywood" (density: 680 kg/m3)
+
+  param stage_h = 1.2 m in 0.6..1.6 m "Stage height"
+  param bow = 1.4 m in 0.2..2 m "How far the front bows out"
+
+  // 24 m wide and 6 m deep, with a front that bows toward the audience.
+  sketch stage_plan on xy {
+    outline = path([-12 m, 12 m], line([-12 m, 6 m]), arc([12 m, 6 m], through: [0, 6 m - bow]), line([12 m, 12 m]))
+  }
+  stage = extrude(stage_plan, stage_h)
+
+  // Six steps up at each end.
+  sketch step_plan on xz(-8 m) { outline = polygon([[11.99 m, 0], [13.8 m, 0], [13.8 m, stage_h / 6], [13.5 m, stage_h / 6], [13.5 m, stage_h / 3], [13.2 m, stage_h / 3], [13.2 m, stage_h / 2], [12.9 m, stage_h / 2], [12.9 m, stage_h * 2 / 3], [12.6 m, stage_h * 2 / 3], [12.6 m, stage_h * 5 / 6], [12.3 m, stage_h * 5 / 6], [12.3 m, stage_h - 1 mm], [11.99 m, stage_h - 1 mm]]) }
+  steps = extrude(step_plan, 2 m, down: true)
+  more_steps = mirror(steps, across: yz)
+
+  // The play grid carries on across the boards.
+  sketch score_plan on xy(stage_h) {
+    across = repeat(rect(24.2 m, 60 mm), at: [[0, 6 m], [0, 8 m], [0, 10 m]])
+    along = repeat(rect(60 mm, 9 m, center: [0, 8 m]), at: row(from: [-10 m, 0], to: [10 m, 0], count: 11))
+    outline = across + along
+  }
+  score = cut(score_plan, depth: 20 mm)
+  color score "#4f3220"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

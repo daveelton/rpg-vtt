@@ -1,0 +1,226 @@
+import type { Object3D, Mesh } from "three";
+import { Matrix4, Vector3 } from "three";
+
+/** A face crossed by a vertical line: its height, and whether it faces up. */
+interface Crossing { z: number; up: boolean }
+
+/** A figure's needs, in metres. They decide where it can stand and walk. */
+export const FIGURE = {
+  headroom: 1.8,
+  /** The highest step it takes in its stride. Stair risers are usually under 0.2. */
+  step: 0.25,
+  /** The highest lip it can climb up or down: head height. */
+  climb: 1.8,
+  /** Half the width of the gap it needs. */
+  halfWidth: 0.25,
+};
+
+/**
+ * The surfaces of one room, in the scene's axes (metres, Z up), and the
+ * questions a figure asks of them: can I stand here, and can I walk from here to there?
+ */
+export class RoomSurfaces {
+  private static readonly BUCKET = 0.25;
+  /** Materials a figure pushes through instead of standing on. The model gives each part's material. */
+  private static readonly FOLIAGE = /\b(fern|foliage|leaf|leaves|grass|reeds?)\b/i;
+  private readonly buckets = new Map<number, number[]>();
+  /** Nine numbers per triangle. */
+  private readonly corners: number[] = [];
+  /** Answers already worked out, by place to the millimetre. */
+  private readonly known = new Map<number, number[]>();
+
+  /** Other rooms' surfaces to be taken together with these. */
+  private readonly others: readonly RoomSurfaces[];
+
+  constructor(others: readonly RoomSurfaces[] = []) {
+    this.others = others;
+  }
+
+  /**
+   * Reads every solid part under the model's root, except those named (doors, which open).
+   * placement: where the room's own origin sits in the scene.
+   */
+  static fromModel(root: Object3D, except: ReadonlySet<string>, placement: Vector3): RoomSurfaces {
+    const surfaces = new RoomSurfaces();
+    root.updateWorldMatrix(true, true);
+    const toScene = new Matrix4().copy(root.matrixWorld).invert().premultiply(new Matrix4().makeTranslation(placement));
+    for (const part of root.children) {
+      if (except.has(part.name) || RoomSurfaces.FOLIAGE.test(part.userData.material ?? "")) continue;
+      part.traverse((node) => {
+        if ((node as Mesh).isMesh) surfaces.addMesh(node as Mesh, toScene);
+      });
+    }
+    return surfaces;
+  }
+
+  private addMesh(mesh: Mesh, toScene: Matrix4): void {
+    const matrix = new Matrix4().multiplyMatrices(toScene, mesh.matrixWorld);
+    const position = mesh.geometry.getAttribute("position");
+    const index = mesh.geometry.getIndex();
+    const count = index ? index.count : position.count;
+    const p = new Vector3();
+    for (let i = 0; i + 2 < count; i += 3) {
+      const triangle: number[] = [];
+      for (let k = 0; k < 3; k++) {
+        p.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrix);
+        triangle.push(p.x, p.y, p.z);
+      }
+      this.addTriangle(triangle);
+    }
+  }
+
+  /** One number for a pair of whole numbers, each within ten million of zero. */
+  private static key(a: number, b: number): number {
+    return a * 2e7 + b;
+  }
+
+  addTriangle(t: number[]): void {
+    const area = (t[3] - t[0]) * (t[7] - t[1]) - (t[6] - t[0]) * (t[4] - t[1]);
+    if (Math.abs(area) < 1e-9) return; // vertical: no surface to stand on, and nothing overhead
+    const id = this.corners.length;
+    this.corners.push(...t);
+    const cell = (v: number) => Math.floor(v / RoomSurfaces.BUCKET);
+    for (let x = cell(Math.min(t[0], t[3], t[6])); x <= cell(Math.max(t[0], t[3], t[6])); x++) {
+      for (let y = cell(Math.min(t[1], t[4], t[7])); y <= cell(Math.max(t[1], t[4], t[7])); y++) {
+        const key = RoomSurfaces.key(x, y);
+        const list = this.buckets.get(key);
+        if (list) list.push(id);
+        else this.buckets.set(key, [id]);
+      }
+    }
+  }
+
+  /** Adds a flat rectangle of floor. */
+  addFloor(minX: number, minY: number, maxX: number, maxY: number, z: number): void {
+    this.addTriangle([minX, minY, z, maxX, minY, z, maxX, maxY, z]);
+    this.addTriangle([minX, minY, z, maxX, maxY, z, minX, maxY, z]);
+  }
+
+  private crossings(x: number, y: number): Crossing[] {
+    const c = this.corners;
+    const found: Crossing[] = this.others.flatMap((other) => other.crossings(x, y));
+    const key = RoomSurfaces.key(Math.floor(x / RoomSurfaces.BUCKET), Math.floor(y / RoomSurfaces.BUCKET));
+    for (const i of this.buckets.get(key) ?? []) {
+      const ux = c[i + 3] - c[i], uy = c[i + 4] - c[i + 1];
+      const vx = c[i + 6] - c[i], vy = c[i + 7] - c[i + 1];
+      const px = x - c[i], py = y - c[i + 1];
+      const area = ux * vy - vx * uy;
+      const u = (px * vy - vx * py) / area;
+      const v = (ux * py - px * uy) / area;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      found.push({ z: c[i + 2] + u * (c[i + 5] - c[i + 2]) + v * (c[i + 8] - c[i + 2]), up: area > 0 });
+    }
+    return found.sort((a, b) => a.z - b.z);
+  }
+
+  /** Heights at which a figure has something underfoot and room for its head. */
+  standingHeights(x: number, y: number): readonly number[] {
+    const key = RoomSurfaces.key(Math.round(x * 1000), Math.round(y * 1000));
+    let heights = this.known.get(key);
+    if (!heights) this.known.set(key, (heights = this.findStandingHeights(x, y)));
+    return heights;
+  }
+
+  private findStandingHeights(x: number, y: number): number[] {
+    const touching = 0.01;
+    const faces = this.crossings(x, y);
+    const heights: number[] = [];
+    for (const floor of faces) {
+      if (!floor.up || floor.z - (heights.at(-1) ?? -Infinity) < touching) continue;
+      // Something resting on the floor has its underside level with it.
+      if (faces.some((f) => !f.up && Math.abs(f.z - floor.z) < touching)) continue;
+      const above = faces.find((f) => f.z >= floor.z + touching);
+      // An upward face next above means this one is buried inside a solid.
+      if (above && (above.up || above.z - floor.z < FIGURE.headroom)) continue;
+      heights.push(floor.z);
+    }
+    return heights;
+  }
+
+  /** The standing height nearest to z, if one is within reach. */
+  private stepFrom(x: number, y: number, z: number, reach = FIGURE.step): number | undefined {
+    let best: number | undefined;
+    for (const height of this.standingHeights(x, y)) {
+      const rise = Math.abs(height - z);
+      if (rise <= reach && (best === undefined || rise < Math.abs(best - z))) best = height;
+    }
+    return best;
+  }
+
+  /** Walks a straight line on foot. Gives the height reached, or undefined if stopped. */
+  walk(from: Vector3, x: number, y: number): number | undefined {
+    const pace = 0.05;
+    const paces = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / pace));
+    let z: number | undefined = from.z;
+    for (let i = 0; i <= paces && z !== undefined; i++) {
+      z = this.stepFrom(from.x + ((x - from.x) * i) / paces, from.y + ((y - from.y) * i) / paces, z);
+    }
+    return z;
+  }
+
+  /**
+   * Goes in a straight line, climbing up and down lips on the way. Gives the line
+   * followed, with a corner at the top and bottom of each lip, and the highest lip.
+   */
+  climb(from: Vector3, to: Vector3): { points: Vector3[]; highest: number } | undefined {
+    const pace = 0.05;
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const paces = Math.ceil(length / pace);
+    const sideX = (-(to.y - from.y) / length) * FIGURE.halfWidth;
+    const sideY = ((to.x - from.x) / length) * FIGURE.halfWidth;
+    const points = [from];
+    let highest = 0;
+    for (const side of [0, -1, 1]) {
+      let z = from.z;
+      for (let i = 0; i <= paces; i++) {
+        const x = from.x + side * sideX + ((to.x - from.x) * i) / paces;
+        const y = from.y + side * sideY + ((to.y - from.y) * i) / paces;
+        const next = this.stepFrom(x, y, z, FIGURE.climb);
+        if (next === undefined) return undefined;
+        const lip = Math.abs(next - z);
+        if (lip > FIGURE.step) {
+          highest = Math.max(highest, lip);
+          if (side === 0) points.push(new Vector3(x, y, z), new Vector3(x, y, next));
+        }
+        z = next;
+      }
+      if (Math.abs(z - to.z) > FIGURE.step) return undefined;
+    }
+    points.push(to);
+    return { points, highest };
+  }
+
+  /** Whether there is room all round for a figure to stand here. */
+  fits(at: Vector3, halfWidth = FIGURE.halfWidth): boolean {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i * Math.PI) / 4;
+      if (this.walk(at, at.x + halfWidth * Math.cos(angle), at.y + halfWidth * Math.sin(angle)) === undefined) return false;
+    }
+    return true;
+  }
+
+  /** How far one can walk in a direction before being stopped, up to a limit. */
+  clearRun(from: Vector3, angle: number, limit: number): number {
+    const pace = 0.05;
+    // Looks at points on a 5 cm grid, so that neighbouring measurements share answers.
+    const snap = (v: number) => Math.round(v * 20) / 20;
+    let z: number | undefined = from.z;
+    for (let run = pace; run <= limit; run += pace) {
+      z = this.stepFrom(snap(from.x + run * Math.cos(angle)), snap(from.y + run * Math.sin(angle)), z);
+      if (z === undefined) return run - pace / 2;
+    }
+    return limit;
+  }
+
+  /** Whether a figure of normal width can walk straight between two standing places. */
+  canWalk(from: Vector3, to: Vector3): boolean {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const sideX = (-(to.y - from.y) / length) * FIGURE.halfWidth;
+    const sideY = ((to.x - from.x) / length) * FIGURE.halfWidth;
+    return [0, -1, 1].every((side) => {
+      const start = new Vector3(from.x + side * sideX, from.y + side * sideY, from.z);
+      const reached = this.walk(start, to.x + side * sideX, to.y + side * sideY);
+      return reached !== undefined && Math.abs(reached - to.z) <= FIGURE.step;
+    });
+  }
+}

@@ -1,0 +1,13 @@
+partdown 3
+part "Bronze sub-floor" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by cast then grind
+
+  param thick = 40 mm in 20..80 mm "Tile thickness"
+
+  // The bronze shows between the tiles, and draws the play grid.
+  sketch plan on xy(-thick) { outline = rect(25.2 m, 17.2 m, center: [0.0 m, 0.0 m]) }
+  slab = extrude(plan, 0.5 m, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

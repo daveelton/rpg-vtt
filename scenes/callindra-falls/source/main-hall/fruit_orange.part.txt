@@ -1,0 +1,16 @@
+partdown 3
+part "Giant orange" {
+  material "Foam" (density: 30 kg/m3)
+  color "#e8862a"
+  made by carve then coat
+  or made by mold
+
+  param size = 1.5 m in 0.4..2.2 m "Diameter"
+  // Carved foam, sprayed: a prop, not real fruit.
+  sketch half_plan on xz { half = path([0, -size / 2], arc([0, size / 2], through: [size / 2, 0])) }
+  body = revolve(half_plan, axis: y)
+  sketch button_plan on xy(size / 2 - 60 mm) { outline = ngon(5, across: size / 7) }
+  button = extrude(button_plan, 0.1 m)
+  color button "#3f7a3a"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

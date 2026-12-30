@@ -1,0 +1,21 @@
+partdown 3
+part "Window wall" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  param wall_h = 10 m in 8..12 m "Wall height"
+  // Six low windows under the gallery, five tall arched ones above it, and a door onto the gallery.
+  let low_bays = row(from: [-15 m, 0], to: [7.5 m, 0], count: 6)
+  let high_bays = row(from: [-10.5 m, 0], to: [7.5 m, 0], count: 5)
+  sketch wall_plan on yz(-24.6 m) {
+    whole = rect(31 m, wall_h, center: [-3.1 m, wall_h / 2])
+    low = rect(2.8 m, 3 m, center: [0, 2.2 m])
+    high = rect(2.8 m, 2.4 m, center: [0, 6.8 m]) + circle(r: 1.4 m, center: [0, 8 m])
+    gallery_door = rect(2 m, 2.6 m, center: [-15 m, 6.2 m])
+    outline = whole - repeat(low, at: low_bays) - repeat(high, at: high_bays) - gallery_door
+  }
+  wall = extrude(wall_plan, 0.6 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

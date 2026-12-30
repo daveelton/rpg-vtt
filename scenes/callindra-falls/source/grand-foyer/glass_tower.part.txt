@@ -1,0 +1,19 @@
+partdown 3
+part "Tower of glasses" {
+  material "Glass" (density: 2500 kg/m3)
+  color "#d9eef0"
+  made by "float glass" then cut
+
+  // Tiers of glasses on a round table. It would not survive much.
+  sketch cloth_plan on xy { outline = circle(d: 1.9 m) }
+  cloth = extrude(cloth_plan, 0.8 m)
+  color cloth "#12707c"
+  sketch coupe_plan on xz { half = polygon([[0, 0.79 m], [0.1 m, 0.79 m], [0.1 m, 0.81 m], [20 mm, 0.84 m], [20 mm, 0.98 m], [0.15 m, 1.08 m], [0.16 m, 1.17 m], [0, 1.17 m]]) }
+  coupe = revolve(coupe_plan, axis: y)
+  tier_one = repeat(coupe, at: [[0, 0, 0], [0.33 m, 0, 0], [0.165 m, 0.286 m, 0], [-0.165 m, 0.286 m, 0], [-0.33 m, 0, 0], [-0.165 m, -0.286 m, 0], [0.165 m, -0.286 m, 0], [0.66 m, 0, 0], [0.572 m, 0.33 m, 0], [0.33 m, 0.572 m, 0], [0, 0.66 m, 0], [-0.33 m, 0.572 m, 0], [-0.572 m, 0.33 m, 0], [-0.66 m, 0, 0], [-0.572 m, -0.33 m, 0], [-0.33 m, -0.572 m, 0], [0, -0.66 m, 0], [0.33 m, -0.572 m, 0], [0.572 m, -0.33 m, 0]])
+  // Glass shelves carry the upper tiers.
+  sketch shelf_plan on xz { half = polygon([[0, 1.16 m], [0.75 m, 1.16 m], [0.75 m, 1.2 m], [0.1 m, 1.21 m], [0.1 m, 1.54 m], [0.5 m, 1.55 m], [0.5 m, 1.59 m], [0.1 m, 1.6 m], [0.1 m, 1.93 m], [0.24 m, 1.94 m], [0.24 m, 1.98 m], [0, 1.98 m]]) }
+  shelves = revolve(shelf_plan, axis: y)
+  tier_two = repeat(coupe, at: [[0, 0, 0], [0.5 m, 0, 0.4 m], [0.25 m, 0.433 m, 0.4 m], [-0.25 m, 0.433 m, 0.4 m], [-0.5 m, 0, 0.4 m], [-0.25 m, -0.433 m, 0.4 m], [0.25 m, -0.433 m, 0.4 m], [0.3 m, 0, 0.79 m], [-0.15 m, 0.26 m, 0.79 m], [-0.15 m, -0.26 m, 0.79 m], [0, 0, 1.18 m]])
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

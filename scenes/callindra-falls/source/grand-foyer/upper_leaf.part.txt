@@ -1,0 +1,18 @@
+partdown 3
+part "Upper door" {
+  material "Oak" (density: 720 kg/m3)
+  color "#12606c"
+  made by saw then glue then coat
+
+  param leaf_w = 2 m in 0.8..3 m "Leaf width"
+  param leaf_h = 2.6 m in 2..6 m "Leaf height"
+  sketch plan on xz { outline = rect(leaf_w - 30 mm, leaf_h - 30 mm, center: [leaf_w / 2, leaf_h / 2]) }
+  leaf = extrude(plan, 0.1 m)
+  // One long sunk panel, and a bronze pull.
+  sketch panel_plan on leaf.front { outline = rect(leaf_w - 0.35 m, leaf_h - 0.6 m, center: [leaf_w / 2, leaf_h / 2], corner: 60 mm) }
+  panel = cut(panel_plan, depth: 30 mm)
+  color panel.floor "#1b7a88"
+  pull = tube(along: [[leaf_w - 0.1 m, -0.09 m, 0.9 m], [leaf_w - 0.1 m, -0.2 m, 0.9 m], [leaf_w - 0.1 m, -0.2 m, 1.4 m], [leaf_w - 0.1 m, -0.09 m, 1.4 m]], d: 40 mm, bend: 40 mm)
+  color pull "#c8924a"
+  frame hinge = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

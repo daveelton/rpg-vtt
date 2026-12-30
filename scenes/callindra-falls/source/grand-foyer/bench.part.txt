@@ -1,0 +1,13 @@
+partdown 3
+part "Upholstered bench" {
+  material "Upholstery" (density: 200 kg/m3)
+  color "#0f5a66"
+  made by saw then sew
+
+  sketch plan on xy(0.12 m) { outline = rect(3.6 m, 0.8 m, corner: 0.2 m) }
+  pad = extrude(plan, 0.36 m)
+  sketch plinth_plan on xy { outline = rect(3.2 m, 0.5 m) }
+  plinth = extrude(plinth_plan, 0.13 m)
+  color plinth "#b07c3f" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

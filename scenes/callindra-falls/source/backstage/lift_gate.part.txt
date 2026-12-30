@@ -1,0 +1,15 @@
+partdown 3
+part "Freight lift gate" {
+  material "1018 steel"
+  color "#d6b32f"
+  made by saw then weld then coat
+
+  // Slides straight up.
+  sketch gate_plan on xz {
+    frame_bar = rect(3.6 m, 1.9 m, center: [0, 1.05 m]) - rect(3.44 m, 1.74 m, center: [0, 1.05 m])
+    bars = repeat(rect(40 mm, 1.8 m, center: [0, 1.05 m]), at: row(from: [-1.5 m, 0], to: [1.5 m, 0], count: 11))
+    outline = frame_bar + bars
+  }
+  gate = extrude(gate_plan, 50 mm)
+  frame slide = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

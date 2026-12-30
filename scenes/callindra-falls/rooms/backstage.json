@@ -1,0 +1,45 @@
+{
+  "room": "backstage",
+  "model": "backstage.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-18.75, -5.8, -0.54],
+    "max": [18.75, 5.6, 6.3]
+  },
+  "doors": [
+    {
+      "joint": "wing_door_left_swing",
+      "part": "wing_door_left",
+      "kind": "swing",
+      "origin": [-16, -5, 0],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    },
+    {
+      "joint": "wing_door_right_swing",
+      "part": "wing_door_right",
+      "kind": "swing",
+      "origin": [14, -5, 0],
+      "axis": [0, 0, 1],
+      "limits": [0, 95]
+    },
+    {
+      "joint": "service_door_swing",
+      "part": "service_door",
+      "kind": "swing",
+      "origin": [8, 5, 0],
+      "axis": [0, 0, 1],
+      "limits": [-95, 0]
+    },
+    {
+      "joint": "lift_gate_slide",
+      "part": "lift_gate",
+      "kind": "slide",
+      "origin": [-15.6, 1.08, 0],
+      "axis": [0, 0, 1],
+      "limits": [0, 2.2]
+    }
+  ]
+}

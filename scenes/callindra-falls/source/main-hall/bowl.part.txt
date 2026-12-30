@@ -1,0 +1,14 @@
+partdown 3
+part "The great bowl" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by spin then weld then grind
+
+  param bowl_d = 4.4 m in 3..5 m "Bowl width"
+  // A shallow footed bowl, big enough to climb into.
+  sketch bowl_section on xz {
+    half = path([0, 0], line([1.1 m, 0]), line([1.1 m, 0.15 m]), arc([0.45 m, 0.6 m], radius: 0.8 m, way: cw), line([0.7 m, 0.75 m]), arc([bowl_d / 2, 2.2 m], radius: 2.4 m, way: ccw), line([bowl_d / 2 - 0.12 m, 2.2 m]), arc([0, 0.95 m], radius: 2.6 m, way: cw))
+  }
+  bowl = revolve(bowl_section, axis: y)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,27 @@
+partdown 3
+part "Freight lift" {
+  material "1018 steel"
+  color "#8f979b"
+  made by saw then weld then coat
+
+  param lift_w = 4 m in 3..5 m "Lift width"
+  param lift_h = 3.4 m in 2.6..4 m "Lift height"
+  // A steel platform with mesh sides, open at the top to look in.
+  sketch floor_plan on xy { outline = rect(lift_w, 3.6 m) }
+  platform = extrude(floor_plan, 80 mm)
+  color platform "#b9a13a"
+  sketch post_plan on xy { outline = repeat(rect(0.16 m, 0.16 m), at: grid(center: [0, 0], count: [2, 2], step: [lift_w - 0.16 m, 3.44 m])) }
+  posts = extrude(post_plan, lift_h)
+  sketch rim_plan on xy(lift_h - 0.16 m) { outline = rect(lift_w, 3.6 m) - rect(lift_w - 0.32 m, 3.28 m) }
+  rim = extrude(rim_plan, 0.16 m)
+  // Bars down three sides.
+  sketch bar_plan on xy {
+    side_bars = repeat(circle(d: 40 mm), at: row(from: [0, -1.5 m], to: [0, 1.5 m], count: 11))
+    back_bars = repeat(circle(d: 40 mm), at: row(from: [-lift_w / 2 + 0.4 m, 1.72 m], to: [lift_w / 2 - 0.4 m, 1.72 m], count: 11))
+    outline = move(side_bars, by: [-lift_w / 2 + 80 mm, 0]) + move(side_bars, by: [lift_w / 2 - 80 mm, 0]) + back_bars
+  }
+  bars = extrude(bar_plan, lift_h - 0.1 m)
+  sketch belt_plan on xy(1.2 m) { outline = rect(lift_w - 40 mm, 3.56 m) - rect(lift_w - 0.2 m, 3.36 m) - rect(lift_w - 0.4 m, 1 m, center: [0, -1.8 m]) }
+  belt = extrude(belt_plan, 80 mm)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

@@ -1,0 +1,11 @@
+partdown 3
+part "Hall sign" {
+  material "Bronze" (density: 8800 kg/m3)
+  color "#b07c3f"
+  made by cast
+
+  // Raised letters over the doors.
+  sketch words_plan on xz(-8 m) { words = text("THE GRAND HALL", height: 0.8 m, font: serif, at: [0, 7.8 m], align: center) }
+  words = extrude(words_plan, 0.1 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

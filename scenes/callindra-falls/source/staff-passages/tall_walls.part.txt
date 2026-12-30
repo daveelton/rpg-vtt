@@ -1,0 +1,16 @@
+partdown 3
+part "Passage walls" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  param wall_h = 3.4 m in 3.3..4 m "Wall height"
+  // Plain walls, open where the passages meet and at the gallery door.
+  sketch plan on xy { outline = rect(0.3 m, 34 m, center: [24.45 m, -17 m]) + rect(4.3 m, 0.3 m, center: [22.45 m, -33.85 m]) + rect(16.3 m, 0.3 m, center: [16.45 m, 4.15 m]) + rect(0.3 m, 4.3 m, center: [8.45 m, 2.15 m]) + rect(0.3 m, 2 m, center: [24.45 m, 5 m]) + rect(0.3 m, 2.3 m, center: [24.45 m, 9.15 m]) + rect(4.3 m, 0.3 m, center: [26.45 m, 10.15 m]) + rect(16.3 m, 0.3 m, center: [-16.45 m, 4.15 m]) + rect(0.3 m, 10.6 m, center: [-28.75 m, 5 m]) + rect(4.6 m, 0.3 m, center: [-26.6 m, 10.15 m]) }
+  walls = extrude(plan, wall_h)
+  // The wall carries on over the gallery door.
+  sketch lintel_plan on xy(2.6 m) { outline = rect(0.3 m, 2.2 m, center: [24.45 m, 7 m]) }
+  lintel = extrude(lintel_plan, wall_h - 2.6 m)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

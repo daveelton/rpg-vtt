@@ -1,0 +1,12 @@
+partdown 3
+part "Building below, cut away" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  // The rooms underneath, drawn as one plain mass so the passages have something to stand on.
+  sketch plan on xy(-0.5 m) { outline = rect(8.6 m, 4.6 m, center: [24.6 m, -36 m]) + rect(4.6 m, 48.6 m, center: [26.6 m, -14 m]) + rect(16.3 m, 4.6 m, center: [16.45 m, 2 m]) + rect(20.6 m, 4.6 m, center: [-18.6 m, 2 m]) + rect(4.6 m, 10.6 m, center: [-26.6 m, 5 m]) + rect(16.8 m, 4.6 m, center: [0 m, 2 m]) }
+  mass = extrude(plan, 4.4 m, down: true)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

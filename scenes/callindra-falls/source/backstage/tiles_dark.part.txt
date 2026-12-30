@@ -1,0 +1,21 @@
+partdown 3
+part "Dark floor tiles" {
+  material "Granite" (density: 2660 kg/m3)
+  color "#2c4350"
+  made by saw then grind
+  or made by waterjet
+
+  param square = 2 m in 1..2 m "Grid square"
+  param gap = 60 mm in 20..120 mm "Bronze line width"
+  param thick = 40 mm in 20..80 mm "Tile thickness"
+
+  // One square of the play grid is 2 m. Dark and light tiles alternate, so distances are easy to count.
+  sketch plan on xy(-thick) {
+    tile = rect(square - gap, square - gap)
+    odd_rows = repeat(tile, at: grid(center: [-1.0 m, 0.0 m], count: [9, 3], step: [4 m, 4 m]))
+    even_rows = repeat(tile, at: grid(center: [1.0 m, 0.0 m], count: [9, 2], step: [4 m, 4 m]))
+    outline = odd_rows + even_rows
+  }
+  tiles = extrude(plan, thick)
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

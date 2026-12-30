@@ -1,0 +1,21 @@
+partdown 3
+part "Timber crate" {
+  material "Pine" (density: 500 kg/m3)
+  color "#b58a55"
+  made by saw then "nailing"
+
+  param size = 1.2 m in 0.6..2 m "Crate size"
+  let batten = size * 0.1
+  sketch plan on xy { outline = rect(size - 60 mm, size - 60 mm) }
+  box = extrude(plan, size - 30 mm)
+  // Battens frame every side.
+  sketch post_plan on xy { outline = repeat(rect(batten, batten), at: grid(center: [0, 0], count: [2, 2], step: [size - batten, size - batten])) }
+  posts = extrude(post_plan, size)
+  sketch rim_plan on xy { outline = rect(size, size) - rect(size - 2 * batten, size - 2 * batten) }
+  low_rim = extrude(rim_plan, batten)
+  high_rim = extrude(rim_plan, batten, from: size - batten)
+  color posts "#8a6438"
+  color low_rim "#8a6438"
+  color high_rim "#8a6438" 
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}

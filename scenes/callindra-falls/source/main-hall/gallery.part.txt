@@ -1,0 +1,36 @@
+partdown 3
+part "Side gallery" {
+  material "Limestone" (density: 2500 kg/m3)
+  color "#dccfb8"
+  made by saw then grind
+  or made by cast, material "Concrete" (density: 2400 kg/m3)
+
+  param deck_z = 4.9 m in 4..5.5 m "Gallery floor height"
+  param deck_t = 0.4 m in 0.3..0.6 m "Gallery thickness"
+  param risers: count = 28 in 20..36 "Stair steps"
+
+  // A 6 m wide gallery, three squares deep, along the side wall.
+  sketch deck_plan on xy(deck_z - deck_t) { outline = rect(6 m, 20 m, center: [21 m, -8 m]) }
+  deck = extrude(deck_plan, deck_t)
+
+  // A straight stair from its back end down to the floor beside the stage.
+  let rise = deck_z / risers
+  let run = 0.28 m
+  let foot = 2 m + (risers - 1) * run
+  sketch stair_plan on yz(20.5 m) {
+    slope = polygon([[1.99 m, deck_z - deck_t - 0.6 m], [1.99 m, deck_z - rise], [2 m, deck_z - rise], [foot, 0], [foot - 1.2 m, 0]])
+    tread = rect(run + 10 mm, 1.4 * rise, center: [2 m + run / 2, deck_z - 1.7 * rise])
+    outline = slope + repeat(tread, at: plot(i, from: 0, to: risers - 2, count: risers - 1, at: [i * run, -i * rise])) & rect(40 m, 20 m, center: [0, 10 m])
+  }
+  stair = extrude(stair_plan, 3 m)
+
+  // Scored lines carry the play grid across the gallery floor.
+  sketch score_plan on xy(deck_z) {
+    across = repeat(rect(6.2 m, 60 mm, center: [21 m, 0]), at: row(from: [0, -16 m], to: [0, 0], count: 9))
+    along = repeat(rect(60 mm, 20.2 m, center: [0, -8 m]), at: [[20 m, 0], [22 m, 0]])
+    outline = across + along
+  }
+  score = cut(score_plan, depth: 20 mm)
+  color score "#8a6a45"
+  frame seat = place(origin: [0, 0, 0], z: [0, 0, 1], x: [1, 0, 0])
+}
