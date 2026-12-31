@@ -147,7 +147,7 @@ export class RegionTool {
     this.letGo();
     if (!this.isFull) {
       const rules = this.settings.ruleSet, region = this.game.newRegion("sphere", rules, "Area", token.details.color);
-      region.sizes.radius = rules.around[token.details.isBall ? "ball" : "figure"];
+      region.sizes.radius = rules.around;
       region.carrier = token.id;
       this.working = region;
       this.keep();

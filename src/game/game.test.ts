@@ -331,7 +331,7 @@ test("what a token carries leaves the board with it, and is saved with it", () =
 
 test("a carried region never gives away a token that the players can't see", () => {
   const game = new Game(squares);
-  const [hero, lurker] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false, isBall: true }, at(1, 3))];
+  const [hero, lurker] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false }, at(1, 3))];
   game.setRoomViews(["foyer"], { players: "everyone" });
   for (const token of [hero, lurker]) {
     const area = lay(game, "sphere", token.square);
@@ -341,7 +341,6 @@ test("a carried region never gives away a token that the players can't see", () 
   assert.deepEqual(seen(), [hero.id], "though the other reaches squares that they can see");
   game.setRoomViews(["foyer"], { tokens: true });
   assert.deepEqual(seen(), [hero.id, lurker.id]);
-  assert.equal(game.copyForPlayers().tokens[1].details.isBall, true);
   game.edit(lurker, { hidden: true });
   assert.deepEqual(seen(), [hero.id]);
 });

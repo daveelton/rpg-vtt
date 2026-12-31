@@ -14,8 +14,6 @@ export interface TokenDetails extends Partial<Ranges> {
   isPlayer: boolean;
   /** Kept from the players, whatever else is shown. */
   hidden?: boolean;
-  /** Drawn as a ball that fills its square, as for a flaming sphere, and not as a figure. */
-  isBall?: boolean;
 }
 
 /** A character or creature on the board. */
@@ -36,8 +34,8 @@ export class Token {
 
   /** What the players may know of it once they see it. How far it can go is told only of their own. */
   get detailsForPlayers(): TokenDetails {
-    const { name, color, isPlayer, isBall, move, run } = this.details;
-    return isPlayer ? { name, color, isPlayer, isBall, move, run } : { name, color, isPlayer, isBall };
+    const { name, color, isPlayer, move, run } = this.details;
+    return isPlayer ? { name, color, isPlayer, move, run } : { name, color, isPlayer };
   }
 
   constructor(id: number, details: TokenDetails, square: Square) {

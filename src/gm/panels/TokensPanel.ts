@@ -12,7 +12,6 @@ export class TokensPanel {
   private readonly name = Html.make("input", { type: "text", maxLength: 24 });
   private readonly color = Html.make("input", { type: "color" });
   private readonly player = Html.tick("Player controlled", (isPlayer) => this.edit({ isPlayer }));
-  private readonly ball = Html.tick("Looks like a ball", (isBall) => this.edit({ isBall }));
   private readonly move = Html.squares("Move", (move) => this.edit({ move }));
   private readonly run = Html.squares("Run", (run) => this.edit({ run }));
   /** How far the token went last time, for working out what is left when a move is split. */
@@ -40,7 +39,7 @@ export class TokensPanel {
     this.color.ariaLabel = this.color.title = "Colour";
     this.undoMove.title = "Take back this token's last move";
     this.form = Html.make("fieldset", { hidden: true },
-      Html.make("div", { className: "who" }, this.name, this.color), this.player.row, this.ball.row,
+      Html.make("div", { className: "who" }, this.name, this.color), this.player.row,
       Html.make("div", { className: "last-move" }, this.lastMove, this.undoMove),
       Html.make("details", {}, this.settings, this.move.row, this.run.row),
       Html.button("Add an area round it", () => { if (this.editing) onArea(this.editing); }),
@@ -65,11 +64,10 @@ export class TokensPanel {
     this.editing = token;
     this.form.hidden = !token;
     if (token) {
-      const { name, color, isPlayer, isBall = false, move, run } = token.details;
+      const { name, color, isPlayer, move, run } = token.details;
       this.name.value = name;
       this.color.value = color;
       this.player.input.checked = isPlayer;
-      this.ball.input.checked = isBall;
       this.move.input.value = move === undefined ? "" : String(move);
       this.run.input.value = run === undefined ? "" : String(run);
       if (isNew) this.name.select();

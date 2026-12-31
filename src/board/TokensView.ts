@@ -1,5 +1,5 @@
 import {
-  CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, SphereGeometry, Vector3, type Object3D, type SpriteMaterial,
+  CapsuleGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, Vector3, type Object3D, type SpriteMaterial,
 } from "three";
 import type { Game } from "../game/Game.ts";
 import type { Token } from "../game/Token.ts";
@@ -169,30 +169,13 @@ export class TokensView {
   private static stand(figure: Group, { shape }: Square, at: Vector3): void {
     figure.position.copy(at);
     const uphill = new Vector3(-shape.slopeX, -shape.slopeY, 1).normalize();
-    figure.getObjectByName("base")?.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), uphill);
+    figure.getObjectByName("base")!.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), uphill);
   }
 
+  /** As wide as the counters used in the playtest: 1.1 m, and 1.8 m tall. */
   private makeFigure(token: Token): Group {
     const paint = new MeshStandardMaterial({ color: token.details.color, roughness: 0.5 });
     this.finish(paint, token);
-    const [parts, height] = token.details.isBall ? this.ball(paint) : TokensView.person(paint);
-    const label = new NameLabel(token.details.name, this.labelHeight, { paper: "#1d2b33e0", ink: "#ffffff" });
-    label.position.z = height + 0.2;
-    const figure = new Group().add(...parts, label);
-    figure.userData.token = token;
-    return figure;
-  }
-
-  /** Just inside its square. Gives its parts and its height. */
-  private ball(paint: MeshStandardMaterial): [Object3D[], number] {
-    const radius = this.game.squares.squareSize * 0.48;
-    const ball = new Mesh(new SphereGeometry(radius, 40, 28), paint);
-    ball.position.z = radius;
-    return [[ball], 2 * radius];
-  }
-
-  /** As wide as the counters used in the playtest: 1.1 m, and 1.8 m tall. Gives its parts and its height. */
-  private static person(paint: MeshStandardMaterial): [Object3D[], number] {
     const disc = new Mesh(new CylinderGeometry(0.55, 0.55, 0.15, 40), paint);
     disc.position.y = 0.075;
     const base = new Group().add(disc);
@@ -200,6 +183,10 @@ export class TokensView {
     const body = new Mesh(new CapsuleGeometry(0.28, 1.05, 8, 20), paint);
     body.position.z = 0.98;
     body.rotation.x = Math.PI / 2; // three.js shapes stand along Y; the scene's up is Z
-    return [[base, body], 1.8];
+    const label = new NameLabel(token.details.name, this.labelHeight, { paper: "#1d2b33e0", ink: "#ffffff" });
+    label.position.z = 2;
+    const figure = new Group().add(base, body, label);
+    figure.userData.token = token;
+    return figure;
   }
 }
