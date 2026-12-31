@@ -43,7 +43,7 @@ All of this is read when the page loads, so adding a scene needs no change to th
 
 Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
-So far, rooms come from 3D Builds through `tools/cad-to-glb.mjs`. [making-rooms.md](making-rooms.md) is the starting point for anyone making one. It leads to a page for Claude sessions using 3D Builds, or to the file format for anyone else. They are kept short on purpose: they say only what the app needs, so as not to fight 3D Builds' own instructions as those change, and grow only when a room comes back wrong.
+So far, rooms come from 3D Builds through `RoomConverter`. [making-rooms.md](making-rooms.md) is the starting point for anyone making one. It leads to a page for Claude sessions using 3D Builds, or to the file format for anyone else. They are kept short on purpose: they say only what the app needs, so as not to fight 3D Builds' own instructions as those change, and grow only when a room comes back wrong.
 
 A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 

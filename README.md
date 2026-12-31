@@ -46,7 +46,7 @@ For a real game the TV has to be a second display, not a mirror of the GM's scre
 To convert a room exported from 3D Builds:
 
 ```sh
-node tools/cad-to-glb.mjs scenes/callindra-falls/built/main-hall.json.gz scenes/callindra-falls/rooms/main-hall
+node tools/cad-to-glb.ts scenes/callindra-falls/built/main-hall.json.gz scenes/callindra-falls/rooms/main-hall
 ```
 
 ## Licence
