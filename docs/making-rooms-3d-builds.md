@@ -3,16 +3,19 @@
 Read [making-rooms.md](making-rooms.md) first. Then follow 3D Builds' own instructions for how to model. This only adds:
 
 - 3D Builds suits this: a room is a full-size 3D model, not a floor plan or a game asset.
-- Nobody will build the room, so there is no need to ask how it will be made, or for a Try it scene.
+- Nobody will build the room, so there is no need to ask how it will be made, or for a first sketch or a Try it scene. Warnings about strength and separate pieces don't matter.
 - Put the main floor at height 0, even upstairs. The app raises it.
 - Put each door leaf on a joint.
+- Give each colour a part of its own, as the export drops the colours of single faces.
+- Around 250,000 triangles in a room is fine.
 - Give parts their true materials. Figures push through fern, foliage, leaves and grass, and nothing else.
 
-**Hand back:**
+**Hand back** a folder for the map, with:
 
-- Each room's fully built design, exported as below.
-- Which doors meet, by room and joint name (for a double door, the leaf the other follows), and the height of any upper storey in metres.
-- Any map tokens, as a list: the room, a name, and its x, y and z in metres in that room. They can't go in the model, as the export drops anything that isn't solid.
+- Each room, exported as below.
+- If there are several rooms, a `scene.json` that says which doors meet. If there are map tokens, a `markers.json`. [room-files.md](room-files.md) shows both. They can't go in the model, as the export drops anything that isn't solid.
+
+Then check the folder, as [making-rooms.md](making-rooms.md) says.
 
 **To export a room,** set up the command that 3D Builds' instructions call `$cad`, download the latest saved version of the design, and run this with full paths:
 

@@ -33,17 +33,21 @@ Each move is counted afresh, so two short diagonals cost one each. Whether that 
 
 ## Scenes and rooms
 
-`maps.json` lists the maps to choose from. Each names a scene's folder, and may use only some of its rooms. The scene's `scene.json` says:
+`scenes/maps.json` lists the maps that come with the app. Each names a scene's folder, and may use only some of its rooms. People's own maps are the folders in `my-maps/`, which git ignores and the server finds by itself (`MyMaps`). The scene's `scene.json` says:
 
 - which rooms there are, and where each one sits. A room's name is also the name of its files: a model, and a details file with its doors;
 - any parts to leave out, such as a stair that two rooms both have;
-- which doors meet, and whether floor is missing between them. A room can also be joined to whatever a door opens onto.
+- which doors meet, and whether floor is missing between them. A room can also be joined at an opening that has no door, or to whatever a door opens onto.
 
 All of this is read when the page loads, so adding a scene needs no change to the code. `SceneModel` loads the rooms, lets each find its own squares on its own grid, and then links them at the doors, wherever a figure can walk across. The doors that meet stand open.
 
 Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
 So far, rooms come from 3D Builds through `RoomConverter`. [making-rooms.md](making-rooms.md) is the starting point for anyone making one. It leads to a page for Claude sessions using 3D Builds, or to the file format for anyone else. They are kept short on purpose: they say only what the app needs, so as not to fight 3D Builds' own instructions as those change, and grow only when a room comes back wrong.
+
+**Adding a map** (`tools/add-map.ts`) takes a folder as its maker hands it back. `RoomPlacer` works out where each room sits: it moves the rooms, without turning them, so that the doors that meet lie against each other. A map with faults is still added, because it may be good enough to play.
+
+**Checking a map** (`tools/check-map.ts`) is for whoever makes it, person or LLM, to run without opening the app. `RoomChecker` looks at each room alone, and `SceneChecker` at how they meet. Both use the squares that the app itself finds, so they can't disagree with it. The report keeps what gets in the way of play apart from what the app copes with. Without that second list, makers set about rebuilding rooms that were already fine.
 
 A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 
@@ -68,7 +72,8 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square. Doors where rooms join always stand open. Others, such as the lifts and the passages' fire doors, are drawn shut but stop nobody. None can be worked.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
-- Where rooms sit, which doors meet, and how much floor is missing between them are all written in `scene.json` by hand. How that should work when users add rooms themselves is left until there is a case to try.
+- Which doors meet is written by hand, by whoever makes the map. Rooms can't be turned, only moved.
+- Maps are added by a command. There is no button for it in the GM's window.
 
 ## Checking that it works
 

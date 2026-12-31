@@ -1,13 +1,15 @@
 # The files of a room
 
-What the app reads. Read [making-rooms.md](making-rooms.md) first for what a room needs. So far only our own converter has written these files, so expect to iron things out with the first room from another tool.
+What the app reads. Read [making-rooms.md](making-rooms.md) first for what a room needs.
+
+For rooms exported from 3D Builds, only the scene and the map tokens below need writing. Put them in a folder with the exports, and `tools/add-map.ts` does the rest. So far only our own converter has written the other files, so expect to iron things out with the first room from another tool.
 
 Lengths are in metres. In a room's own axes, X is to the right, Y is away from the front, and Z is up, with the main floor at 0.
 
-A scene is a folder in `scenes/`:
+A map is a folder. Your own go in `my-maps/`, which updates to the app never touch:
 
 ```
-my-scene/
+my-map/
   scene.json
   markers.json        (optional: map tokens)
   rooms/
@@ -51,10 +53,11 @@ A `swing` door turns about `axis` through `origin`, with limits in degrees. A `s
 }
 ```
 
-- `placement` is where the room's origin sits in the scene.
+- Each room's name is that of its files.
+- `placement` is where the room's origin sits in the scene. Leave it out, and the room is placed by the doors that meet.
 - `hide` leaves parts out.
-- A join links the squares either side of a door. Each end is a room and a door, or only a room if the door is in the other one. `gapSquares` adds that many squares of plain floor between two doors.
-- Add the scene to `scenes/maps.json` to see it in the app.
+- A join says where two rooms meet, and links their squares there. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes: `["attic", [0, 7, 0]]`. For a double door, name the leaf that the other follows.
+- `gapSquares` adds that many squares of plain floor between two doors.
 
 ## Map tokens: `markers.json`
 

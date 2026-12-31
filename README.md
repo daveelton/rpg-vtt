@@ -4,7 +4,7 @@ A 3D tabletop for running a roleplaying game round a TV. The GM moves tokens aro
 
 ![The GM's window, with all five rooms of Callindra Falls](docs/images/gm-window.png)
 
-It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. "Callindra Falls" is an example to explore. Adding maps of your own is possible but fiddly, and is what comes next.
+It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. "Callindra Falls" is an example to explore. You can add maps of your own, with rooms made by Claude in 3D Builds.
 
 ## Get it running
 
@@ -34,20 +34,24 @@ The game is kept in your browser as you play. "This game" saves it to a file, op
 
 For a real game the TV has to be a second display, not a mirror of the GM's screen. On Windows, press Windows+P and choose Extend. Double-click the players' window for full screen.
 
+## Add a map of your own
+
+Ask Claude to make one, giving it your idea and a link to [docs/making-rooms.md](docs/making-rooms.md). It hands back a folder. Then, in this project's folder:
+
+```sh
+node tools/add-map.ts /path/to/that/folder
+```
+
+This says what doesn't fit, if anything, and adds the map. Refresh the GM's window and choose it from the list. If something needs mending, give the report to whoever made the map, then add it again. Your maps are kept in `my-maps/`, which updates never touch.
+
 ## Finding your way around
 
 - [docs/design.md](docs/design.md): how it works, and why. Start here to change anything.
 - [docs/making-rooms.md](docs/making-rooms.md): what a room needs, for anyone making one, with a page each for Claude using 3D Builds and for the file format.
 - [docs/session-log.md](docs/session-log.md): what was decided along the way.
-- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both.
+- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/check/` and `src/import/` are behind the two commands in `tools/`, which check and add maps.
 - `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
 - `npm test` checks the squares, routes and rules on the real rooms.
-
-To convert a room exported from 3D Builds:
-
-```sh
-node tools/cad-to-glb.ts scenes/callindra-falls/built/main-hall.json.gz scenes/callindra-falls/rooms/main-hall
-```
 
 ## Licence
 
