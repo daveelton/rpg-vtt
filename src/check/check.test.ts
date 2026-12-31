@@ -156,7 +156,7 @@ const next = () => new Design().floor(-4, 0, 4, 8).add("front", [[-4, -0.3, 0, 0
 test("a room is placed by the door it shares, from one side or both", async () => {
   const both = await meet([{ from: ["one", "way_out"], to: ["two", "way_in"] }], { one: plain(), two: next().door("way_in", [0, -0.2, 0.01, 2, -0.1, 2.4]) });
   assert.deepEqual(both.faults, []);
-  assert.deepEqual(both.info.rooms.two.placement, [0, 6.3, 0]);
+  assert.deepEqual(both.info.rooms.two.placement, [0, 6.6, 0]); // the outsides of two walls, each 0.3 m thick, touch
   // The other room has only an opening there.
   const opening = await meet([{ from: ["one", "way_out"], to: ["two", [1, -0.15, 0]] }], { one: plain(), two: next() });
   assert.deepEqual(opening.faults, []);
@@ -166,7 +166,7 @@ test("a room is placed by the door it shares, from one side or both", async () =
 test("a gap is filled when the join says so", async () => {
   const { faults, info } = await meet([{ from: ["one", "way_out"], to: ["two", [1, -0.15, 0]], gapSquares: 2 }], { one: plain(), two: next() });
   assert.deepEqual(faults, []);
-  assert.ok(Math.abs(info.rooms.two.placement![1] - 10.3) < 0.2);
+  assert.ok(Math.abs(info.rooms.two.placement![1] - 10.6) < 0.01);
 });
 
 test("rooms that can't be reached say why", async () => {

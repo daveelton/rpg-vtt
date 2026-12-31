@@ -28,8 +28,8 @@ export class RoomSurfaces {
   private readonly buckets = new Map<number, number[]>();
   /** Nine numbers per triangle. */
   private readonly corners: number[] = [];
-  /** Answers already worked out, by place to the millimetre. */
-  private readonly known = new Map<number, number[]>();
+  /** Answers already worked out, by x and then y, to the millimetre. */
+  private readonly known = new Map<number, Map<number, number[]>>();
 
   /** Other rooms' surfaces to be taken together with these. */
   private readonly others: readonly RoomSurfaces[];
@@ -71,9 +71,9 @@ export class RoomSurfaces {
     }
   }
 
-  /** One number for a pair of whole numbers, each within ten million of zero. */
+  /** One number for a bucket, for places within 4 km. Small whole numbers are looked up much faster than others. */
   private static key(a: number, b: number): number {
-    return a * 2e7 + b;
+    return (a + 16384) * 32768 + b + 16384;
   }
 
   addTriangle(t: number[]): void {
@@ -158,7 +158,7 @@ export class RoomSurfaces {
 
   private crossings(x: number, y: number): Crossing[] {
     const c = this.corners;
-    const found: Crossing[] = this.others.flatMap((other) => other.crossings(x, y));
+    const found: Crossing[] = this.others.length > 0 ? this.others.flatMap((other) => other.crossings(x, y)) : [];
     const key = RoomSurfaces.key(Math.floor(x / RoomSurfaces.BUCKET), Math.floor(y / RoomSurfaces.BUCKET));
     for (const i of this.buckets.get(key) ?? []) {
       const ux = c[i + 3] - c[i], uy = c[i + 4] - c[i + 1];
@@ -175,9 +175,11 @@ export class RoomSurfaces {
 
   /** Heights at which a figure has something underfoot and room for its head. */
   standingHeights(x: number, y: number): readonly number[] {
-    const key = RoomSurfaces.key(Math.round(x * 1000), Math.round(y * 1000));
-    let heights = this.known.get(key);
-    if (!heights) this.known.set(key, (heights = this.findStandingHeights(x, y)));
+    const column = Math.round(x * 1000), row = Math.round(y * 1000);
+    let answers = this.known.get(column);
+    if (!answers) this.known.set(column, (answers = new Map()));
+    let heights = answers.get(row);
+    if (!heights) answers.set(row, (heights = this.findStandingHeights(x, y)));
     return heights;
   }
 
@@ -277,15 +279,18 @@ export class RoomSurfaces {
     return true;
   }
 
+  /** To the 5 cm grid that clear runs are measured on, so that neighbouring measurements share answers. */
+  static snap(v: number): number {
+    return Math.round(v * 20) / 20;
+  }
+
   /** How far one can walk in a direction before being stopped, up to a limit. */
   clearRun(from: Vector3, angle: number, limit: number): number {
     const pace = 0.05;
-    // Looks at points on a 5 cm grid, so that neighbouring measurements share answers.
-    const snap = (v: number) => Math.round(v * 20) / 20;
     let { z } = from;
     let slot = 0;
     for (let run = pace; run <= limit; run += pace) {
-      const x = snap(from.x + run * Math.cos(angle)), y = snap(from.y + run * Math.sin(angle));
+      const x = RoomSurfaces.snap(from.x + run * Math.cos(angle)), y = RoomSurfaces.snap(from.y + run * Math.sin(angle));
       const next = this.stepFrom(x, y, z);
       if (next !== undefined) {
         z = next;

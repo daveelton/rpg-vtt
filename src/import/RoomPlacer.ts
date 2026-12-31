@@ -1,4 +1,4 @@
-import { Vector3 } from "three";
+import { Vector3, type Box3 } from "three";
 import type { RoomModel } from "../room/RoomModel.ts";
 import { SceneModel, type JoinEnd, type SceneInfo } from "../scene/SceneModel.ts";
 
@@ -55,6 +55,12 @@ export class RoomPlacer {
     return new Vector3(...[where.x + nudge(0), where.y + nudge(1), where.z].map((v) => +v.toFixed(2) + 0));
   }
 
+  /** The outside of the room that an opening is in, if it is in an outer wall across this axis. */
+  private static outside({ info: { bounds } }: RoomModel, opening: Box3, k: "x" | "y"): { at: number; side: "min" | "max" } | undefined {
+    const middle = (opening.min[k] + opening.max[k]) / 2, axis = k === "x" ? 0 : 1;
+    return (["min", "max"] as const).map((side) => ({ at: bounds[side][axis], side })).find(({ at }) => Math.abs(at - middle) < 0.6);
+  }
+
   /** Where one side of a join would put the room on the other side, if that can be told. */
   private offsets(there: JoinEnd, here: JoinEnd, gapSquares = 0): Vector3[] {
     const base = this.placed.get(there[0]), other = this.rooms.get(there[0]), room = this.rooms.get(here[0]);
@@ -64,6 +70,11 @@ export class RoomPlacer {
     const middle = (box: typeof a) => box.getCenter(new Vector3()).setZ(Math.round(box.min.z * 10) / 10); // doors hang a hair above the floor
     const from = middle(a);
     const offset = base.clone().add(from).sub(middle(b));
+    // Doorways are often given at the inside of the wall. It is the outsides that should touch.
+    for (const k of ["x", "y"] as const) {
+      const [faceA, faceB] = [RoomPlacer.outside(other, a, k), RoomPlacer.outside(room, b, k)];
+      if (faceA && faceB && faceA.side !== faceB.side) offset[k] = base[k] + faceA.at - faceB.at;
+    }
     if (gapSquares > 0) {
       // Out through the door: away from the middle of the room it is in.
       const { min, max } = other.info.bounds;

@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import type { RoomSurfaces } from "./RoomSurfaces.ts";
+import { RoomSurfaces } from "./RoomSurfaces.ts";
 
 /** How a figure gets from one standing place to another close by. */
 export interface FootPath {
@@ -103,7 +103,8 @@ export class FootPathFinder {
       const heading = Math.atan2(b.y - a.y, b.x - a.x);
       const paces = Math.ceil(run / FootPathFinder.PITCH);
       for (let p = 0; p <= paces; p++) {
-        const x = a.x + ((b.x - a.x) * p) / paces, y = a.y + ((b.y - a.y) * p) / paces;
+        // On the grid that widths are measured on, so that a place beside a slot isn't measured inside it.
+        const x = RoomSurfaces.snap(a.x + ((b.x - a.x) * p) / paces), y = RoomSurfaces.snap(a.y + ((b.y - a.y) * p) / paces);
         const z = this.surfaces.walk(a, x, y);
         if (z !== undefined) width = Math.min(width, this.widthAcross(new Vector3(x, y, z), heading));
       }
