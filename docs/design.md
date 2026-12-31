@@ -47,6 +47,20 @@ Where floor is missing between two doors, a plain strip is added. It belongs to 
 
 A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 
+## Regions
+
+A region is a template laid on the board: a blast, a breath of fire, a wall, a patch of web. **It is still on trial:** regions are only in the GM's window, and aren't saved, undone or sent to the players. `RegionTool` holds them for now; they belong in `Game` once they are settled.
+
+**It shows, and decides nothing.** The shape is drawn as coloured glass. Squares it crosses are shaded, and a token is tinted where it is inside, with a bright line where the shell cuts it. Nothing says who is caught, as rule sets differ on what being partly inside means. A square is shaded strongly where its ground is inside, and faintly if the shape only enters the space of a figure standing there. Regions go through walls, because the app can't tell what a wall would stop: most are cut low to show the room.
+
+**Most shapes are an outline on the floor with a height** (`Outline`, `Prism`): cubes, cylinders, walls, and any other shape, which is made by painting its squares. Each painted square is measured from its own floor, so stairs and galleries work. Drawing an outline freehand was left out, as it is slow in the middle of a game, and on stairs it isn't clear which floor its height is from. Spheres, cones and lines are shapes of their own. The last two are aimed, and can slope up to another storey. A region may have several pieces, and `Volume` is all of them together.
+
+The same sums are done twice: in each shape's `outside`, to find the squares, and on the graphics card in `VolumeShading`, for the exact cut on any surface. A change to one needs the same change to the other. The tests cover only the first, so look at the second.
+
+**Where it goes.** A region snaps to the middles and corners of squares, as rule sets differ on which. A cube goes only where it fits the squares, unless it is turned. A cone or a line pointed almost straight, or almost corner to corner, is made so.
+
+**The rule set** is a setting for the whole app (`Settings`), kept in the browser. `RuleSet` says what each shape starts as, what it is called, which sizes are on show, and which shapes are offered first. The rest is folded under "Advanced", so that a GM sees only what they are likely to need. The D20 sizes and order come from the shapes of the spells and monsters in the free D&D rules. The Savage Worlds ones are the printed templates. A region keeps the rules it was made for when the setting is changed.
+
 ## The game and its windows
 
 `Game` is the state of play: tokens, rules, marked squares, open doors, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
@@ -67,6 +81,8 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Finding squares takes a few seconds each time a map is opened, in each window. Left alone while there is no server to keep the results.
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square.
+- There can be sixteen regions at once.
+- While squares are being painted, dragging with the left button paints and doesn't turn the view.
 - Moves aren't added up. The box at the bottom left says how far a token last moved, for working out what is left when a move is split. So does the token's form, where that move can be taken back by itself, whatever has been done since.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
 - Which doors meet is written by hand, by whoever makes the map. Rooms can't be turned, only moved.
@@ -74,4 +90,4 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 
 ## Checking that it works
 
-`npm test` checks squares, routes, joins, doors, visibility and saved games, on the real rooms, and how maps are read, placed and checked. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.
+`npm test` checks squares, routes, joins, doors, visibility and saved games, on the real rooms, how maps are read, placed and checked, and the shapes of regions. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.

@@ -31,7 +31,8 @@ If you use Claude Code, you can point it at this repository and ask it to do thi
 4. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red. Hatched squares are rough ground, which costs more to enter: "Mark rough ground" adds or clears them.
 5. **Show the players a room.** Everything starts hidden. Click "Open players' window", drag the tab to a window of its own, then tick rooms under "Player view". Opening a door doesn't show the room behind it: that is a separate choice.
 6. **Hide an ambush.** The players don't see the guards until you tick "Players see tokens", and you can hide any one of them.
-7. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.
+7. **Lay down a blast.** Under "Regions", pick a shape and click where it goes. A cone or a line is then pointed, a wall goes from click to click, and "Paint" makes any other shape from squares. First choose your rule set under "Settings", so that each shape starts at a likely size. This is on trial: the players don't see regions yet, and they aren't saved.
+8. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.
 
 The game is kept in your browser as you play. "This game" saves it to a file, opens one, or starts again.
 
@@ -50,7 +51,7 @@ Your maps are kept in `my-maps/`, which updates never touch. `node tools/add-map
 - [docs/requirements.md](docs/requirements.md): what it has to do, what is left out on purpose, and what may come later.
 - [docs/design.md](docs/design.md): how it works, and why. Start here to change anything.
 - [docs/making-rooms.md](docs/making-rooms.md): what a room needs, for anyone making one, with a page each for Claude using 3D Builds, for any other tool, and for the file that holds a map.
-- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/import/` reads maps and `src/check/` checks them, both for the page and for the commands in `tools/`.
+- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/regions/` has the shapes for spells and blasts, and what each rule set makes of them. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/import/` reads maps and `src/check/` checks them, both for the page and for the commands in `tools/`.
 - `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
 - `examples/` holds three finished maps, each as one file. They are not in the list until added.
 - `npm test` checks the squares, routes, doors and rules on the real rooms, and the reading and checking of maps.
