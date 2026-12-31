@@ -15,7 +15,7 @@ export class SquaresView {
    */
   targets: Mesh[] = [];
   private readonly map: SquareMap;
-  /** Hatching on the squares the GM has marked as challenging. */
+  /** Hatching on the squares the GM has marked as rough ground. */
   private readonly hatching = new Map<Square, LineSegments>();
   private isShown: (square: Square) => boolean = () => true;
   private readonly bySquare = new Map<Square, { sheet: Mesh; edge: LineLoop; inner: LineLoop; target: Mesh }>();
@@ -73,7 +73,7 @@ export class SquaresView {
     }
   }
 
-  /** Hatches the squares marked as challenging. */
+  /** Hatches the squares marked as rough ground. */
   hatch(squares: ReadonlySet<Square>): void {
     for (const [square, hatch] of this.hatching) {
       if (squares.has(square)) continue;

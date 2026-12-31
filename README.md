@@ -25,7 +25,7 @@ If you use Claude Code, you can point it at this repository and ask it to do thi
 
 1. **Look around.** Drag to turn, right-drag to move, scroll to zoom. Try "From above", and "Cut away above" to see under the galleries.
 2. **Move a token.** Click one: green squares are within its move, blue within its run. Point at a square to see the way there, then click to go. Nothing is out of bounds, and Undo takes it back.
-3. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered.
+3. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red.
 4. **Show the players a room.** Everything starts hidden. Click "Open players' window", drag the tab to a window of its own, then tick rooms under "Player view".
 5. **Hide an ambush.** The players don't see the guards until you tick "Players see tokens", and you can hide any one of them.
 6. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.

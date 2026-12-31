@@ -15,6 +15,7 @@ import { SquaresView } from "../board/SquaresView.ts";
 import { SavedGames, type SavedGame } from "./SavedGames.ts";
 import { StarterTokens } from "./StarterTokens.ts";
 import { TokensView } from "../board/TokensView.ts";
+import { ChallengesView } from "../board/ChallengesView.ts";
 import { WaysView } from "../board/WaysView.ts";
 import { PlayersFeed } from "./PlayersFeed.ts";
 
@@ -23,9 +24,11 @@ export class GmWindow {
   private readonly board = new BoardView();
   private readonly players = new PlayersFeed(this.board);
   private readonly ways = new WaysView();
+  private readonly challenges = new ChallengesView();
   private readonly status = document.querySelector<HTMLOutputElement>("#status")!;
   private readonly mapChoice = document.querySelector<HTMLSelectElement>("#map")!;
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
+  private readonly showChallenges = document.querySelector<HTMLInputElement>("#show-challenges")!;
   private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
   private readonly asPlayers = document.querySelector<HTMLInputElement>("#as-players")!;
   private readonly panels = document.querySelector<HTMLElement>("#panels")!;
@@ -80,7 +83,7 @@ export class GmWindow {
       this.tokens = new TokensView(game, this.board);
       this.markersView = new MarkersView(markers, this.board);
       this.outlines = new OutlinesView(place);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.outlines.group, this.markersView.group);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
       if (!saved) new StarterTokens(place.squares, game.rules).addTo(game, markers.length === 0);
@@ -184,6 +187,7 @@ export class GmWindow {
     document.querySelector("#open-players")!.addEventListener("click", () => open("/players.html", "rpg-vtt players"));
     this.undoButton.addEventListener("click", () => this.undo());
     this.marking.addEventListener("change", () => { this.placing = false; this.pickUp(undefined); });
+    this.showChallenges.addEventListener("change", () => this.refresh());
     this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
     this.cut.addEventListener("input", () => { this.board.cutAbove(this.cutHeight); this.refresh(); });
   }
@@ -275,7 +279,9 @@ export class GmWindow {
     if (game) {
       const inView = (rooms: readonly string[]) => (asPlayers ? game.playersSeeAny(rooms) : game.gmSeesAny(rooms));
       const isShown = (token: Token) => token.square.spot.z < height && (asPlayers ? game.playersSee(token) : inView(token.square.rooms));
-      this.squares!.filter((square) => square.spot.z < height && inView(square.rooms));
+      const isSquareShown = (square: Square) => square.spot.z < height && inView(square.rooms);
+      this.squares!.filter(isSquareShown);
+      this.challenges.show(this.showChallenges.checked ? game.squares.squares.filter(isSquareShown) : [], game.rules, game.squares.squareSize);
       this.tokens!.filter(isShown);
       // Names show on the board while they are in view in the list. Each gives way to a token standing on it.
       this.markersView!.filter((marker) => {
@@ -325,11 +331,14 @@ export class GmWindow {
     if (!options) {
       this.status.textContent = !this.game ? ""
         : this.placing ? "Click a square for the new token, or press Escape."
-        : this.marking.checked ? "Click squares to mark them as challenging, or to clear them. Press Escape when done."
+        : this.marking.checked ? "Click squares that are hard going, such as mud or rubble, to mark them or clear them. Press Escape when done."
         : (this.asPlayers.checked || this.players.isWatched) && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
         : "Click a token to pick it up. Drag to turn, right-drag to move, scroll to zoom.";
+      if (this.showChallenges.checked && this.game) {
+        this.status.append(WaysView.line(ChallengesView.COLOR, "a climb or a squeeze between two squares"));
+      }
       return;
     }
     const { name } = options.token.details, { move, run } = options.ranges;
