@@ -1,5 +1,7 @@
 # What rpg-vtt has to do
 
+**This is a virtual tabletop, not the game.** It takes the place of the map and the miniatures, and the people at the table know the rules and apply them.
+
 The requirements, at a high level. Everything here is built, except what is under "Later". How it works is in [design.md](design.md).
 
 ## Who it's for
