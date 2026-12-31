@@ -40,13 +40,18 @@ export class Square {
     this.links.set(other, way);
     other.links.set(this, { ...way, points: way.points.toReversed() });
   }
+
+  unlink(other: Square): void {
+    this.links.delete(other);
+    other.links.delete(this);
+  }
 }
 
 /** All the squares of a room, or of a scene of joined rooms. The game is played on this; the 3D model only draws it. */
 export class SquareMap {
   readonly squareSize: number;
   readonly squares: readonly Square[];
-  /** Places a figure would fit but can't get to even by climbing, such as the tops of outer walls. */
+  /** Places a figure would fit but nobody goes: those that can't be got to even by climbing, and the tops of walls. */
   readonly leftOut: readonly Square[];
 
   constructor(squareSize: number, squares: readonly Square[], leftOut: readonly Square[]) {

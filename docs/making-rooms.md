@@ -7,7 +7,8 @@ A room is a full-size 3D model to look at and move figures around in, like a bat
 - **Doors that open.** Each door leaf is a part of its own, made shut. It may swing either way, or slide.
 - **Only the room.** Leave out playing pieces, the ceiling, and anything standing in for the rooms around it. An upper storey is fine: the GM can cut away everything above a chosen height.
 - **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The other room then has a plain opening.
-- **Walls that can't be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top. Where nobody should get up, make it 2 m higher than the ground beside it, with sheer sides: footholds count.
+- **Walls cut away to show the room.** Where a wall or rock really goes on up to the ceiling, put "cutaway" in the name of its part, such as `rock_cutaway`. Nobody can then stand on top, however low it was cut. Keep it apart from anything that could be climbed. Without such a name, the app guesses from the shape.
+- **Things that can be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top: a table, a boulder, a ledge.
 
 ## Caves and the open air
 
@@ -19,7 +20,7 @@ A room is a full-size 3D model to look at and move figures around in, like a bat
 
 The app makes the best of these, so don't change a room to put them right:
 
-- **Open edges and low walls.** Figures never step off an edge, and climb a low wall only if there is somewhere to stand beyond it.
+- **Open edges and low walls.** Figures never step off an edge, and cross a low wall only if there is somewhere to stand beyond it.
 - **Neighbouring rooms.** Their grids needn't match. They may touch, overlap a little, or leave a gap: figures step over 0.4 m, and more can be filled with plain floor between two doors.
 - **Doorways a little out of line,** as long as 0.8 m of the opening is shared.
 - **Doors and stairs made in both rooms.** The app can leave a part out by name.

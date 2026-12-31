@@ -1,8 +1,8 @@
 import type { Object3D, Mesh } from "three";
 import { Matrix4, Vector3 } from "three";
 
-/** A face crossed by a vertical line: its height, and whether it faces up. */
-interface Crossing { z: number; up: boolean }
+/** A face crossed by a vertical line: its height, whether it faces up, and whether it is where a wall was cut away. */
+interface Crossing { z: number; up: boolean; cut: boolean }
 
 /** A figure's needs, in metres. They decide where it can stand and walk. */
 export const FIGURE = {
@@ -25,9 +25,13 @@ export class RoomSurfaces {
   private static readonly BUCKET = 0.25;
   /** Materials a figure pushes through instead of standing on. The model gives each part's material. */
   static readonly FOLIAGE = /\b(fern|foliage|leaf|leaves|grass|reeds?)\b/i;
+  /** Parts named so are walls that really go on up to the ceiling. Nobody stands where they were cut. */
+  static readonly CUT_AWAY = /cut[-_ ]?away/i;
   private readonly buckets = new Map<number, number[]>();
   /** Nine numbers per triangle. */
   private readonly corners: number[] = [];
+  /** The first of the nine numbers of each triangle of a cut-away wall. */
+  private readonly cuts = new Set<number>();
   /** Answers already worked out, by x and then y, to the millimetre. */
   private readonly known = new Map<number, Map<number, number[]>>();
 
@@ -49,13 +53,13 @@ export class RoomSurfaces {
     for (const part of root.children) {
       if (except.has(part.name) || RoomSurfaces.FOLIAGE.test(part.userData.material ?? "")) continue;
       part.traverse((node) => {
-        if ((node as Mesh).isMesh) surfaces.addMesh(node as Mesh, toScene);
+        if ((node as Mesh).isMesh) surfaces.addMesh(node as Mesh, toScene, RoomSurfaces.CUT_AWAY.test(part.name));
       });
     }
     return surfaces;
   }
 
-  private addMesh(mesh: Mesh, toScene: Matrix4): void {
+  private addMesh(mesh: Mesh, toScene: Matrix4, isCut: boolean): void {
     const matrix = new Matrix4().multiplyMatrices(toScene, mesh.matrixWorld);
     const position = mesh.geometry.getAttribute("position");
     const index = mesh.geometry.getIndex();
@@ -67,7 +71,7 @@ export class RoomSurfaces {
         p.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrix);
         triangle.push(p.x, p.y, p.z);
       }
-      this.addTriangle(triangle);
+      this.addTriangle(triangle, isCut);
     }
   }
 
@@ -76,11 +80,12 @@ export class RoomSurfaces {
     return (a + 16384) * 32768 + b + 16384;
   }
 
-  addTriangle(t: number[]): void {
+  addTriangle(t: number[], isCut = false): void {
     const area = (t[3] - t[0]) * (t[7] - t[1]) - (t[6] - t[0]) * (t[4] - t[1]);
     if (Math.abs(area) < 1e-9) return; // vertical: no surface to stand on, and nothing overhead
     const id = this.corners.length;
     this.corners.push(...t);
+    if (isCut) this.cuts.add(id);
     const cell = (v: number) => Math.floor(v / RoomSurfaces.BUCKET);
     for (let x = cell(Math.min(t[0], t[3], t[6])); x <= cell(Math.max(t[0], t[3], t[6])); x++) {
       for (let y = cell(Math.min(t[1], t[4], t[7])); y <= cell(Math.max(t[1], t[4], t[7])); y++) {
@@ -168,14 +173,29 @@ export class RoomSurfaces {
       const u = (px * vy - vx * py) / area;
       const v = (ux * py - px * uy) / area;
       if (u < 0 || v < 0 || u + v > 1) continue;
-      found.push({ z: c[i + 2] + u * (c[i + 5] - c[i + 2]) + v * (c[i + 8] - c[i + 2]), up: area > 0 });
+      found.push({ z: c[i + 2] + u * (c[i + 5] - c[i + 2]) + v * (c[i + 8] - c[i + 2]), up: area > 0, cut: this.cuts.size > 0 && this.cuts.has(i) });
     }
     return found.sort((a, b) => a.z - b.z);
+  }
+
+  /** Whether the model says which of its walls are cut away, so that it needn't be guessed. */
+  get namesCutAway(): boolean {
+    return this.cuts.size > 0;
   }
 
   /** Whether there is floor at about this height, even with something standing on it. */
   hasFloor(x: number, y: number, z: number): boolean {
     return this.crossings(x, y).some((face) => face.up && Math.abs(face.z - z) < 0.1);
+  }
+
+  /** How deep the solid piece is whose top is at this height. */
+  solidBelow(x: number, y: number, z: number): number {
+    let within = 0; // pieces that the height reached is inside
+    for (const face of this.crossings(x, y).filter((f) => f.z < z + 0.01).reverse()) {
+      within += face.up ? 1 : -1;
+      if (within <= 0) return z - face.z;
+    }
+    return 0;
   }
 
   /** Heights at which a figure has something underfoot and room for its head. */
@@ -193,7 +213,7 @@ export class RoomSurfaces {
     const faces = this.crossings(x, y);
     const heights: number[] = [];
     for (const floor of faces) {
-      if (!floor.up || floor.z - (heights.at(-1) ?? -Infinity) < touching) continue;
+      if (!floor.up || floor.cut || floor.z - (heights.at(-1) ?? -Infinity) < touching) continue;
       // Something resting on the floor has its underside level with it. An underside just below
       // is that of the floor itself: a line painted on it, say, or a carpet.
       if (faces.some((f) => !f.up && f.z > floor.z - 0.001 && f.z - floor.z < touching)) continue;

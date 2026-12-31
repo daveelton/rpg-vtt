@@ -1,6 +1,7 @@
 import { Vector3, type Box3 } from "three";
 import type { RoomModel } from "../room/RoomModel.ts";
 import { FIGURE, RoomSurfaces } from "../room/RoomSurfaces.ts";
+import { HighPlaces } from "../squares/HighPlaces.ts";
 import { Routes, SquareMap, USUAL_RULES, type Square } from "../squares/SquareMap.ts";
 import type { MarkerList } from "../scene/Marker.ts";
 import type { Finding } from "./Finding.ts";
@@ -128,9 +129,9 @@ export class RoomChecker {
         this.ask(`${piece.length === 1 ? "A square is" : `${piece.length} squares are`} cut off from the rest: ${RoomChecker.around(piece)}. A token can still be put there.`);
       }
     }
-    const unreached = this.room.squares.leftOut.filter(({ spot }) => spot.z < this.mainLevel + 6);
+    const unreached = this.room.squares.leftOut;
     if (unreached.length > 0) {
-      this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} to stand can't be reached: ${RoomChecker.around(unreached)}. That is as it should be for the tops of walls and the like.`);
+this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a figure would fit ${unreached.length > 1 ? "are" : "is"} left out of play, as the top of a wall or out of reach: ${RoomChecker.around(unreached)}.${this.room.surfaces.namesCutAway ? "" : " The tops of walls are guessed from their shape. To say for certain, put \"cutaway\" in the names of the walls that really go up to the ceiling."}`);
     }
   }
 
@@ -203,6 +204,7 @@ export class RoomChecker {
     const [main] = SquareMap.groups(this.room.squares.squares);
     const left = main.filter((square) => !easy.has(square));
     const tops: string[] = [];
+    const places = new HighPlaces(this.room.surfaces, this.room.info.squareSize);
     for (const area of SquareMap.groups(left, (way) => !Routes.isChallenging(way, USUAL_RULES))) {
       const inside = new Set(area);
       const ways = area.flatMap((square) => [...square.links].filter(([other, way]) => !inside.has(other) && Routes.isChallenging(way, USUAL_RULES)));
@@ -213,33 +215,19 @@ export class RoomChecker {
       if (best.climb === 0) {
         if (area.length < 3) continue; // behind a counter, say
         this.ask(`${where} can only be reached by a squeeze, ${best.width.toFixed(1)} m wide, ${from}. If anyone should pass easily, leave ${USUAL_RULES.squeezeBelow} m or more clear.`);
-      } else if (this.isTop(area)) {
+      } else if (places.isTop(area)) {
         if (area.length >= 4) tops.push(`${where}, by ${best.climb.toFixed(1)} m`);
       } else if (area.length >= 3) {
         this.ask(`${where} can only be reached by a climb of ${best.climb.toFixed(1)} m, ${from}. The nearest ground that can be walked to is at ${RoomChecker.at(...this.nearest(easy, area).place)}. If it should be walked to from there, keep each step to ${FIGURE.step} m.`);
       }
     }
-    if (tops.length > 0) this.fine(`Figures can climb up onto high places: ${tops.join("; ")}. The tops of walls are often among them. Only a sheer side, 2 m high or more, keeps figures off.`);
+    if (tops.length > 0) this.fine(`Figures can climb up onto: ${tops.join("; ")}.`);
   }
 
   /** The one of some squares that is closest to any of an area. */
   private nearest(squares: ReadonlySet<Square>, area: readonly Square[]): Square {
     const far = (square: Square) => Math.min(...area.map(({ spot }) => spot.distanceTo(square.spot)));
     return [...squares].reduce((best, square) => (far(square) < far(best) ? square : best));
-  }
-
-  /** Whether an area stands above what is round it, as the top of a wall or a table does, and isn't ground with walls round it. */
-  private isTop(area: readonly Square[]): boolean {
-    const size = this.room.info.squareSize, inside = new Set(area.map(({ centre }) => `${centre.x.toFixed(1)},${centre.y.toFixed(1)}`));
-    let higher = 0, lower = 0;
-    for (const { centre, spot } of area) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const [x, y] = [centre.x + dx * size, centre.y + dy * size];
-      if (inside.has(`${x.toFixed(1)},${y.toFixed(1)}`)) continue;
-      const top = Math.max(-Infinity, ...this.room.surfaces.standingHeights(x, y));
-      if (top > spot.z + FIGURE.step) higher++;
-      else if (top < spot.z - FIGURE.step) lower++;
-    }
-    return lower > higher;
   }
 
   /** Squares of the floor that drop out of play because furniture and the like leave nowhere to stand. */

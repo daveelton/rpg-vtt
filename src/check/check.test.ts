@@ -148,6 +148,26 @@ test("what only the maker can judge is asked about", async () => {
   }
 });
 
+test("nobody goes on top of walls, however they could be climbed", async () => {
+  // Rock 3 m high with a foothold beside it, a crate, and a gallery with a broken stair.
+  const room = await new Design().floor(-6, -6, 6, 6)
+    .add("rock", [[-6, 2, 0, 0, 6, 3], [0, 4, 0, 2, 6, 1.5]])
+    .add("crate", [[-4, -4, 0, -2, -2, 1.2]])
+    .add("gallery", [[2, -6, 2.7, 6, -4, 3]]).add("steps", [[4, -4, 0, 6, -2, 1.5]]).room();
+  const heights = (squares: readonly { spot: Vector3 }[]) => [...new Set(squares.map(({ spot }) => +spot.z.toFixed(1)))].sort();
+  assert.deepEqual(heights(room.squares.squares), [0, 1.2, 1.5, 3]);
+  assert.ok(room.squares.squares.filter(({ spot }) => spot.z > 2).every(({ spot }) => spot.y < 0), "only the gallery");
+  assert.equal(room.squares.leftOut.filter(({ spot }) => spot.y > 0).length, 6);
+});
+
+test("walls named as cut away are never stood on, and then nothing is guessed", async () => {
+  const cliffs = (name: string) => new Design().floor(-6, -6, 6, 6)
+    .add("cliff", [[-6, 2, 0, 0, 6, 3], [0, 4, 0, 2, 6, 1.5]]).add(name, [[2, -6, 0, 6, -2, 1]]).room();
+  const tops = async (name: string) => new Set((await cliffs(name)).squares.squares.map(({ spot }) => +spot.z.toFixed(1)));
+  assert.deepEqual(await tops("low_rock"), new Set([0, 1, 1.5])); // the cliff is taken for a wall
+  assert.deepEqual(await tops("rock_cutaway"), new Set([0, 1.5, 3]));
+});
+
 test("a file that isn't an export is refused in plain words", () => {
   assert.throws(() => RoomConverter.convert("hello", "x"), /isn't JSON/);
   assert.throws(() => RoomConverter.convert('{"format":"step"}', "x"), /isn't a "built 1" export/);

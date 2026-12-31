@@ -1,6 +1,7 @@
 import { Vector3, type Box3 } from "three";
 import { FootPathFinder } from "../room/FootPath.ts";
 import { FIGURE, type RoomSurfaces } from "../room/RoomSurfaces.ts";
+import { HighPlaces } from "./HighPlaces.ts";
 import { Square, SquareMap, type SquareShape } from "./SquareMap.ts";
 
 /**
@@ -12,6 +13,7 @@ import { Square, SquareMap, type SquareShape } from "./SquareMap.ts";
  *     the two of them, bending round corners if it must, or else can climb across;
  *  3. squares stay if links lead to them from the main floor or a doorway, or if
  *     they are level with the main floor but cut off from it, as by a barricade.
+ *     The tops of walls are left out (HighPlaces).
  */
 export class SquareFinder {
   /** Test points across a square, each way. */
@@ -47,13 +49,24 @@ export class SquareFinder {
   find(bounds: Box3, doorways: readonly Box3[]): SquareMap {
     const candidates = this.candidates(bounds);
     this.link(candidates);
-    const groups = SquareMap.groups(candidates);
+    const wallTops = this.wallTops(candidates, doorways);
+    for (const top of wallTops) for (const other of [...top.links.keys()]) top.unlink(other);
+    const groups = SquareMap.groups(candidates.filter((square) => !wallTops.has(square)));
     const floor = this.commonHeight(groups[0] ?? []);
     const kept = groups.filter((group, i) =>
       i === 0 || group.some((s) => Math.abs(s.centre.z - floor) < 0.05 || this.isAtDoorway(s, doorways)));
     const squares = kept.flat();
     const inUse = new Set(squares);
     return new SquareMap(this.size, squares, candidates.filter((s) => !inUse.has(s)));
+  }
+
+  /** Guesses at the tops of walls, unless the model says. Nobody belongs up there, even where rough rock could be climbed. */
+  private wallTops(candidates: readonly Square[], doorways: readonly Box3[]): Set<Square> {
+    if (this.surfaces.namesCutAway) return new Set();
+    const places = new HighPlaces(this.surfaces, this.size);
+    // The largest area is the floor, whatever is round it: this may be the top of a hill.
+    const [, ...areas] = SquareMap.groups(candidates, (way) => way.climb === 0);
+    return new Set(areas.filter((area) => !area.some((square) => this.isAtDoorway(square, doorways)) && places.isWallTop(area)).flat());
   }
 
   private candidates(bounds: Box3): Square[] {
