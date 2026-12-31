@@ -64,6 +64,17 @@
   .findings b { min-width: 0; font-weight: 600; }
   #drop-here { position: fixed; inset: 16px; z-index: 5; border: 3px dashed #d9541e; border-radius: 14px; background: #ffffffd0; display: grid; place-items: center; font-size: 26px; pointer-events: none; }
   #drop-here[hidden] { display: none; }
+  /* A phone: the controls in one row to slide along, the panels as a sheet at the bottom, and the board between. */
+  @media (max-width: 700px), (max-height: 500px) {
+    #controls { top: 6px; left: 6px; right: 6px; width: auto; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; padding: 6px 10px; gap: 14px; }
+    #controls > * { flex: none; }
+    #status { top: 58px; bottom: auto; left: 6px; max-width: calc(100vw - 12px); box-sizing: border-box; padding: 4px 10px; font-size: 13px; }
+    #panels { top: auto; left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 34vh; }
+  }
+  @media (max-height: 500px) and (min-width: 600px) {
+    #panels { top: 58px; left: auto; bottom: auto; width: 232px; max-height: calc(100vh - 64px); }
+    #status { max-width: calc(100vw - 256px); }
+  }
 </style>
 </head>
 <body>
