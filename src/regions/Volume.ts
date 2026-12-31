@@ -145,6 +145,11 @@ export class Volume {
     this.pieces = pieces;
   }
 
+  /** How far its largest piece goes from its middle or its tip. */
+  get reach(): number {
+    return Math.max(...this.pieces.map(({ reach }) => reach));
+  }
+
   outside(point: Vector3): number {
     return Math.min(...this.pieces.map((piece) => piece.outside(point)));
   }

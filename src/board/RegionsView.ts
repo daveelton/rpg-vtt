@@ -34,6 +34,16 @@ export class RegionsView {
     this.draw();
   }
 
+  /** The shells to point at. Not those that are carried, as they go where their owner goes. */
+  get targets(): Object3D[] {
+    return this.shells.children.filter(({ userData }) => userData.region && userData.region.carrier === undefined);
+  }
+
+  /** Which of the shells pointed at is meant: the smallest, as it may be inside the others. */
+  static meant(shells: readonly Object3D[]): Region | undefined {
+    return shells.map(({ userData }) => userData.region as Region).sort((a, b) => a.volume!.reach - b.volume!.reach)[0];
+  }
+
   /** Draws the same regions again. Only those that are carried can be somewhere else by now. */
   draw(): void {
     // The last ones are thrown away only when the next have been drawn, or their shaders would be made afresh each time.
@@ -51,7 +61,11 @@ export class RegionsView {
     const corners: number[] = [], whose: number[] = [], whole: number[] = [];
     now.forEach(({ region, volume, reached, isFaint }, i) => {
       const [strength, line] = isFaint ? [this.strength / 2, 0.4] : [this.strength];
-      for (const piece of volume.pieces) this.shells.add(...VolumeShell.draw(piece, region.color, strength, line));
+      for (const piece of volume.pieces) {
+        const [surface, edges] = VolumeShell.draw(piece, region.color, strength, line);
+        surface.userData.region = region;
+        this.shells.add(surface, edges);
+      }
       // What carries a region shows where it is held.
       if (region.carrier === undefined) for (const { foot, at } of region.pins) this.shells.add(...RegionsView.pin(at, foot, region.color));
       for (const square of reached) {

@@ -29,7 +29,7 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - Offer every shape that the games need: spheres, cones, cubes, cylinders, lines and walls, and any other by painting its squares.
 - Start each one as the rule set in use has it, showing only what a GM is likely to change.
 - Players see them in rooms they can see, and never in a way that gives away a hidden token.
-- Let a token carry one: a flaming sphere that a player moves each turn, or a circle round a character.
+- Let a token own one, so that whoever runs the token runs it too. It can go where the token goes, or stay until it is moved. See [specs/regions.md](specs/regions.md).
 - Save them and undo them like everything else.
 
 **Doors** start shut, and the GM opens and shuts them. A shut door stands in the way of a move.

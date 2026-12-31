@@ -204,7 +204,7 @@ export class RegionsPanel {
 
   private slider(region: Region, measure: Measure): HTMLElement {
     const inWords = (value: number) => (measure === "turn" ? `${value}°`
-      : measure === "radius" && region.carrier !== undefined ? `${value} squares, ${region.rules.inWords(value - 0.5)} past its space`
+      : measure === "radius" && region.carrier !== undefined ? `${value} square${value === 1 ? "" : "s"}, ${region.rules.inWords(value - 0.5)} past its space`
       : region.rules.inWords(value));
     const [min, max, step] = RegionsPanel.limits(region, measure), value = region.sizeOf(measure);
     const input = Html.make("input", { type: "range", min: String(min), max: String(max), step: String(step) });

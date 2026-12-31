@@ -3,6 +3,7 @@ import type { Options } from "../game/Options.ts";
 import type { Door } from "../game/Door.ts";
 import type { Token } from "../game/Token.ts";
 import { MapList, type MapChoice } from "../scene/MapList.ts";
+import type { Region } from "../regions/Region.ts";
 import type { Marker } from "../scene/Marker.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { BoardView, type BoardPose, type Spot } from "../board/BoardView.ts";
@@ -15,6 +16,7 @@ import { TokensPanel } from "./panels/TokensPanel.ts";
 import { DoorsView } from "../board/DoorsView.ts";
 import { MarkersView } from "../board/MarkersView.ts";
 import { OutlinesView } from "../board/OutlinesView.ts";
+import { RegionsView } from "../board/RegionsView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
 import { SavedGames, type SavedGame } from "./SavedGames.ts";
 import { StarterTokens } from "./StarterTokens.ts";
@@ -286,7 +288,7 @@ export class GmWindow {
 
   private click(e: MouseEvent): void {
     if (this.regions?.isPlacing) return this.placeRegion(e, "click");
-    const { token, square, marker, door } = this.under(e);
+    const { token, square, marker, door, region } = this.under(e);
     if (marker) this.useMarker(marker);
     else if (door) this.game!.toggleDoor(door);
     else if (this.marking.checked) {
@@ -300,7 +302,7 @@ export class GmWindow {
       const { token: mover } = this.inHand;
       this.pickUp(undefined); // let go, so that a stray click can't move it again
       this.game!.move(mover, square);
-    }
+    } else if (region) this.regions!.pick(region);
   }
 
   private startPlacing(): void {
@@ -398,7 +400,7 @@ export class GmWindow {
     this.pickUp(this.inHand?.token);
   }
 
-  private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker; door?: Door } {
+  private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker; door?: Door; region?: Region } {
     if (!this.squares || !this.tokens) return {};
     const onlySquares = this.marking.checked || this.placing;
     if (onlySquares) return { square: this.board.under(e, this.squares.targets)?.userData.square };
@@ -413,15 +415,19 @@ export class GmWindow {
     if (token) return { token };
     // A name can be clicked too, but not while choosing where to go: it may be hiding the square.
     const label = this.inHand ? undefined : this.board.under(e, this.tokens.labels);
-    return label ? { token: TokensView.tokenOf(label) } : { square: thing?.userData.square };
+    if (label) return { token: TokensView.tokenOf(label) };
+    // Regions come last, as so much can be inside them.
+    const region = this.inHand ? undefined : RegionsView.meant(this.board.allUnder(e, this.regions!.view.targets));
+    return { square: thing?.userData.square, region };
   }
 
   private pointAt(e: MouseEvent): void {
     if (this.regions?.isPlacing) return this.placeRegion(e, "move");
-    const { token, square, marker, door } = this.under(e);
+    const { token, square, marker, door, region } = this.under(e);
     this.doors?.point(door);
-    this.board.canvas.style.cursor = token || marker || door || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
+    this.board.canvas.style.cursor = token || marker || door || region || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
     this.describe(token ? undefined : square);
+    if (region) this.status.textContent = this.regions!.adviceOn(region);
     if (door) this.status.textContent = `${door.title}: ${this.game!.isOpen(door) ? "open. Click to shut it." : "shut. Click to open it."}`;
   }
 
@@ -444,7 +450,7 @@ export class GmWindow {
         : (this.asPlayers.checked || this.players.isWatched) && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
-        : "Click a token to pick it up, or a door to open it. Drag to turn, right-drag to move, scroll to zoom.";
+        : "Click a token or a region to pick it up, or a door to open it. Drag to turn, right-drag to move, scroll to zoom.";
       const mover = this.lastMover;
       if (mover?.lastMoved && this.game?.tokens.includes(mover)) this.status.prepend(WaysView.line(undefined, `${mover.details.name} last moved ${mover.lastMoved}.`));
       if (this.showChallenges.checked && this.game) {

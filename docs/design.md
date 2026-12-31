@@ -49,7 +49,7 @@ A map can come with **map tokens** (`Marker` in the code): names and places that
 
 ## Regions
 
-A region is a template laid on the board: a blast, a breath of fire, a wall, a patch of web. Regions are part of the game (`Game`), so they are saved, sent and undone like the rest of it. The one being placed or adjusted is a clone that `RegionTool` works on. It goes into the game when it is in place, or when a slider is let go. So a half-placed region is never saved or seen by the players, and dragging a slider is one thing to undo. While one is in hand, Undo takes back its last point or stroke of paint.
+What they are for, and what was decided about them, is in [specs/regions.md](specs/regions.md). Regions are part of the game (`Game`), so they are saved, sent and undone like the rest of it. The one being placed or adjusted is a clone that `RegionTool` works on. It goes into the game when it is in place, or when a slider is let go. So a half-placed region is never saved or seen by the players, and dragging a slider is one thing to undo. While one is in hand, Undo takes back its last point or stroke of paint.
 
 **It shows, and decides nothing.** The shape is drawn as coloured glass. Squares it crosses are shaded, and a token is tinted where it is inside, with a bright line where the shell cuts it. Nothing says who is caught, as rule sets differ on what being partly inside means. A square is shaded strongly where its ground is inside, and faintly if the shape only enters the space of a figure standing there. Regions go through walls, because the app can't tell what a wall would stop: most are cut low to show the room.
 
@@ -57,11 +57,11 @@ A region is a template laid on the board: a blast, a breath of fire, a wall, a p
 
 The same sums are done twice: in each shape's `outside`, to find the squares, and on the graphics card in `VolumeShading`, for the exact cut on any surface. A change to one needs the same change to the other. The tests cover only the first, so look at the second.
 
-**Where it goes.** A region snaps to the middles and corners of squares, as rule sets differ on which. A cube goes only where it fits the squares, unless it is turned. A cone or a line pointed almost straight, or almost corner to corner, is made so.
+**Where it goes.** A click on a region picks it up. Anything else under the pointer comes first, as so much can be inside one, and of several regions the smallest is taken. A region snaps to the middles and corners of squares, as rule sets differ on which. A cube goes only where it fits the squares, unless it is turned. A cone or a line pointed almost straight, or almost corner to corner, is made so.
 
 **What the players see of one.** They see all of it if every place it is held by is in a room they can see. If it is held out of sight but reaches into such a room, they see only the squares it reaches there, as a flat patch. That patch is all that is sent, so it can't be traced back. A blast behind a shut door therefore shows on the players' side of the wall; the GM can hide any region, even before placing it. Its name is never sent. The GM sees fainter those that the players don't see.
 
-**A token can carry a region,** if it is all round one place: a sphere, a cube, a cylinder or a ring. It is held to the middle of the token's square, goes where the token goes, and leaves the board and comes back with it. The players see it only when they see the token. Otherwise it would give a hidden token away, even by the squares it reaches. While the token glides, both windows draw the region where the token is at that moment, though the game has it at the end of the move already. A flaming sphere is a token that looks like a ball and carries an area. "Add an area round it" makes one of a likely size. D20 rules measure such an area from the edge of the creature's space, so its radius is half a square more than they say.
+**A region that is carried** is held to the middle of its owner's square. Only a shape that is all round one place can be: a sphere, a cube, a cylinder or a ring. The players see it only when they see the token. Otherwise it would give a hidden token away, even by the squares it reaches. While the token glides, both windows draw the region where the token is at that moment, though the game has it at the end of the move already. "Add an area round it" makes one of a likely size. D20 rules measure such an area from the edge of the creature's space, so its radius is half a square more than they say.
 
 **The rule set** is a setting for the whole app (`Settings`), kept in the browser. `RuleSet` says what each shape starts as, what it is called, which sizes are on show, and which shapes are offered first. The rest is folded under "Advanced", so that a GM sees only what they are likely to need. The D20 sizes and order come from the shapes of the spells and monsters in the free D&D rules. The Savage Worlds ones are the printed templates. A region keeps the rules it was made for when the setting is changed.
 
@@ -86,7 +86,7 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square.
 - There can be sixteen regions at once.
-- Cones, lines, walls along a path and paintings can't be carried by a token.
+- Cones, lines, walls along a path and paintings can't be carried by a token. A painting can't be moved either, only painted again.
 - A region moved by hand jumps to its new place in the players' window. Only carried ones glide.
 - While squares are being painted, dragging with the left button paints and doesn't turn the view.
 - Moves aren't added up. The box at the bottom left says how far a token last moved, for working out what is left when a move is split. So does the token's form, where that move can be taken back by itself, whatever has been done since.

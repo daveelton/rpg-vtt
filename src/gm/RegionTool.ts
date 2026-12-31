@@ -123,6 +123,13 @@ export class RegionTool {
     return `Click ${places} of a square for the ${part} of the ${what}. Press Escape to give up.`;
   }
 
+  /** What a click on a region on the board would do. */
+  adviceOn(region: Region): string {
+    const { name = region.name, owner, placing = region.placing } = this.inGame(region) ?? {};
+    const whose = this.game.tokens.find(({ id }) => id === owner)?.details.name;
+    return `${name}${whose ? `, owned by ${whose}` : ""}. ${placing === "paint" ? "Click to find it in the list." : "Click to move it."}`;
+  }
+
   /** What stepBack would take back, if a region is in hand. */
   get lastStep(): string | undefined {
     if (!this.inHand) return undefined;
@@ -173,6 +180,17 @@ export class RegionTool {
   /** Puts a region on the board from nothing. */
   private begin(region: Region, isNew: boolean): void {
     this.hold(region, region.placing === "aim" ? "spot" : region.placing, isNew);
+  }
+
+  /** On a click on the board: takes a region up, to be put somewhere else. A painting is only shown in the list. */
+  pick(clicked: Region): void {
+    const region = this.inGame(clicked); // what was clicked may be only what the players see of it
+    if (!region) return;
+    if (region.placing === "paint") {
+      this.working = region.clone();
+      this.show();
+    } else this.takeUp(region, "spot");
+    this.panel.reveal();
   }
 
   private takeUp(region: Region, step: "spot" | "paint"): void {

@@ -269,7 +269,12 @@ export class BoardView {
 
   /** What is under the pointer, nearest first. */
   under(e: MouseEvent, things: Object3D[]): Object3D | undefined {
-    return this.rayTo(e).intersectObjects(things, true)[0]?.object;
+    return this.allUnder(e, things)[0];
+  }
+
+  /** Everything under the pointer, nearest first. */
+  allUnder(e: MouseEvent, things: Object3D[]): Object3D[] {
+    return this.rayTo(e).intersectObjects(things, true).map(({ object }) => object);
   }
 
   /** The same, with the point that is hit, in the scene's axes. */
