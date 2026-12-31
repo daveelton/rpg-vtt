@@ -8,7 +8,9 @@ It is early days: made for one computer with a TV as a second screen, and tried 
 
 ## Get it running
 
-You need [Node.js](https://nodejs.org) 22.18 or newer. In the project's folder:
+You need [Node.js](https://nodejs.org) 22.18 or newer, and nothing else. Blender is only one way to make maps of your own: neither the app nor its scripts use it.
+
+In the project's folder:
 
 ```sh
 npm install
