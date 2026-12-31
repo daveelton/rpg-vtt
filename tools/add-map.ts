@@ -9,7 +9,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import { MapFolder } from "./lib/MapFolder.ts";
-import { MapReport } from "./lib/MapReport.ts";
+import { MapReport } from "../src/check/MapReport.ts";
 import { MyMaps } from "./lib/MyMaps.ts";
 
 const { values, positionals } = parseArgs({ allowPositionals: true, options: { name: { type: "string" } } });
@@ -18,7 +18,7 @@ if (positionals.length === 0) {
   process.exit(2);
 }
 try {
-  const map = new MapFolder(positionals);
+  const map = MapFolder.read(positionals);
   const report = await MapReport.of(map);
   console.log(report.toString());
   if (!report.scene) throw new Error("the rooms can't be put together until that is put right.");
@@ -29,7 +29,7 @@ try {
   if (!values.name && existsSync(old) && JSON.parse(readFileSync(old, "utf8")).scene !== map.info.scene) {
     throw new Error(`there is another map in my-maps/${name}. Give this one a different --name.`);
   }
-  map.save(folder);
+  MyMaps.keep(name, map.converted());
   const lost = Object.values(map.info.rooms).filter(({ placement }) => !placement).map(({ title }) => title);
   console.log(`Added "${map.info.scene}" in my-maps/${name}${lost.length > 0 ? `, without ${lost.join(" and ")}` : ""}. Refresh the GM's window and choose it from the list of maps.`);
 } catch (error) {

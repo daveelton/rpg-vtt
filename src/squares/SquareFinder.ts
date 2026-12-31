@@ -145,8 +145,13 @@ export class SquareFinder {
   }
 
   private linkIfWalkable(a: Square, b: Square): boolean {
-    const inEither = (x: number, y: number) => [a, b].some((s) =>
-      Math.abs(x - s.centre.x) <= this.size / 2 + 1e-6 && Math.abs(y - s.centre.y) <= this.size / 2 + 1e-6);
+    const half = this.size / 2 + 1e-6;
+    const [ax, ay, bx, by] = [a.centre.x, a.centre.y, b.centre.x, b.centre.y];
+    const [short, long] = [Math.abs(ax - bx), Math.abs(ay - by)].sort((p, q) => p - q);
+    // Side by side, the ground between them counts too: between two rooms there is the thickness of the walls.
+    const inEither = short < long / 2
+      ? (x: number, y: number) => x >= Math.min(ax, bx) - half && x <= Math.max(ax, bx) + half && y >= Math.min(ay, by) - half && y <= Math.max(ay, by) + half
+      : (x: number, y: number) => [a, b].some(({ centre }) => Math.abs(x - centre.x) <= half && Math.abs(y - centre.y) <= half);
     const way = this.paths.find(a.spot, b.spot, inEither);
     if (way) a.linkTo(b, way);
     return way !== undefined;

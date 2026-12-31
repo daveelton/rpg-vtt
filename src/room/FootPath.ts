@@ -1,5 +1,5 @@
 import { Vector3 } from "three";
-import { RoomSurfaces } from "./RoomSurfaces.ts";
+import { FIGURE, RoomSurfaces } from "./RoomSurfaces.ts";
 
 /** How a figure gets from one standing place to another close by. */
 export interface FootPath {
@@ -64,20 +64,28 @@ export class FootPathFinder {
       }
       const column = Math.round(node.at.x / pitch), row = Math.round(node.at.y / pitch);
       for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-        const x = (column + i) / 10, y = (row + j) / 10; // exact tenths
-        if ((!i && !j) || !inside(x, y) || flat(from, x, y) + flat(to, x, y) > longest) continue;
-        const z = this.surfaces.walk(node.at, x, y);
-        if (z === undefined) continue;
-        const at = new Vector3(x, y, z);
-        const key = `${column + i},${row + j},${Math.round(z / 0.5)}`;
-        const walked = node.walked + flat(node.at, x, y);
-        const known = nodes.get(key);
-        if (known && known.walked <= walked + 1e-9) continue;
-        if (!known && !this.surfaces.fits(at)) continue;
-        const better: Node = { at, walked, guess: walked + flat(to, x, y), done: false, from: node };
-        if (known) known.done = true;
-        nodes.set(key, better);
-        open.push(better);
+        if (!i && !j) continue;
+        // A pace that way, or further if there is only a slot in the floor to step over.
+        for (let pace = 1; pace * pitch <= FIGURE.stride + pitch; pace++) {
+          const x = (column + i * pace) / 10, y = (row + j * pace) / 10; // exact tenths
+          if (!inside(x, y) || flat(from, x, y) + flat(to, x, y) > longest) break;
+          const z = this.surfaces.walk(node.at, x, y);
+          if (z === undefined) {
+            if (this.surfaces.isOpen(x, y, node.at.z)) continue;
+            break;
+          }
+          const at = new Vector3(x, y, z);
+          const key = `${column + i * pace},${row + j * pace},${Math.round(z / 0.5)}`;
+          const walked = node.walked + flat(node.at, x, y);
+          const known = nodes.get(key);
+          if (known && known.walked <= walked + 1e-9) break;
+          if (!known && !this.surfaces.fits(at)) break;
+          const better: Node = { at, walked, guess: walked + flat(to, x, y), done: false, from: node };
+          if (known) known.done = true;
+          nodes.set(key, better);
+          open.push(better);
+          break;
+        }
       }
     }
     return undefined;

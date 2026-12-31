@@ -1,9 +1,9 @@
-import type { Finding } from "../../src/check/Finding.ts";
-import { RoomChecker } from "../../src/check/RoomChecker.ts";
-import { SceneChecker } from "../../src/check/SceneChecker.ts";
-import type { SceneModel } from "../../src/scene/SceneModel.ts";
-import { SquareMap } from "../../src/squares/SquareMap.ts";
-import type { MapFolder } from "./MapFolder.ts";
+import type { Finding } from "./Finding.ts";
+import { RoomChecker } from "./RoomChecker.ts";
+import { SceneChecker } from "./SceneChecker.ts";
+import type { SceneModel } from "../scene/SceneModel.ts";
+import { SquareMap } from "../squares/SquareMap.ts";
+import type { MapFiles } from "../import/MapFiles.ts";
 
 /** Everything the checks have to say about a map, as text for a person or a Claude session to read. */
 export class MapReport {
@@ -11,9 +11,9 @@ export class MapReport {
   /** The map as the app would load it, if its rooms could all be placed. */
   scene?: SceneModel;
 
-  static async of(map: MapFolder): Promise<MapReport> {
+  static async of(map: MapFiles, onRoom?: (title: string) => Promise<void>): Promise<MapReport> {
     const report = new MapReport();
-    const rooms = await map.rooms();
+    const rooms = await map.models(onRoom);
     const joined: Finding[] = map.missing.map((name) => ({ level: "fix", text: `The scene has a room called ${name}, but there is no file for it.` }));
     for (const [name, room] of rooms) {
       const { squares } = room.squares;
@@ -38,7 +38,7 @@ export class MapReport {
       if (joined.length === 0) {
         const lost = map.place(rooms);
         for (const name of lost) {
-          joined.push({ level: "fix", text: `Nothing says where ${name} is. Add a join to scene.json between it and another room, with a door or a place on both sides, as docs/room-files.md shows.` });
+          joined.push({ level: "fix", text: `Nothing says where ${name} is. Add a join to scene.json between it and another room, with a door or a place on both sides, as the page on map files shows.` });
         }
         report.scene = await map.scene();
         joined.push(...SceneChecker.check(report.scene, map.info));

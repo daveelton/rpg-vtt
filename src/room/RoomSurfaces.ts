@@ -236,7 +236,7 @@ export class RoomSurfaces {
   }
 
   /** Whether there is nothing at all here at a figure's height: a slot in the floor, not a wall. */
-  private isOpen(x: number, y: number, z: number): boolean {
+  isOpen(x: number, y: number, z: number): boolean {
     const above = this.crossings(x, y).find((face) => face.z > z - FIGURE.step);
     // An upward face next above means this is inside something solid.
     return !above || (!above.up && above.z - z >= FIGURE.headroom);

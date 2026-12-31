@@ -4,7 +4,7 @@
 // Usage: node tools/check-map.ts <folder>            a map: scene.json and its rooms
 //        node tools/check-map.ts <room.json> ...     rooms exported from 3D Builds
 import { MapFolder } from "./lib/MapFolder.ts";
-import { MapReport } from "./lib/MapReport.ts";
+import { MapReport } from "../src/check/MapReport.ts";
 
 const paths = process.argv.slice(2);
 if (paths.length === 0) {
@@ -12,7 +12,7 @@ if (paths.length === 0) {
   process.exit(2);
 }
 try {
-  const report = await MapReport.of(new MapFolder(paths));
+  const report = await MapReport.of(MapFolder.read(paths));
   console.log(report.toString());
   process.exitCode = report.toFix > 0 ? 1 : 0;
 } catch (error) {
