@@ -1,12 +1,6 @@
 # How rpg-vtt works, and why
 
-The user's decisions are in [session-log.md](session-log.md). This describes what has been built on them.
-
-## What it is, and isn't
-
-A 3D tabletop for running a game: rooms to look at, with the ease of moving tokens on a 2D grid. It is for any scene and any rule set. It shows how far a token can go and what the way there costs, and refuses nothing.
-
-It has no character sheets, dice, turns, fog of war or lines of sight. There is no server or login: it is made for a game around a TV, run from one computer.
+What the app has to do, and what is left out on purpose, is in [requirements.md](requirements.md). This describes what has been built, and why it is built that way.
 
 ## Squares
 
@@ -19,7 +13,7 @@ A square is a place to stand, with links to the squares that can be reached from
 - Two squares link if a figure can get from one to the other without leaving the two of them. It steps over narrow slots in the floor.
 - Places that can be reached are kept. The tops of walls are not, even where rough rock could be climbed, as most walls are cut away to show the room and really go on up to the ceiling. A model can say so in the names of its parts. If none does, `HighPlaces` guesses: one solid piece, too high to climb to from the ground beside it. A cliff meant to be climbed in stages looks the same, so a map with one has to name its walls. Boulders and rubble higher than a single climb are left out too, whatever footholds they have. The GM can still put a token anywhere that was left out.
 
-A model that doesn't fit the grid still has to be playable without stopping to fix it. "Botched foyer" is a deliberately bad map for testing that. There is no editor: when a real map turns up that doesn't work, decide then what is needed.
+A model that doesn't fit the grid still has to be playable without stopping to fix it. "Botched foyer" is a deliberately bad map for testing that.
 
 Leaves and grass are pushed through, not stood on. The finder knows them by the material the model gives each part.
 

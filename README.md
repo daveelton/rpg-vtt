@@ -47,9 +47,9 @@ Your maps are kept in `my-maps/`, which updates never touch. `node tools/add-map
 
 ## Finding your way around
 
+- [docs/requirements.md](docs/requirements.md): what it has to do, what is left out on purpose, and what may come later.
 - [docs/design.md](docs/design.md): how it works, and why. Start here to change anything.
 - [docs/making-rooms.md](docs/making-rooms.md): what a room needs, for anyone making one, with a page each for Claude using 3D Builds, for any other tool, and for the file that holds a map.
-- [docs/session-log.md](docs/session-log.md): what was decided along the way.
 - `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/import/` reads maps and `src/check/` checks them, both for the page and for the commands in `tools/`.
 - `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
 - `examples/` holds three finished maps, each as one file. They are not in the list until added.

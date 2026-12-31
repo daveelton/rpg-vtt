@@ -1,6 +1,12 @@
 {
   "scene": "Callindra Falls",
-  "note": "Placements use the grand foyer as the origin, in metres, Z up.",
+  "note": [
+    "Placements use the grand foyer as the origin, in metres, Z up.",
+    "The main hall's distance comes from the staff passages upstairs, which meet both it and the foyer. That leaves 4 m between the inner doors and the main doors where no floor was modelled.",
+    "The staff passages were drawn with their floor at 0, but are one storey up. Their foyer doors are 0.4 m nearer the middle than the foyer's own, so no placement lines up both. The squares cope.",
+    "The lift lobby's back wall lies on the foyer's front line, and its staff door meets the foot of the stair.",
+    "The hidden parts were modelled in two rooms: doors, and the staff stair with its rail."
+  ],
   "rooms": {
     "grand-foyer": { "title": "Grand foyer", "placement": [0, 0, 0], "hide": ["grand_doors_left", "grand_doors_right"] },
     "main-hall": { "title": "Main hall", "placement": [0, 38, 0] },
