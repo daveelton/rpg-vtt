@@ -129,6 +129,25 @@ test("each real fault is found, and nothing else is made of it", async (t) => {
   });
 });
 
+test("what only the maker can judge is asked about", async () => {
+  const asked = async (design: Design, tokens: { name: string; at: [number, number, number] }[] = []) =>
+    RoomChecker.check(await design.room(), tokens).filter(({ level }) => level === "ask").map(({ text }) => text);
+  assert.deepEqual(await asked(plain(), [{ name: "Guard", at: [-3, 1, 0] }]), []);
+  // A cave whose floor is a high step below the rest, with rock round it. Its walls' tops aren't asked about.
+  const sunken = new Design().floor(-6, -6, 6, 6).floor(6, -2, 12, 4, -0.6)
+    .add("rock", [[6, 4, -1, 14, 6, 4], [6, -4, -1, 14, -2, 4], [12, -2, -1, 14, 4, 4]]);
+  const [cave, ...more] = await asked(sunken);
+  assert.match(cave, /^9 squares \(x 7 to 11.*by a climb of 0.6 m, from the square at \(5, /);
+  assert.deepEqual(more, []);
+  // A square full of furniture, with floor showing between the pieces.
+  const shelves: Box[] = [[-2, -2, 0, -1.6, 0, 2.5], [-1.3, -2, 0, -0.7, 0, 2.5], [-0.4, -2, 0, 0, 0, 2.5]];
+  const booth = plain().add("shelves", shelves);
+  assert.match((await asked(booth)).join(), /1 square has floor but nowhere to stand.*\(-1, -1, 0\)/);
+  for (const at of [[50, 0, 0], [-1, 1, -3]] as [number, number, number][]) {
+    assert.match((await asked(plain(), [{ name: "Guard", at }])).join(), /map token "Guard".*isn't on ground/);
+  }
+});
+
 test("a file that isn't an export is refused in plain words", () => {
   assert.throws(() => RoomConverter.convert("hello", "x"), /isn't JSON/);
   assert.throws(() => RoomConverter.convert('{"format":"step"}', "x"), /isn't a "built 1" export/);

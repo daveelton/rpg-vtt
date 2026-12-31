@@ -173,6 +173,11 @@ export class RoomSurfaces {
     return found.sort((a, b) => a.z - b.z);
   }
 
+  /** Whether there is floor at about this height, even with something standing on it. */
+  hasFloor(x: number, y: number, z: number): boolean {
+    return this.crossings(x, y).some((face) => face.up && Math.abs(face.z - z) < 0.1);
+  }
+
   /** Heights at which a figure has something underfoot and room for its head. */
   standingHeights(x: number, y: number): readonly number[] {
     const column = Math.round(x * 1000), row = Math.round(y * 1000);

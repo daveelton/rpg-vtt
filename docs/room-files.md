@@ -54,9 +54,9 @@ A `swing` door turns about `axis` through `origin`, with limits in degrees. A `s
 ```
 
 - Each room's name is that of its files.
-- `placement` is where the room's origin sits in the scene. Leave it out, and the room is placed by the doors that meet.
+- `placement` is where the room's origin sits in the scene. Leave it out, for every room if you like, and they are placed by the doors that meet.
 - `hide` leaves parts out.
-- A join says where two rooms meet, and links their squares there. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes: `["attic", [0, 7, 0]]`. For a double door, name the leaf that the other follows.
+- A join says where two rooms meet, and links their squares there. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes: `["attic", [0, 7, 0]]`. How far into the wall that is doesn't matter. For a double door, name the leaf that the other follows.
 - `gapSquares` adds that many squares of plain floor between two doors.
 
 ## Map tokens: `markers.json`
@@ -65,4 +65,4 @@ A `swing` door turns about `axis` through `origin`, with limits in degrees. A `s
 { "hall": [{ "name": "Guard", "at": [3, -5, 0] }, { "name": "Cook", "at": [-8, 11, 0] }] }
 ```
 
-Names and places for the tokens a map suggests, by room, in that room's own axes. [making-rooms.md](making-rooms.md) says how to choose them. Each is put on the nearest square of its room. Only the GM's window reads this file. A new game on a map that has one starts with two player tokens and no others.
+Names and places for the tokens a map suggests, by room, in that room's own axes. A map of one room can have this without a `scene.json`: the room's name is that of its file. [making-rooms.md](making-rooms.md) says how to choose them. Each is put on the nearest square of its room. Only the GM's window reads this file. A new game on a map that has one starts with two player tokens and no others.

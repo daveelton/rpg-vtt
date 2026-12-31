@@ -3,11 +3,11 @@
 A room is a full-size 3D model to look at and move figures around in, like a battle map. Anyone, or any tool, can make one.
 
 - **One grid.** The room is played on 2 m squares. Mark them on the floor, all on a single grid, and put the inside faces of walls, the sides of doorways and the ends of stairs on its lines. If two parts of a room don't connect, make them two rooms.
-- **Room for a figure.** It is 1.8 m tall, takes steps of up to 0.25 m, and is comfortable in a doorway 0.8 m wide or more.
+- **Room for a figure.** It is 1.8 m tall, takes steps of up to 0.25 m, and is comfortable in a gap 0.8 m wide or more. Leave that much clear past furniture, and where anyone should stand.
 - **Doors that open.** Each door leaf is a part of its own, made shut. It may swing either way, or slide.
 - **Only the room.** Leave out playing pieces, the ceiling, and anything standing in for the rooms around it. An upper storey is fine: the GM can cut away everything above a chosen height.
 - **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The other room then has a plain opening.
-- **Walls that can't be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top. Where nobody should get up, make it 2 m higher than the ground beside it.
+- **Walls that can't be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top. Where nobody should get up, make it 2 m higher than the ground beside it, with sheer sides: footholds count.
 
 ## Caves and the open air
 
@@ -40,7 +40,13 @@ The app can say what would get in the way of play, without being opened. Picture
 node tools/check-map.ts /path/to/folder
 ```
 
-The folder holds each room's model and, if there are several rooms, a `scene.json` that says which doors meet. Mend what is under "Put right" with the smallest change that does it, keeping the names of parts and doors. Leave what is under "Fine as it is", unless it isn't what you meant.
+The folder holds each room's model and, if there are several rooms, a `scene.json` that says which doors meet. What the report says comes under three headings:
+
+- **Put right:** this gets in the way of play.
+- **Is this what you meant?** Only you can tell, so look at each one. A cave that can only be climbed into may be a secret, or a step made too high by mistake.
+- **Fine as it is:** the app copes. Leave it alone.
+
+Mend a map with the smallest change that does it, keeping the names of parts and doors.
 
 ## Read next
 

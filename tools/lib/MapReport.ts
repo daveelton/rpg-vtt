@@ -20,9 +20,12 @@ export class MapReport {
       const { min, max } = room.info.bounds;
       report.sections.push({
         title: map.info.rooms[name].title,
-        intro: `${(max[0] - min[0]).toFixed(1)} by ${(max[1] - min[1]).toFixed(1)} m, ${squares.length} squares, doors: ${room.info.doors.filter((d) => !d.follows).map((d) => d.joint).join(", ") || "none"}.`,
-        findings: RoomChecker.check(room),
+        intro: `${(max[0] - min[0]).toFixed(1)} by ${(max[1] - min[1]).toFixed(1)} m, ${squares.length} squares, ${RoomChecker.onFoot(room).length} of them joined up without a climb or a squeeze. Doors: ${room.info.doors.filter((d) => !d.follows).map((d) => d.joint).join(", ") || "none"}.`,
+        findings: RoomChecker.check(room, map.markers?.[name]),
       });
+    }
+    for (const name of Object.keys(map.markers ?? {})) {
+      if (!map.info.rooms[name]) joined.push({ level: "fix", text: `There are map tokens for a room called ${name}, which isn't in the scene.` });
     }
     if (rooms.size > 1 || map.info.joins.length > 0) {
       const known = new Set(rooms.keys());
@@ -51,7 +54,7 @@ export class MapReport {
   }
 
   get toFix(): number {
-    return this.sections.flatMap(({ findings }) => findings).filter(({ level }) => level === "fix").length;
+    return this.count("fix");
   }
 
   /** Whether everywhere on the map can be reached from everywhere else. */
@@ -59,13 +62,18 @@ export class MapReport {
     return this.scene !== undefined && SquareMap.groups(this.scene.squares.squares).filter((piece) => piece.length >= 8).length === 1;
   }
 
+  private count(level: Finding["level"]): number {
+    return this.sections.flatMap(({ findings }) => findings).filter((finding) => finding.level === level).length;
+  }
+
   toString(): string {
-    const lines = [this.toFix === 0 ? "# Nothing to put right" : `# ${this.toFix} thing${this.toFix > 1 ? "s" : ""} to put right`, "",
-      "Only what is under \"Put right\" gets in the way of play. The app copes with everything under \"Fine as it is\", so don't change the map for those.", ""];
+    const [fix, ask] = [this.count("fix"), this.count("ask")];
+    const lines = [`# ${fix || "Nothing"} to put right${ask > 0 ? `, ${ask} to think about` : ""}`, "",
+      "\"Put right\" gets in the way of play. \"Is this what you meant?\" may be a mistake: only you can tell, so look at each one. \"Fine as it is\" is what the app copes with, so don't change the map for it.", ""];
     for (const { title, intro, findings } of this.sections) {
       lines.push(`## ${title}`, "");
       if (intro) lines.push(intro, "");
-      for (const [level, heading] of [["fix", "Put right"], ["fine", "Fine as it is"]] as const) {
+      for (const [level, heading] of [["fix", "Put right"], ["ask", "Is this what you meant?"], ["fine", "Fine as it is"]] as const) {
         const some = findings.filter((finding) => finding.level === level);
         if (some.length > 0) lines.push(`**${heading}**`, "", ...some.map(({ text }) => `- ${text}`), "");
       }

@@ -48,7 +48,8 @@ export class SceneChecker {
         this.add("fix", `Nobody can get from ${what}. ${reasons.length > 0 ? `${reasons.join(", and ").replace(/^./, (c) => c.toUpperCase())}.` : "They are in the right place, so look for a wall, a door frame or a hole in the floor in the way."}`);
         return;
       }
-      if (aside > 0.05) this.add("fine", `${what}: ${aside.toFixed(1)} m out of line, but there is still a way through.`);
+      if (aside > 0.6) this.add("ask", `${what}: ${aside.toFixed(1)} m out of line, though there is still a way through. Where two rooms meet more than once, one wrong place puts all of them out.`);
+      else if (aside > 0.05) this.add("fine", `${what}: ${aside.toFixed(1)} m out of line, but there is still a way through.`);
       if (typeof from[1] === "string" && typeof to[1] === "string") twice.push(`${from[0]} to ${to[0]}`);
     });
     if (twice.length > 0) this.add("fine", `Doors are made in both rooms at ${twice.length} of the ${this.scene.joins.length} joins (${[...new Set(twice)].join(", ")}). Both stand open.`);
@@ -76,6 +77,6 @@ export class SceneChecker {
     const [easy] = SquareMap.groups(main ?? [], (way) => way.climb === 0 && way.width >= USUAL_RULES.squeezeBelow);
     const strolled = new Set((easy ?? []).flatMap(({ rooms }) => rooms));
     const hard = [...reached].filter((room) => !strolled.has(room));
-    if (hard.length > 0) this.add("fine", `Getting to ${hard.join(", ")} takes a climb or a squeeze.`);
+    if (hard.length > 0) this.add("ask", `Getting to ${hard.join(", ")} takes a climb or a squeeze.`);
   }
 }

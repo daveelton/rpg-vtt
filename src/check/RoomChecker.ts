@@ -2,6 +2,7 @@ import { Vector3, type Box3 } from "three";
 import type { RoomModel } from "../room/RoomModel.ts";
 import { FIGURE, RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { Routes, SquareMap, USUAL_RULES, type Square } from "../squares/SquareMap.ts";
+import type { MarkerList } from "../scene/Marker.ts";
 import type { Finding } from "./Finding.ts";
 
 /** Looks at one room by itself, with its own origin at 0, and says what would get in the way of play. */
@@ -13,7 +14,8 @@ export class RoomChecker {
     this.room = room;
   }
 
-  static check(room: RoomModel): Finding[] {
+  /** tokens: the map tokens suggested for this room. */
+  static check(room: RoomModel, tokens: MarkerList[string] = []): Finding[] {
     const checker = new RoomChecker(room);
     if (checker.checkSize()) {
       checker.checkLevel();
@@ -22,6 +24,8 @@ export class RoomChecker {
       checker.checkStandIns();
       checker.checkDoors();
       checker.checkHardWays();
+      checker.checkLostSquares();
+      checker.checkTokens(tokens);
       checker.checkPlants();
       checker.checkTightSquares();
     }
@@ -30,6 +34,10 @@ export class RoomChecker {
 
   private fix(text: string): void {
     this.findings.push({ level: "fix", text });
+  }
+
+  private ask(text: string): void {
+    this.findings.push({ level: "ask", text });
   }
 
   private fine(text: string): void {
@@ -117,7 +125,7 @@ export class RoomChecker {
         this.fix(`Two parts of the room don't connect: ${main.length} squares (${RoomChecker.around(main)}) and ${piece.length} squares (${RoomChecker.around(piece)}). `
           + "If they are meant to be apart, make them two rooms. If not, look for what is in the way.");
       } else {
-        this.fine(`${piece.length === 1 ? "A square is" : `${piece.length} squares are`} cut off from the rest: ${RoomChecker.around(piece)}. A token can still be put there.`);
+        this.ask(`${piece.length === 1 ? "A square is" : `${piece.length} squares are`} cut off from the rest: ${RoomChecker.around(piece)}. A token can still be put there.`);
       }
     }
     const unreached = this.room.squares.leftOut.filter(({ spot }) => spot.z < this.mainLevel + 6);
@@ -184,25 +192,92 @@ export class RoomChecker {
     }
   }
 
+  /** The squares that can be walked between with no climb or squeeze: the largest such part of the room. */
+  static onFoot(room: RoomModel): Square[] {
+    return SquareMap.groups(room.squares.squares, (way) => !Routes.isChallenging(way, USUAL_RULES))[0] ?? [];
+  }
+
   /** Places that can only be reached by climbing or squeezing. Often meant, but also how steps that are too high show up. */
   private checkHardWays(): void {
-    const all = this.room.squares.squares;
-    const [main] = SquareMap.groups(all);
-    const [easiest] = SquareMap.groups(main, (way) => !Routes.isChallenging(way, USUAL_RULES));
-    const easy = new Set(easiest);
+    const easy = new Set(RoomChecker.onFoot(this.room));
+    const [main] = SquareMap.groups(this.room.squares.squares);
     const left = main.filter((square) => !easy.has(square));
-    const places: string[] = [];
-    for (const area of SquareMap.groups(left, (way) => !Routes.isChallenging(way, USUAL_RULES)).filter((area) => area.length >= 4)) {
+    const tops: string[] = [];
+    for (const area of SquareMap.groups(left, (way) => !Routes.isChallenging(way, USUAL_RULES))) {
       const inside = new Set(area);
-      const ways = area.flatMap((square) => [...square.links].filter(([other, way]) => !inside.has(other) && Routes.isChallenging(way, USUAL_RULES)).map(([, way]) => way));
+      const ways = area.flatMap((square) => [...square.links].filter(([other, way]) => !inside.has(other) && Routes.isChallenging(way, USUAL_RULES)));
       if (ways.length === 0) continue;
-      const best = ways.reduce((a, b) => ((a.climb || 0.1) <= (b.climb || 0.1) ? a : b));
-      const how = best.climb > 0 ? `a climb of ${best.climb.toFixed(1)} m` : `a squeeze ${best.width.toFixed(1)} m wide`;
-      places.push(`${area.length} squares (${RoomChecker.around(area)}), by ${how}`);
+      const [to, best] = ways.reduce((a, b) => ((a[1].climb || 0.1) <= (b[1].climb || 0.1) ? a : b));
+      const where = `${area.length} square${area.length > 1 ? "s" : ""} (${RoomChecker.around(area)})`;
+      const from = `from the square at ${RoomChecker.at(...to.place)}`;
+      if (best.climb === 0) {
+        if (area.length < 3) continue; // behind a counter, say
+        this.ask(`${where} can only be reached by a squeeze, ${best.width.toFixed(1)} m wide, ${from}. If anyone should pass easily, leave ${USUAL_RULES.squeezeBelow} m or more clear.`);
+      } else if (this.isTop(area)) {
+        if (area.length >= 4) tops.push(`${where}, by ${best.climb.toFixed(1)} m`);
+      } else if (area.length >= 3) {
+        this.ask(`${where} can only be reached by a climb of ${best.climb.toFixed(1)} m, ${from}. The nearest ground that can be walked to is at ${RoomChecker.at(...this.nearest(easy, area).place)}. If it should be walked to from there, keep each step to ${FIGURE.step} m.`);
+      }
     }
-    if (places.length === 0) return;
-    this.fine(`These can only be reached by a climb or a squeeze, taking the easiest way: ${places.join("; ")}. `
-      + `If stairs or a slope should lead there, keep each step to ${FIGURE.step} m. If nobody should get up there, as with the top of a wall, make it 2 m higher than the ground beside it.`);
+    if (tops.length > 0) this.fine(`Figures can climb up onto high places: ${tops.join("; ")}. The tops of walls are often among them. Only a sheer side, 2 m high or more, keeps figures off.`);
+  }
+
+  /** The one of some squares that is closest to any of an area. */
+  private nearest(squares: ReadonlySet<Square>, area: readonly Square[]): Square {
+    const far = (square: Square) => Math.min(...area.map(({ spot }) => spot.distanceTo(square.spot)));
+    return [...squares].reduce((best, square) => (far(square) < far(best) ? square : best));
+  }
+
+  /** Whether an area stands above what is round it, as the top of a wall or a table does, and isn't ground with walls round it. */
+  private isTop(area: readonly Square[]): boolean {
+    const size = this.room.info.squareSize, inside = new Set(area.map(({ centre }) => `${centre.x.toFixed(1)},${centre.y.toFixed(1)}`));
+    let higher = 0, lower = 0;
+    for (const { centre, spot } of area) for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const [x, y] = [centre.x + dx * size, centre.y + dy * size];
+      if (inside.has(`${x.toFixed(1)},${y.toFixed(1)}`)) continue;
+      const top = Math.max(-Infinity, ...this.room.surfaces.standingHeights(x, y));
+      if (top > spot.z + FIGURE.step) higher++;
+      else if (top < spot.z - FIGURE.step) lower++;
+    }
+    return lower > higher;
+  }
+
+  /** Squares of the floor that drop out of play because furniture and the like leave nowhere to stand. */
+  private checkLostSquares(): void {
+    const { grid, info: { squareSize: size, bounds: { min, max } }, squares: { squares, leftOut }, surfaces } = this.room;
+    const cell = (x: number, y: number) => `${Math.floor((x - grid.x) / size)},${Math.floor((y - grid.y) / size)}`;
+    const here = Map.groupBy([...squares, ...leftOut], ({ centre }) => cell(centre.x, centre.y));
+    const lost: string[] = [], across = 10;
+    const first = (v: number, line: number) => line + (Math.floor((v - line) / size) + 0.5) * size;
+    for (let x = first(min[0], grid.x); x < max[0]; x += size) for (let y = first(min[1], grid.y); y < max[1]; y += size) {
+      const near = [[1, 0], [-1, 0], [0, 1], [0, -1]].flatMap(([dx, dy]) => here.get(cell(x + dx * size, y + dy * size)) ?? []);
+      const levels = [...new Set(near.filter((square) => squares.includes(square)).map(({ spot }) => +spot.z.toFixed(1)))];
+      for (const level of levels) {
+        if ((here.get(cell(x, y)) ?? []).some(({ spot }) => Math.abs(spot.z - level) < 1.5)) continue;
+        let floor = 0, clear = 0;
+        for (let i = 0.5; i < across; i++) for (let j = 0.5; j < across; j++) {
+          const [px, py] = [x + (i / across - 0.5) * size, y + (j / across - 0.5) * size];
+          if (surfaces.hasFloor(px, py, level)) floor++;
+          if (surfaces.standingHeights(px, py).some((z) => Math.abs(z - level) < 0.1)) clear++;
+        }
+        // Squares that a wall or the edge of the room runs through are nobody's mistake.
+        if (floor > 0.95 * across ** 2 && clear > 0.25 * across ** 2) {
+          lost.push(RoomChecker.at(x, y, level));
+          break;
+        }
+      }
+    }
+    if (lost.length > 0) this.ask(`${lost.length} square${lost.length > 1 ? "s have" : " has"} floor but nowhere to stand, because of what is on ${lost.length > 1 ? "them" : "it"}: ${RoomChecker.list(lost)}. A figure needs a clear patch about ${USUAL_RULES.squeezeBelow} m across, with a way to it.`);
+  }
+
+  private checkTokens(tokens: MarkerList[string]): void {
+    for (const { name, at: [x, y, z] } of tokens) {
+      const { centre } = this.room.squares.nearest([x, y, z]);
+      const aside = Math.max(Math.abs(centre.x - x), Math.abs(centre.y - y)) - this.room.info.squareSize / 2;
+      if (aside > 0.1 || Math.abs(centre.z - z) > 0.6) {
+        this.ask(`The map token "${name}" at ${RoomChecker.at(x, y, z)} isn't on ground that anyone can stand on. It would be put at ${RoomChecker.at(...centre.toArray())}.`);
+      }
+    }
   }
 
   private checkPlants(): void {
@@ -223,7 +298,7 @@ export class RoomChecker {
     const { squares } = this.room.squares;
     const aside = squares.filter(({ spot, centre }) => Math.hypot(spot.x - centre.x, spot.y - centre.y) > 0.41);
     if (aside.length > 0) {
-      this.fine(`In ${aside.length} of the ${squares.length} squares something is in the middle, so a figure stands to one side.`);
+      this.fine(`In ${aside.length} of the ${squares.length} squares something is in the middle, so a figure stands to one side: ${RoomChecker.list(aside.map(({ place }) => RoomChecker.at(...place)))}.`);
     }
   }
 }
