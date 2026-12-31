@@ -122,18 +122,21 @@ export class SquareFinder {
     }
   }
 
-  /** Links two sets of squares wherever they are side by side and a figure can get across. */
-  linkAcross(here: readonly Square[], there: readonly Square[]): void {
+  /** Links two sets of squares wherever they are side by side and a figure can get across. Gives how many ways were found. */
+  linkAcross(here: readonly Square[], there: readonly Square[]): number {
+    let found = 0;
     for (const a of here) for (const b of there) {
-      if (Math.hypot(a.centre.x - b.centre.x, a.centre.y - b.centre.y) < 1.45 * this.size) this.linkIfWalkable(a, b);
+      if (Math.hypot(a.centre.x - b.centre.x, a.centre.y - b.centre.y) < 1.45 * this.size && this.linkIfWalkable(a, b)) found++;
     }
+    return found;
   }
 
-  private linkIfWalkable(a: Square, b: Square): void {
+  private linkIfWalkable(a: Square, b: Square): boolean {
     const inEither = (x: number, y: number) => [a, b].some((s) =>
       Math.abs(x - s.centre.x) <= this.size / 2 + 1e-6 && Math.abs(y - s.centre.y) <= this.size / 2 + 1e-6);
     const way = this.paths.find(a.spot, b.spot, inEither);
     if (way) a.linkTo(b, way);
+    return way !== undefined;
   }
 
   /** The part of a square that can be reached on foot from where a token stands: a rectangle, laid along the surface. */

@@ -4,10 +4,23 @@ import { RoomModel } from "../room/RoomModel.ts";
 import { RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { SquareFinder } from "../squares/SquareFinder.ts";
 import type { Marker, MarkerList } from "./Marker.ts";
-import { SquareMap } from "../squares/SquareMap.ts";
+import { SquareMap, type Place } from "../squares/SquareMap.ts";
 
-/** A door in a room: the room's name, then the door's. A room by itself is met wherever the other door leads. */
-type DoorName = [room: string, joint?: string];
+/**
+ * One side of where two rooms meet: a room's name, then a door's, or the middle of an
+ * opening that has no door, in the room's own axes. A room by itself is met wherever
+ * the other side leads.
+ */
+export type JoinEnd = [room: string, at?: string | Place];
+
+/** How a join turned out. links: ways found across it. Where floor was added, the fewer of the two sides. */
+export interface JoinResult {
+  from: JoinEnd;
+  to: JoinEnd;
+  exit: Box3;
+  entry: Box3;
+  links: number;
+}
 
 /** What a scene's scene.json says: which rooms there are, where they sit, and which doors meet. */
 export interface SceneInfo {
@@ -17,8 +30,8 @@ export interface SceneInfo {
    * hide: parts to leave out, such as a stair that two rooms both have.
    */
   rooms: Record<string, { title: string; placement: [number, number, number] | null; hide?: string[] }>;
-  /** gapSquares: squares of floor missing between the two doors. */
-  joins: { from: DoorName; to: DoorName; gapSquares?: number }[];
+  /** gapSquares: squares of floor missing between the two sides. */
+  joins: { from: JoinEnd; to: JoinEnd; gapSquares?: number }[];
   /** A file of suggestions for tokens, if there is one. Only the GM's window reads it. */
   markers?: string;
 }
@@ -38,7 +51,8 @@ export class SceneModel {
   /** The rooms' names, as files and joins know them, and the titles people read. */
   readonly titles: ReadonlyMap<string, string>;
   readonly markersFile?: string;
-  private readonly rooms: ReadonlyMap<string, RoomModel>;
+  readonly joins: JoinResult[] = [];
+  readonly rooms: ReadonlyMap<string, RoomModel>;
 
   private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>) {
     this.rooms = rooms;
@@ -92,15 +106,17 @@ export class SceneModel {
   /** Opens the doors between two rooms and links the squares either side. Gives the squares of any floor added between them. */
   private join({ from, to, gapSquares = 0 }: SceneInfo["joins"][number]): SquareMap | undefined {
     const [here, there] = [this.rooms.get(from[0])!, this.rooms.get(to[0])!];
-    const doors = [from[1] && here.doorway(from[1]), to[1] && there.doorway(to[1])];
-    const exit = doors[0] || doors[1], entry = doors[1] || doors[0];
-    if (!exit || !entry) throw new Error(`${from[0]} and ${to[0]} are joined without a door`);
-    if (from[1]) here.openDoor(from[1]);
-    if (to[1]) there.openDoor(to[1]);
+    const ends = [SceneModel.opening(here, from[1]), SceneModel.opening(there, to[1])];
+    const exit = ends[0] ?? ends[1], entry = ends[1] ?? ends[0];
+    if (!exit || !entry) throw new Error(`the join between ${from[0]} and ${to[0]} names no door or opening`);
+    if (typeof from[1] === "string") here.openDoor(from[1]);
+    if (typeof to[1] === "string") there.openDoor(to[1]);
+    const result: JoinResult = { from, to, exit, entry, links: 0 };
+    this.joins.push(result);
     const size = here.squares.squareSize;
     if (gapSquares === 0) {
       const near = (map: SquareMap, door: Box3) => map.squares.filter((s) => door.distanceToPoint(s.centre) < 1.5 * size);
-      new SquareFinder(new RoomSurfaces([here.surfaces, there.surfaces]), size, here.grid)
+      result.links = new SquareFinder(new RoomSurfaces([here.surfaces, there.surfaces]), size, here.grid)
         .linkAcross(near(here.squares, exit), near(there.squares, entry));
       return undefined;
     }
@@ -109,11 +125,18 @@ export class SceneModel {
     surfaces.addFloor(strip.min.x, strip.min.y, strip.max.x, strip.max.y, strip.max.z);
     const finder = new SquareFinder(surfaces, size, here.grid);
     const squares = finder.find(strip, []);
-    finder.linkAcross(here.squares.squares, squares.squares);
-    finder.linkAcross(squares.squares, there.squares.squares);
+    result.links = Math.min(finder.linkAcross(here.squares.squares, squares.squares), finder.linkAcross(squares.squares, there.squares.squares));
     this.drawStrip(strip, [from[0], to[0]]);
     SceneModel.assign(squares, [from[0], to[0]]);
     return squares;
+  }
+
+  /** The space a door fills, or the point given for an opening without one. In the scene's axes. */
+  static opening(room: RoomModel, at?: string | Place): Box3 | undefined {
+    if (at === undefined) return undefined;
+    if (typeof at === "string") return room.doorway(at);
+    const point = new Vector3(...at).add(room.placement);
+    return new Box3(point, point.clone()).expandByVector(new Vector3(0.9, 0.9, 0)); // about a square wide
   }
 
   /** The missing floor: from the edge of one room's grid, straight on to the other door, and wide enough for every square in the doorway. */

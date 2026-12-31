@@ -1,0 +1,183 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
+import { Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { RoomConverter } from "../import/RoomConverter.ts";
+import { RoomPlacer } from "../import/RoomPlacer.ts";
+import { RoomModel } from "../room/RoomModel.ts";
+import { SceneModel, type SceneInfo } from "../scene/SceneModel.ts";
+import { RoomChecker } from "./RoomChecker.ts";
+import { SceneChecker } from "./SceneChecker.ts";
+
+type Box = [x0: number, y0: number, z0: number, x1: number, y1: number, z1: number];
+interface Part { name: string; boxes: Box[]; material?: string; swings?: boolean }
+
+/** A design as 3D Builds would export it, made of boxes given in metres. */
+class Design {
+  readonly parts: Part[] = [];
+
+  add(name: string, boxes: Box[], material = "Granite"): this {
+    this.parts.push({ name, boxes, material });
+    return this;
+  }
+
+  /** A floor of tiles, each a little short of 2 m, over a slab. */
+  floor(x0: number, y0: number, x1: number, y1: number, z = 0): this {
+    const tiles: Box[] = [];
+    for (let x = x0; x < x1; x += 2) for (let y = y0; y < y1; y += 2) tiles.push([x + 0.03, y + 0.03, z - 0.04, x + 1.97, y + 1.97, z]);
+    return this.add(`slab_${this.parts.length}`, [[x0, y0, z - 0.3, x1, y1, z - 0.04]]).add(`tiles_${this.parts.length}`, tiles);
+  }
+
+  door(name: string, box: Box): this {
+    this.parts.push({ name, boxes: [box], material: "Oak", swings: true });
+    return this;
+  }
+
+  export(): string {
+    const base64 = (data: Float32Array | Uint32Array) => Buffer.from(data.buffer).toString("base64");
+    const shapes = Object.fromEntries(this.parts.map(({ name, boxes }) => {
+      const positions: number[] = [], normals: number[] = [], indices: number[] = [];
+      for (const box of boxes) for (let axis = 0; axis < 3; axis++) for (const end of [0, 1]) {
+        const [a, b] = [(axis + 1) % 3, (axis + 2) % 3], first = positions.length / 3;
+        for (const [i, j] of end ? [[0, 0], [1, 0], [1, 1], [0, 1]] : [[0, 0], [0, 1], [1, 1], [1, 0]]) {
+          const p = [0, 0, 0], n = [0, 0, 0];
+          p[axis] = box[axis + 3 * end]; p[a] = box[a + 3 * i]; p[b] = box[b + 3 * j]; n[axis] = end ? 1 : -1;
+          positions.push(...p.map((v) => v * 1000));
+          normals.push(...n);
+        }
+        indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+      }
+      return [name, { positions: base64(new Float32Array(positions)), normals: base64(new Float32Array(normals)), indices: base64(new Uint32Array(indices)), faces: [{ first: 0, count: indices.length / 3 }] }];
+    }));
+    const doors = this.parts.filter(({ swings }) => swings);
+    return JSON.stringify({
+      format: "built 1", up: "z", shapes,
+      bodies: this.parts.map(({ name, material }) => ({ id: `main.asm#${name}`, path: ["main", name], file: `${name}.part`, shape: name, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1], color: "#808080", material })),
+      joints: doors.map(({ name, boxes: [box] }) => ({ name, slides: false, limits: [0, 90], axis: [[box[0] * 1000, box[1] * 1000, box[2] * 1000], [0, 0, 1]] })),
+      plan: { linkage: {
+        joints: doors.map(({ name }, i) => ({ hinges: { start: i, end: i + 1 }, ends: [{ body: -1 }, { body: this.parts.findIndex((part) => part.name === name) }] })),
+        hinges: doors.map(() => ({})),
+      } },
+    });
+  }
+
+  room(name = "room"): Promise<RoomModel> {
+    const { info, glb } = RoomConverter.convert(this.export(), name);
+    return RoomModel.parse(new GLTFLoader(), info, glb.slice().buffer);
+  }
+
+  async mustFix(): Promise<string[]> {
+    return RoomChecker.check(await this.room()).filter(({ level }) => level === "fix").map(({ text }) => text);
+  }
+}
+
+/** Walls round a room, with a doorway 2 m wide in the back one. */
+const plain = () => new Design().floor(-6, -6, 6, 6)
+  .add("walls", [[-6.3, -6.3, 0, -6, 6.3, 3], [6, -6.3, 0, 6.3, 6.3, 3], [-6, -6.3, 0, 6, -6, 3], [-6, 6, 0, 0, 6.3, 3], [2, 6, 0, 6, 6.3, 3]])
+  .add("sill", [[0, 6, -0.3, 2, 6.3, 0]])
+  .door("way_out", [0, 6.1, 0.01, 2, 6.2, 2.4]);
+
+test("a plain room has nothing to put right", async () => {
+  assert.deepEqual(await plain().mustFix(), []);
+  const room = await plain().room();
+  assert.ok(room.isGridMarked);
+  assert.equal(room.squares.squares.length, 36);
+});
+
+test("lines painted on the floor can be walked over", async () => {
+  const lines: Box[] = [-4, -2, 0, 2, 4].flatMap((v): Box[] => [[v - 0.02, -6, 0, v + 0.02, 6, 0.008], [-6, v - 0.02, 0, 6, v + 0.02, 0.008]]);
+  const room = await new Design().add("ground", [[-6, -6, -0.5, 6, 6, 0]]).add("lines", lines).room();
+  assert.deepEqual(RoomChecker.check(room).filter(({ level }) => level === "fix"), []);
+  assert.equal(room.squares.squares.length, 36);
+});
+
+test("a chasm's bed is ground, not a mass under the floor", async () => {
+  const chasm = new Design().floor(-10, -6, -2, 6).floor(2, -6, 10, 6).add("bridge", [[-2, 0, -0.3, 2, 2, 0]]).add("bed", [[-6, -6, -6, 6, 6, -4]]);
+  assert.deepEqual(await chasm.mustFix(), []);
+});
+
+test("the old staff passages have their three faults, and no more", async () => {
+  const text = gunzipSync(readFileSync(new URL("testdata/old-staff-passages.json.gz", import.meta.url))).toString("utf8");
+  const { info, glb } = RoomConverter.convert(text, "staff-passages");
+  const found = RoomChecker.check(await RoomModel.parse(new GLTFLoader(), info, glb.slice().buffer)).filter(({ level }) => level === "fix").map((f) => f.text);
+  assert.equal(found.length, 3);
+  for (const fault of [/off the room's grid by 0.8 m/, /don't connect/, /"block" is a solid mass/]) assert.ok(found.some((f) => fault.test(f)), String(fault));
+});
+
+test("open edges and low walls are not faults", async () => {
+  const room = await new Design().floor(-6, -6, 6, 6).add("low_wall", [[-6, 6, 0, 6, 6.3, 1]]).room();
+  assert.deepEqual(RoomChecker.check(room).filter(({ level }) => level === "fix"), []);
+  assert.doesNotMatch(RoomChecker.check(room).map(({ text }) => text).join(), /wall|edge/);
+});
+
+test("each real fault is found, and nothing else is made of it", async (t) => {
+  const cases: [string, Design, RegExp][] = [
+    ["a second grid", new Design().floor(-6, -6, 6, 6).add("strip", [[6, -6, -0.3, 6.8, 6, 0]]).floor(6.8, -6, 14.8, 6), /off the room's grid by 0.8 m in x/],
+    ["parts that don't meet", new Design().floor(-10, 0, -2, 6).floor(2, 0, 10, 6), /don't connect/],
+    ["a mass under the floor", plain().add("rock_below", [[-6, -6, -4, 6, 6, -0.5]]), /"rock_below" is a solid mass 3.5 m deep/],
+    ["a blocked door", plain().add("crate", [[-0.5, 4.5, 0, 2.5, 6, 2.5]]), /"way_out".*is blocked/],
+    ["a door in mid air", plain().door("high_door", [-6.2, 0, 4, -6.1, 2, 6]), /"high_door".*no floor/],
+    ["floor at the wrong height", new Design().floor(-6, -6, 6, 6, 4.9), /No floor is at height 0/],
+    ["wrong units", new Design().add("floor", [[-0.006, -0.006, 0, 0.006, 0.006, 0.001]]), /full size/],
+  ];
+  for (const [what, design, expected] of cases) await t.test(what, async () => {
+    const found = await design.mustFix();
+    assert.equal(found.length, 1, JSON.stringify(found));
+    assert.match(found[0], expected);
+  });
+});
+
+test("a file that isn't an export is refused in plain words", () => {
+  assert.throws(() => RoomConverter.convert("hello", "x"), /isn't JSON/);
+  assert.throws(() => RoomConverter.convert('{"format":"step"}', "x"), /isn't a "built 1" export/);
+});
+
+/** Two rooms, joined as given, and what is wrong with the way they meet. */
+const meet = async (joins: SceneInfo["joins"], designs: Record<string, Design>, placements: Record<string, [number, number, number]> = {}) => {
+  const info: SceneInfo = { scene: "Test", joins, rooms: Object.fromEntries(Object.keys(designs).map((name) => [name, { title: name, placement: placements[name] ?? null }])) };
+  const files = new Map(Object.entries(designs).map(([name, design]) => [name, RoomConverter.convert(design.export(), name)]));
+  const alone = new Map<string, RoomModel>();
+  for (const [name, { info: details, glb }] of files) alone.set(name, await RoomModel.parse(new GLTFLoader(), details, glb.slice().buffer, new Vector3()));
+  const placer = new RoomPlacer(info, alone);
+  for (const [name, where] of placer.placed) info.rooms[name].placement = where.toArray();
+  const text = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).buffer as ArrayBuffer;
+  const scene = await SceneModel.load(new GLTFLoader(), async (path) => {
+    if (path === "scene.json") return text(info);
+    const file = files.get(path.split(/[/.]/)[1])!;
+    return path.endsWith(".glb") ? file.glb.slice().buffer : text(file.info);
+  });
+  return { info, unplaced: placer.unplaced, faults: SceneChecker.check(scene, info).filter(({ level }) => level === "fix").map(({ text: t }) => t) };
+};
+/** A room whose way in is at the front, meeting the way out of the plain one. */
+const next = () => new Design().floor(-4, 0, 4, 8).add("front", [[-4, -0.3, 0, 0, 0, 3], [2, -0.3, 0, 4, 0, 3]]).add("sill", [[0, -0.3, -0.3, 2, 0, 0]]);
+
+test("a room is placed by the door it shares, from one side or both", async () => {
+  const both = await meet([{ from: ["one", "way_out"], to: ["two", "way_in"] }], { one: plain(), two: next().door("way_in", [0, -0.2, 0.01, 2, -0.1, 2.4]) });
+  assert.deepEqual(both.faults, []);
+  assert.deepEqual(both.info.rooms.two.placement, [0, 6.3, 0]);
+  // The other room has only an opening there.
+  const opening = await meet([{ from: ["one", "way_out"], to: ["two", [1, -0.15, 0]] }], { one: plain(), two: next() });
+  assert.deepEqual(opening.faults, []);
+  assert.deepEqual(opening.info.rooms.two.placement, both.info.rooms.two.placement);
+});
+
+test("a gap is filled when the join says so", async () => {
+  const { faults, info } = await meet([{ from: ["one", "way_out"], to: ["two", [1, -0.15, 0]], gapSquares: 2 }], { one: plain(), two: next() });
+  assert.deepEqual(faults, []);
+  assert.ok(Math.abs(info.rooms.two.placement![1] - 10.3) < 0.2);
+});
+
+test("rooms that can't be reached say why", async () => {
+  const join: SceneInfo["joins"] = [{ from: ["one", "way_out"], to: ["two", [1, -0.15, 0]] }];
+  const faults = async (where: [number, number, number]) => (await meet(join, { one: plain(), two: next() }, { one: [0, 0, 0], two: where })).faults.join(" ");
+  assert.match(await faults([0, 10.3, 0]), /gap of 4.0 m.*"gapSquares": 2/);
+  assert.match(await faults([0, 6.3, 3]), /3.0 m higher/);
+  assert.match(await faults([7, 6.3, 0]), /7.0 m out of line/);
+  assert.match(await faults([0, 0, 0]), /fill the same space/);
+});
+
+test("a room no join can place is named", async () => {
+  assert.deepEqual((await meet([], { one: plain(), two: next() })).unplaced, ["two"]);
+});

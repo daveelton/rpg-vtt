@@ -4,7 +4,7 @@ import { SquareFinder } from "../squares/SquareFinder.ts";
 import type { SquareMap } from "../squares/SquareMap.ts";
 import { RoomSurfaces } from "./RoomSurfaces.ts";
 
-/** What tools/cad-to-glb.mjs writes beside each GLB. */
+/** The details file beside each GLB. RoomConverter writes it for rooms from 3D Builds. */
 export interface RoomInfo {
   room: string;
   squareSize: number;
@@ -20,8 +20,9 @@ export class RoomModel {
   /** Where the room's own origin sits in the scene. Metres, Z up. */
   readonly placement: Vector3;
   readonly surfaces: RoomSurfaces;
-  /** A corner of the room's grid. */
+  /** A corner of the room's grid, and whether it was found marked on the floor. */
   readonly grid: Vector3;
+  readonly isGridMarked: boolean;
   readonly squares: SquareMap;
   /** The model's "room" node, whose children are the parts, in the room's own axes. */
   private readonly axes: Object3D;
@@ -39,7 +40,9 @@ export class RoomModel {
     for (const door of info.doors) this.leaves.set(door.joint, this.extentOf(door.part));
     model.position.set(placement.x, placement.z, -placement.y); // models are Y up
     this.surfaces = RoomSurfaces.fromModel(axes, new Set(info.doors.map((door) => door.part)), placement);
-    this.grid = this.surfaces.gridCorner(info.squareSize, placement);
+    const { corner, isMarked } = this.surfaces.gridCorner(info.squareSize, placement);
+    this.grid = corner;
+    this.isGridMarked = isMarked;
     const bounds = new Box3(new Vector3(...info.bounds.min), new Vector3(...info.bounds.max)).translate(placement);
     this.squares = new SquareFinder(this.surfaces, info.squareSize, this.grid).find(bounds, [...this.leaves.values()]);
   }
@@ -76,6 +79,11 @@ export class RoomModel {
           .multiply(new Matrix4().makeTranslation(origin.clone().negate()));
       this.part(leaf.part).applyMatrix4(move);
     }
+  }
+
+  /** Every part: its name, what it is made of, and the space it fills. In the scene's axes. */
+  get parts(): { name: string; material: string; extent: Box3 }[] {
+    return this.axes.children.map(({ name, userData }) => ({ name, material: userData.material ?? "", extent: this.extentOf(name) }));
   }
 
   private part(name: string): Object3D {

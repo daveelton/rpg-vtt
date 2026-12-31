@@ -24,7 +24,7 @@ export const FIGURE = {
 export class RoomSurfaces {
   private static readonly BUCKET = 0.25;
   /** Materials a figure pushes through instead of standing on. The model gives each part's material. */
-  private static readonly FOLIAGE = /\b(fern|foliage|leaf|leaves|grass|reeds?)\b/i;
+  static readonly FOLIAGE = /\b(fern|foliage|leaf|leaves|grass|reeds?)\b/i;
   private readonly buckets = new Map<number, number[]>();
   /** Nine numbers per triangle. */
   private readonly corners: number[] = [];
@@ -100,12 +100,13 @@ export class RoomSurfaces {
 
   /**
    * A corner of the grid drawn on the floor, found from where the sides of its squares
-   * fall. Along an axis with no such squares, the corner given is used.
+   * fall. Along an axis with no such squares, the corner given is used, and isMarked is false.
    */
-  gridCorner(size: number, otherwise: Vector3): Vector3 {
+  gridCorner(size: number, otherwise: Vector3): { corner: Vector3; isMarked: boolean } {
     const bin = 0.05, bins = Math.round(size / bin), enough = 12;
     const c = this.corners;
     const corner = otherwise.clone();
+    let isMarked = true;
     for (const [across, along] of [[0, 1], [1, 0]]) {
       const sides = new Array<number>(bins).fill(0);
       for (let i = 0; i < c.length; i += 9) {
@@ -119,12 +120,40 @@ export class RoomSurfaces {
       // Tiles stop a little short of the line between them, on both sides of it.
       const near = sides.map((n, i) => sides[(i + bins - 1) % bins] + n + sides[(i + 1) % bins]);
       const most = Math.max(...near);
-      if (most < enough) continue;
+      if (most < enough) {
+        isMarked = false;
+        continue;
+      }
       const peak = near.map((n, i) => (n === most ? i : -1)).filter((i) => i >= 0);
-      const middle = peak.includes(0) && peak.includes(bins - 1) ? 0 : peak[Math.floor(peak.length / 2)];
+      const best = peak.includes(0) && peak.includes(bins - 1) ? 0 : peak[Math.floor(peak.length / 2)];
+      // Something else with a side close by can pull this off the line that most of them are on.
+      const lean = (sides[(best + 1) % bins] - sides[(best + bins - 1) % bins]) / most;
+      const middle = (best + Math.round(lean) + bins) % bins;
       corner.setComponent(across, middle * bin);
     }
-    return corner;
+    return { corner, isMarked };
+  }
+
+  /** The middles of the squares laid on the floor as separate tiles. Squares drawn only as lines aren't found. */
+  tiles(size: number): Vector3[] {
+    const c = this.corners;
+    const found = new Map<string, Vector3>();
+    const isSide = (v: number) => Math.abs(v) > size * 0.85 && Math.abs(v) < size * 1.01;
+    for (let i = 0; i < c.length; i += 9) {
+      const p = [0, 3, 6].map((k) => new Vector3(c[i + k], c[i + k + 1], c[i + k + 2]));
+      for (let k = 0; k < 3; k++) {
+        // Half a tile: two sides along the axes, meeting at a right angle.
+        const [a, b, d] = [p[k], p[(k + 1) % 3], p[(k + 2) % 3]];
+        const [u, v] = [b.clone().sub(a), d.clone().sub(a)];
+        const flat = Math.max(Math.abs(u.z), Math.abs(v.z)) < 0.001;
+        if (!flat || u.x * v.y - v.x * u.y <= 0) continue;
+        if (isSide(u.x + u.y) && isSide(v.x + v.y) && Math.min(Math.abs(u.x), Math.abs(u.y)) < 0.001 && Math.min(Math.abs(v.x), Math.abs(v.y)) < 0.001) {
+          const middle = b.clone().add(d).multiplyScalar(0.5);
+          found.set(middle.toArray().map((n) => n.toFixed(2)).join(), middle);
+        }
+      }
+    }
+    return [...found.values()];
   }
 
   private crossings(x: number, y: number): Crossing[] {
