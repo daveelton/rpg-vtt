@@ -1,8 +1,8 @@
 import { Vector2, Vector3 } from "three";
-import type { Square } from "../squares/SquareMap.ts";
+import type { Place, Square, SquareMap } from "../squares/SquareMap.ts";
 import { Anchor, type Snap } from "./Anchor.ts";
 import { Outline } from "./Outline.ts";
-import type { Measure, RegionKind, RuleSet, Sizes, Template } from "./RuleSet.ts";
+import { RuleSet, type Measure, type RegionKind, type RuleSetName, type Sizes, type Template } from "./RuleSet.ts";
 import { Beam, Cone, Prism, Sphere, SUNK, Volume, type Piece } from "./Volume.ts";
 
 /** Where a region is. Which of these matter depends on its kind. */
@@ -17,16 +17,35 @@ export interface Whereabouts {
   squares: ReadonlySet<Square>;
 }
 
+/** A region written down, with no links to anything else. Which places it has depends on its kind. */
+export interface RegionCopy {
+  id: number;
+  kind: RegionKind;
+  rules: RuleSetName;
+  name: string;
+  color: string;
+  sizes: Sizes;
+  isRing: boolean;
+  /** The square it is held at, and where in it. */
+  anchor?: { square: Place; x: number; y: number };
+  aim?: Place;
+  path: Place[];
+  isClosed: boolean;
+  squares: Place[];
+}
+
 /**
  * A template laid on the board, such as a blast, a breath of fire or a wall. All but
  * spheres, cones and lines are an outline on the floor with a height.
  */
 export class Region {
+  /** The same in every window and every save of a game. */
+  readonly id: number;
   readonly kind: RegionKind;
   /** The rules it was made for. It keeps to them if the setting is changed later. */
   readonly rules: RuleSet;
   readonly template: Template;
-  readonly sizes: Sizes;
+  sizes: Sizes;
   name: string;
   color: string;
   /** Of a wall: a circle about its anchor, and not along a path. */
@@ -39,7 +58,8 @@ export class Region {
     line: ["length", "width", "up", "lift"], wall: ["radius", "width", "up", "down"], painted: ["up", "down"],
   };
 
-  constructor(kind: RegionKind, rules: RuleSet, name: string, color: string, squareSize: number) {
+  constructor(kind: RegionKind, rules: RuleSet, name: string, color: string, squareSize: number, id = 0) {
+    this.id = id;
     this.kind = kind;
     this.rules = rules;
     this.template = rules.templates[kind];
@@ -47,6 +67,41 @@ export class Region {
     this.name = name;
     this.color = color;
     this.squareSize = squareSize;
+  }
+
+  /** Another just like it, to be changed without changing this one. */
+  clone(): Region {
+    const { kind, rules, name, color, squareSize, id, sizes, isRing, where } = this;
+    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, where });
+  }
+
+  copy(): RegionCopy {
+    const { id, kind, rules, name, color, sizes, isRing, where: { anchor, aim, path, isClosed, squares } } = this;
+    return {
+      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing,
+      anchor: anchor && { square: anchor.square.place, x: anchor.foot.x, y: anchor.foot.y },
+      aim: aim?.toArray(), path: path.map((point) => point.toArray()), isClosed, squares: [...squares].map((square) => square.place),
+    };
+  }
+
+  static from({ id, kind, rules, name, color, sizes, isRing, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
+    return Object.assign(new Region(kind, RuleSet.named(rules), name, color, map.squareSize, id), {
+      sizes: { ...sizes }, isRing,
+      where: {
+        anchor: anchor && Anchor.at(map.nearest(anchor.square), anchor.x, anchor.y), aim: aim && new Vector3(...aim),
+        path: path.map((point) => new Vector3(...point)), isClosed, squares: new Set(squares.map((place) => map.nearest(place))),
+      },
+    });
+  }
+
+  /** Whether something read from a file is a region written down. */
+  static isCopy(it: unknown): it is RegionCopy {
+    const copy = it as RegionCopy | null, isPlace = (p: unknown) => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite);
+    return Number.isInteger(copy?.id) && Object.hasOwn(Region.MEASURES, copy!.kind) && typeof copy!.name === "string" && typeof copy!.color === "string"
+      && typeof copy!.sizes === "object" && copy!.sizes !== null && Object.values(copy!.sizes).every(Number.isFinite)
+      && (copy!.anchor === undefined || (isPlace(copy!.anchor?.square) && Number.isFinite(copy!.anchor.x) && Number.isFinite(copy!.anchor.y)))
+      && (copy!.aim === undefined || isPlace(copy!.aim))
+      && [copy!.path, copy!.squares].every((places) => Array.isArray(places) && places.every(isPlace));
   }
 
   /** What can be set, in the order to show it. */

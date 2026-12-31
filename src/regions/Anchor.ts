@@ -18,6 +18,11 @@ export class Anchor {
     this.foot = new Vector3(x, y, base + slopeX * within(x, minX, maxX) + slopeY * within(y, minY, maxY));
   }
 
+  /** Held to a point in a square, whether or not a region would snap to it. */
+  static at(square: Square, x: number, y: number): Anchor {
+    return new Anchor(square, x, y);
+  }
+
   static middleOf(square: Square): Anchor {
     return new Anchor(square, square.centre.x, square.centre.y);
   }

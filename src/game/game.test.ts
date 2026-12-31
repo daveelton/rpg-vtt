@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Anchor } from "../regions/Anchor.ts";
+import type { Region } from "../regions/Region.ts";
+import { RuleSet, type RegionKind } from "../regions/RuleSet.ts";
 import { SceneModel } from "../scene/SceneModel.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { Game, type Change } from "./Game.ts";
@@ -184,4 +187,63 @@ test("a name already in play gets the next free number", () => {
   assert.deepEqual(game.tokens.map((t) => t.details.name), ["Guard", "Guard 2", "Guard 3"]);
   game.remove(first);
   assert.equal(add().details.name, "Guard");
+});
+
+/** Puts a region on the board, held at the middle of a square. */
+const lay = (game: Game, kind: RegionKind, square: Square, sizes: Region["sizes"] = {}): Region => {
+  const region = game.newRegion(kind, RuleSet.named("d20"), "Blast", "#ff0000");
+  Object.assign(region.sizes, sizes);
+  region.where = { ...region.where, anchor: Anchor.middleOf(square) };
+  game.putRegion(region);
+  return region;
+};
+
+test("a region is placed, changed, removed and taken back like anything else", () => {
+  const game = new Game(squares);
+  const changes: string[] = [];
+  game.watch(({ kind }) => changes.push(kind));
+  const first = lay(game, "sphere", at(-1, 3)), second = lay(game, "cube", at(1, 3));
+  assert.deepEqual(game.regions.map(({ name }) => name), ["Blast", "Blast 2"]);
+  const bigger = first.clone();
+  bigger.sizes.radius = 6;
+  game.putRegion(bigger);
+  game.putRegion(bigger.clone()); // no different, so nothing to take back
+  assert.deepEqual(game.regions.map(({ id, sizes }) => [id, sizes.radius]), [[first.id, 6], [second.id, undefined]]);
+  game.removeRegion(first);
+  assert.equal(game.lastDone, "region removal");
+  game.undo();
+  assert.deepEqual(game.regions.map(({ id }) => id), [first.id, second.id], "back in its place in the list");
+  game.undo();
+  assert.equal(game.regions[0].sizes.radius, 4);
+  game.undo();
+  game.undo();
+  assert.equal(game.regions.length, 0);
+  assert.equal(game.lastDone, undefined);
+  assert.deepEqual(new Set(changes), new Set(["regions"]));
+});
+
+test("every kind of region comes through a copy, sent as text, the same", () => {
+  const game = new Game(squares);
+  for (const kind of RuleSet.named("d20").order) {
+    const region = lay(game, kind, at(-1, 5));
+    region.where = {
+      ...region.where, aim: at(-1, 9).centre.clone(), path: [at(-1, 3), at(-1, 9)].map(({ centre }) => centre.clone()),
+      squares: new Set([at(-1, 5), at(1, 5)]),
+    };
+  }
+  const copy = JSON.parse(JSON.stringify(game.copy())), twin = new Game(squares);
+  twin.match(copy);
+  assert.deepEqual(JSON.parse(JSON.stringify(twin.copy())), copy);
+  twin.regions.forEach((region, i) => {
+    const reached = ({ volume }: Region) => squares.squares.filter((square) => volume!.crosses(square)).map(({ id }) => id);
+    assert.ok(reached(region).length > 0, region.kind);
+    assert.deepEqual(reached(region), reached(game.regions[i]), region.kind);
+  });
+  const kept = twin.regions[0];
+  twin.match(copy);
+  assert.equal(twin.regions[0], kept, "one that is the same isn't made again");
+  assert.ok(lay(twin, "sphere", at(1, 3)).id > kept.id + 6, "new regions don't reuse a number");
+  const { regions: _, ...older } = copy;
+  twin.match(older);
+  assert.equal(twin.regions.length, 0, "older games have none");
 });

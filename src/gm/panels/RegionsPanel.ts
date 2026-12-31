@@ -10,7 +10,9 @@ export interface RegionActions {
   move(region: Region): void;
   remove(region: Region): void;
   choose(region: Region | undefined): void;
-  /** Something about a region has been changed here. */
+  /** The chosen region is being changed here, as while a slider is dragged. */
+  changing(): void;
+  /** The change is made. */
   changed(): void;
   /** A path or a painting is finished. */
   done(): void;
@@ -18,8 +20,8 @@ export interface RegionActions {
 }
 
 /**
- * A prototype: buttons for the shapes, the regions on the board, and a form for the one
- * being changed. The likeliest shapes for the rule set come first, with the others behind
+ * Buttons for the shapes, the regions on the board, and a form for the one
+ * chosen, which is changed here directly. The likeliest shapes for the rule set come first, with the others behind
  * "More". The form shows what the rules leave to choose, with the rest under "Advanced".
  */
 export class RegionsPanel {
@@ -30,7 +32,6 @@ export class RegionsPanel {
   private readonly list = Html.make("ul");
   private readonly form = Html.make("fieldset", { hidden: true });
   private readonly full: HTMLElement;
-  private regions: readonly Region[] = [];
   private chosen?: Region;
   private isDrawing = false;
   /** These stay as the GM left them. */
@@ -46,7 +47,7 @@ export class RegionsPanel {
     this.most = most;
     this.full = Html.make("small", { hidden: true }, `There can be ${most} regions at once. Remove one to add another.`);
     this.element = Html.make("details", { open: true },
-      Html.make("summary", {}, "Regions (trial)"), this.shapes, this.full, this.list, this.form);
+      Html.make("summary", {}, "Regions"), this.shapes, this.full, this.list, this.form);
   }
 
   /** Offers the shapes in the order that suits a rule set. */
@@ -71,7 +72,6 @@ export class RegionsPanel {
 
   /** isDrawing: the chosen one is having its path or its squares put in. */
   show(regions: readonly Region[], chosen: Region | undefined, isDrawing: boolean): void {
-    this.regions = regions;
     this.chosen = chosen;
     this.isDrawing = isDrawing;
     this.full.hidden = regions.length < this.most;
@@ -83,9 +83,9 @@ export class RegionsPanel {
   private row(region: Region): HTMLElement {
     const swatch = Html.make("span", { className: "swatch" });
     swatch.style.background = region.color;
-    const pick = Html.button("", () => this.actions.choose(region === this.chosen ? undefined : region));
+    const pick = Html.button("", () => this.actions.choose(region.id === this.chosen?.id ? undefined : region));
     pick.className = "token";
-    pick.setAttribute("aria-pressed", String(region === this.chosen));
+    pick.setAttribute("aria-pressed", String(region.id === this.chosen?.id));
     pick.append(swatch, Html.make("span", { className: "name" }, region.name));
     const move = Html.button(region.kind === "painted" ? "Repaint" : "Move", () => this.actions.move(region));
     const remove = Html.button("×", () => this.actions.remove(region));
@@ -122,8 +122,8 @@ export class RegionsPanel {
     const name = Html.make("input", { type: "text", maxLength: 24, value: region.name, ariaLabel: "Name" });
     name.onchange = () => this.set(() => { region.name = name.value.trim() || "Unnamed"; });
     const color = Html.make("input", { type: "color", value: region.color, ariaLabel: "Colour", title: "Colour" });
-    color.oninput = () => { region.color = color.value; this.actions.changed(); };
-    color.onchange = () => this.showAgain(); // the list has its colour too
+    color.oninput = () => { region.color = color.value; this.actions.changing(); };
+    color.onchange = () => this.actions.changed();
     return Html.make("div", { className: "who" }, name, color);
   }
 
@@ -181,19 +181,14 @@ export class RegionsPanel {
       region.sizes[measure] = input.valueAsNumber;
       region.refit();
       said.textContent = inWords(input.valueAsNumber);
-      this.actions.changed();
+      this.actions.changing();
     };
-    input.onchange = () => this.showAgain(); // other controls may say the same thing in another way
+    input.onchange = () => this.actions.changed();
     return Html.make("label", {}, `${RegionsPanel.label(region.kind, measure)}: `, said, input);
   }
 
   private set(change: () => void): void {
     change();
-    this.showAgain();
     this.actions.changed();
-  }
-
-  private showAgain(): void {
-    this.show(this.regions, this.chosen, this.isDrawing);
   }
 }

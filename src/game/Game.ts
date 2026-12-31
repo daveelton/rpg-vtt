@@ -1,3 +1,5 @@
+import { Region, type RegionCopy } from "../regions/Region.ts";
+import type { RegionKind, RuleSet } from "../regions/RuleSet.ts";
 import { USUAL_RULES, type CountingRules, type Place, type Square, type SquareMap } from "../squares/SquareMap.ts";
 import { Options } from "./Options.ts";
 import { Door } from "./Door.ts";
@@ -7,7 +9,7 @@ import { Token, type Moved, type Ranges, type TokenDetails } from "./Token.ts";
 export type Change =
   | { kind: "added" | "removed" | "edited"; token: Token }
   | { kind: "moved"; token: Token; path: readonly Square[] }
-  | { kind: "rules" | "ground" | "visibility" | "doors" };
+  | { kind: "rules" | "ground" | "visibility" | "doors" | "regions" };
 
 /** Who may see a room: everyone, or the players named. */
 export type Audience = "everyone" | readonly string[];
@@ -29,6 +31,8 @@ export interface GameCopy {
   hardGround: Place[];
   /** The doors that are open, by id. The others are shut. Older games don't say. */
   openDoors?: string[];
+  /** Older games don't say. */
+  regions?: RegionCopy[];
   rooms: Record<string, RoomView>;
 }
 
@@ -44,6 +48,8 @@ export class Game {
   private readonly inPlay: Token[] = [];
   private lastId = 0;
   private readonly hard = new Set<Square>();
+  private readonly laid: Region[] = [];
+  private lastRegionId = 0;
   private readonly roomViews = new Map<string, RoomView>();
   private currentRules: CountingRules = USUAL_RULES;
   private currentRanges: Ranges = { move: 6, run: 12 };
@@ -135,7 +141,11 @@ export class Game {
 
   /** The name given, or with a number after it if a token in play has it already. */
   freeName(name: string): string {
-    const taken = new Set(this.inPlay.map(({ details }) => details.name));
+    return Game.firstFree(name, this.inPlay.map(({ details }) => details));
+  }
+
+  private static firstFree(name: string, others: readonly { name: string }[]): string {
+    const taken = new Set(others.map((other) => other.name));
     let free = name;
     for (let n = 2; taken.has(free); n++) free = `${name} ${n}`;
     return free;
@@ -199,6 +209,45 @@ export class Game {
     this.tell({ kind: "moved", token, path });
   }
 
+  // ---- Regions ----
+
+  /** Those on the board. To change one, put a changed clone in its place. */
+  get regions(): readonly Region[] {
+    return this.laid;
+  }
+
+  /** Makes a region that isn't on the board yet, with the first name that is free. */
+  newRegion(kind: RegionKind, rules: RuleSet, name: string, color: string): Region {
+    return new Region(kind, rules, Game.firstFree(name, this.laid), color, this.squares.squareSize, ++this.lastRegionId);
+  }
+
+  /** Puts a region on the board, in place of the one with its number if there is one. */
+  putRegion(region: Region): void {
+    const before = this.laid.find(({ id }) => id === region.id);
+    if (before && JSON.stringify(before.copy()) === JSON.stringify(region.copy())) return;
+    this.done.push(before ? { what: "region change", undo: () => this.lay(before) } : { what: "region", undo: () => this.lift(region) });
+    this.lay(region);
+  }
+
+  removeRegion(region: Region): void {
+    const place = this.laid.findIndex(({ id }) => id === region.id);
+    if (place < 0) return;
+    const there = this.laid[place];
+    this.done.push({ what: "region removal", undo: () => this.lay(there, place) });
+    this.lift(there);
+  }
+
+  private lay(region: Region, place = this.laid.length): void {
+    const known = this.laid.findIndex(({ id }) => id === region.id);
+    this.laid.splice(known < 0 ? place : known, known < 0 ? 0 : 1, region);
+    this.tell({ kind: "regions" });
+  }
+
+  private lift(region: Region): void {
+    this.laid.splice(this.laid.findIndex(({ id }) => id === region.id), 1);
+    this.tell({ kind: "regions" });
+  }
+
   // ---- What is on show ----
 
   /** Until the GM says otherwise, a room is in the GM's view only. */
@@ -247,7 +296,7 @@ export class Game {
 
   // ---- Undo ----
 
-  /** What undo would take back: a move, add, remove, mark or door. */
+  /** What undo would take back: a move, add, remove, mark or door, or something done to a region. */
   get lastDone(): string | undefined {
     return this.done.at(-1)?.what;
   }
@@ -276,6 +325,7 @@ export class Game {
       usualRanges: this.currentRanges,
       hardGround: [...this.hard].map((square) => square.place),
       openDoors: [...this.open].map(({ id }) => id),
+      regions: this.laid.map((region) => region.copy()),
       rooms: Object.fromEntries(this.roomViews),
     };
   }
@@ -327,7 +377,13 @@ export class Game {
       if (Math.hypot(...token.square.place.map((v, i) => v - at[i])) > 0.3) displaced.push(token);
       this.put(token, Math.min(place, this.inPlay.length));
     });
-    for (const kind of ["rules", "ground", "visibility", "doors"] as const) this.tell({ kind });
+    // Those that are the same are kept, as finding their squares again takes time.
+    this.laid.splice(0, Infinity, ...(copy.regions ?? []).map((region) => {
+      const known = this.laid.find(({ id }) => id === region.id);
+      return known && JSON.stringify(known.copy()) === JSON.stringify(region) ? known : Region.from(region, this.squares);
+    }));
+    this.lastRegionId = Math.max(this.lastRegionId, ...this.laid.map(({ id }) => id));
+    for (const kind of ["rules", "ground", "visibility", "doors", "regions"] as const) this.tell({ kind });
     return displaced;
   }
 

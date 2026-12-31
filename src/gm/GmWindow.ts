@@ -126,7 +126,7 @@ export class GmWindow {
       this.board.show(place);
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
-      this.regions = new RegionTool(this.settings, place.squares.squareSize, () => place.squares.squares.filter(this.isSquareShown),
+      this.regions = new RegionTool(this.settings, game, () => place.squares.squares.filter(this.isSquareShown),
         () => { this.placing = this.marking.checked = false; this.pickUp(undefined); }, () => this.describe());
       this.tokens = new TokensView(game, this.board, undefined, (paint) => this.regions!.view.shading.mark(paint));
       this.doors = new DoorsView(game, place.doors, this.board);
@@ -154,6 +154,7 @@ export class GmWindow {
       this.roomsPanel = new RoomsPanel(game, place.titles);
       this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element, rules.element, this.gamePanel.element, new SettingsPanel(this.settings).element);
       game.watch((change) => this.follow(change));
+      this.regions.followGame();
       this.setCutRange(place.squares.squares);
       if (saved) this.lookAs(saved.pose);
       this.refresh();
@@ -219,7 +220,7 @@ export class GmWindow {
 
   private listen(): void {
     this.players.onWatched = () => this.describe();
-    this.settings.watch(() => this.regions?.follow());
+    this.settings.watch(() => this.regions?.followSettings());
     this.board.watchPose(() => this.saveSoon());
     addEventListener("pagehide", () => this.save());
     const { canvas } = this.board;
@@ -339,6 +340,7 @@ export class GmWindow {
   }
 
   private undo(): void {
+    if (this.regions?.isPlacing) return this.regions.stepBack();
     this.pickUp(undefined);
     this.game?.undo();
   }
@@ -360,8 +362,9 @@ export class GmWindow {
     if (change.kind === "moved") this.lastMover = change.token;
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
+    if (change.kind === "regions") this.regions!.followGame();
     if (change.kind === "visibility") this.roomsPanel!.refresh();
-    if (change.kind !== "ground" && change.kind !== "doors") this.tokensPanel!.refresh();
+    if (!["ground", "doors", "regions"].includes(change.kind)) this.tokensPanel!.refresh();
     this.refresh();
   }
 
@@ -390,9 +393,6 @@ export class GmWindow {
       this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : game.playersSeeAny(rooms) ? "plain" : "dark"));
       if (this.inHand && !isShown(this.inHand.token)) this.inHand = undefined; // out of sight, so not in hand
     }
-    const last = this.game?.lastDone;
-    this.undoButton.disabled = !last;
-    this.undoButton.textContent = last ? `Undo ${last}` : "Undo";
     this.pickUp(this.inHand?.token);
   }
 
@@ -425,6 +425,9 @@ export class GmWindow {
 
   /** Shows the ways to a square and what they cost, or else what to do next. */
   private describe(over?: Square): void {
+    const last = this.regions?.lastStep ?? this.game?.lastDone;
+    this.undoButton.disabled = !last;
+    this.undoButton.textContent = last ? `Undo ${last}` : "Undo";
     const options = this.inHand;
     const to = options && over !== options.token.square ? over : undefined;
     const lines = this.ways.show(options, to);

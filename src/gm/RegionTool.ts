@@ -1,69 +1,88 @@
 import type { Vector3 } from "three";
 import { RegionsView } from "../board/RegionsView.ts";
 import { VolumeShading } from "../board/VolumeShading.ts";
+import type { Game } from "../game/Game.ts";
 import { Anchor } from "../regions/Anchor.ts";
-import { Region, type Whereabouts } from "../regions/Region.ts";
+import type { Region } from "../regions/Region.ts";
 import type { RegionKind } from "../regions/RuleSet.ts";
 import type { Settings } from "../settings/Settings.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { RegionsPanel } from "./panels/RegionsPanel.ts";
 
-/** A region being put on the board. */
+/** How the region being worked on is following the pointer. */
 interface InHand {
-  readonly region: Region;
   /** What the pointer does: carries it about, points it, adds to its path, or paints its squares. */
   step: "spot" | "aim" | "path" | "paint";
+  /** Whether it isn't in the game yet. */
+  readonly isNew: boolean;
   /** The points of a path that have been clicked. The one under the pointer comes after them. */
   readonly points: Vector3[];
-  /** How it was before, unless it is new. */
-  readonly before?: { where: Whereabouts; isRing: boolean };
+  /** The squares as they were before each stroke of paint. */
+  readonly strokes: ReadonlySet<Square>[];
   /** Whether the stroke being painted adds squares, or takes them away. */
   adds?: boolean;
 }
 
 /**
- * A prototype for laying regions on the board: which there are, and the one being placed.
- * They are only in the GM's window for now. They aren't saved, and can't be undone.
+ * Lays regions on the board and changes them. The one being worked on is a clone, and
+ * goes into the game only once it is in place or a control is let go. So the game, and
+ * whoever watches it, never has one that is half done.
  */
 export class RegionTool {
   readonly view = new RegionsView();
   readonly panel: RegionsPanel;
-  private readonly regions: Region[] = [];
-  private chosen?: Region;
+  private readonly game: Game;
+  /** A clone of the region picked in the list, or a new one. */
+  private working?: Region;
   private inHand?: InHand;
-  private readonly squareSize: number;
   private readonly inView: () => readonly Square[];
   private readonly onTakeUp: () => void;
   private readonly onChange: () => void;
   private readonly settings: Settings;
-  private made = 0;
 
   private static readonly COLORS = ["#ff7a1a", "#3fa7ff", "#a45cff", "#2fbf71", "#e0457b"];
 
   /** inView: the squares on show. onTakeUp: told when a region starts to follow the pointer. onChange: told when there is something new to draw. */
-  constructor(settings: Settings, squareSize: number, inView: () => readonly Square[], onTakeUp: () => void, onChange: () => void) {
+  constructor(settings: Settings, game: Game, inView: () => readonly Square[], onTakeUp: () => void, onChange: () => void) {
     this.settings = settings;
-    this.squareSize = squareSize;
+    this.game = game;
     this.inView = inView;
     this.onTakeUp = onTakeUp;
     this.onChange = onChange;
     this.panel = new RegionsPanel({
       start: (kind) => this.start(kind),
       move: (region) => this.takeUp(region, region.placing === "paint" ? "paint" : "spot"),
-      remove: (region) => { this.drop(region); this.show(); },
-      choose: (region) => { this.letGo(); this.chosen = region; this.show(); },
-      changed: () => this.draw(),
+      remove: (region) => this.remove(region),
+      choose: (region) => { this.letGo(); this.working = region?.clone(); this.show(); },
+      changing: () => this.draw(),
+      changed: () => this.keep(),
       done: () => this.finish(),
       setRing: (region, isRing) => this.setRing(region, isRing),
     }, VolumeShading.MOST);
-    this.follow();
+    this.followSettings();
   }
 
   /** After a change in the settings. Regions already there keep to the rules they were made for. */
-  follow(): void {
+  followSettings(): void {
     this.panel.offer(this.settings.ruleSet);
     this.view.strength = this.settings.regionStrength;
     this.draw();
+  }
+
+  /** After a change to the regions in the game, which may have been to take one back. */
+  followGame(): void {
+    if (!this.inHand) this.working = this.inGame(this.working)?.clone();
+    this.show();
+  }
+
+  private inGame(region: Region | undefined): Region | undefined {
+    return this.game.regions.find(({ id }) => id === region?.id);
+  }
+
+  /** Those in the game, with the one being worked on as it is now. */
+  private get regions(): Region[] {
+    const { working } = this, all = this.game.regions.map((region) => (region.id === working?.id ? working : region));
+    return working && !all.includes(working) ? [...all, working] : all;
   }
 
   /** Whether a region is following the pointer. */
@@ -82,8 +101,8 @@ export class RegionTool {
 
   /** What to do next, while a region is in hand. */
   get advice(): string {
-    if (!this.inHand) return "";
-    const { region, step, points } = this.inHand, what = region.template.label.toLowerCase();
+    if (!this.inHand || !this.working) return "";
+    const { working: region, inHand: { step, points } } = this, what = region.template.label.toLowerCase();
     if (step === "paint") {
       const count = region.where.squares.size;
       return `${count === 0 ? "" : `${count} square${count === 1 ? "" : "s"}. `}Click squares, or drag over them, to add them or take them away. Press Enter when done.`;
@@ -98,57 +117,55 @@ export class RegionTool {
     return `Click ${places} of a square for the ${part} of the ${what}. Press Escape to give up.`;
   }
 
-  private start(kind: RegionKind): void {
-    this.letGo();
-    if (this.regions.length >= VolumeShading.MOST) return;
-    const rules = this.settings.ruleSet, { label, noun = label } = rules.templates[kind];
-    const region = new Region(kind, rules, this.freeName(noun), RegionTool.COLORS[this.made++ % RegionTool.COLORS.length], this.squareSize);
-    this.regions.push(region);
-    this.begin(region);
+  /** What stepBack would take back, if a region is in hand. */
+  get lastStep(): string | undefined {
+    if (!this.inHand) return undefined;
+    return this.inHand.points.length > 0 ? "point" : this.inHand.strokes.length > 0 ? "painting" : "placing";
   }
 
-  private freeName(label: string): string {
-    const taken = new Set(this.regions.map(({ name }) => name));
-    let free = label;
-    for (let n = 2; taken.has(free); n++) free = `${label} ${n}`;
-    return free;
+  private start(kind: RegionKind): void {
+    this.letGo();
+    const { regions } = this.game;
+    if (regions.length >= VolumeShading.MOST) return;
+    const rules = this.settings.ruleSet, { label, noun = label } = rules.templates[kind];
+    const color = RegionTool.COLORS.find((c) => !regions.some((region) => region.color === c)) ?? RegionTool.COLORS[regions.length % RegionTool.COLORS.length];
+    this.begin(this.game.newRegion(kind, rules, noun, color), true);
   }
 
   /** Puts a region on the board from nothing. */
-  private begin(region: Region, before?: InHand["before"]): void {
-    this.hold({ region, step: region.placing === "aim" ? "spot" : region.placing, points: [], before });
+  private begin(region: Region, isNew: boolean): void {
+    this.hold(region, region.placing === "aim" ? "spot" : region.placing, isNew);
   }
 
   private takeUp(region: Region, step: "spot" | "paint"): void {
-    if (this.inHand?.region === region) return; // it already is
+    if (this.inHand && this.working?.id === region.id) return; // it already is
     this.letGo();
-    this.hold({ region, step, points: [], before: { where: { ...region.where, squares: new Set(region.where.squares) }, isRing: region.isRing } });
+    this.hold(region.clone(), step, false);
   }
 
-  private hold(inHand: InHand): void {
+  private hold(region: Region, step: InHand["step"], isNew: boolean): void {
     this.onTakeUp();
-    this.chosen = inHand.region;
-    this.inHand = inHand;
+    this.working = region;
+    this.inHand = { step, isNew, points: [], strokes: [] };
     this.show();
   }
 
   /** Makes a wall a ring, or one that follows a path. Either way it has to be placed afresh. */
   private setRing(region: Region, isRing: boolean): void {
     if (region.isRing === isRing) return;
-    const before = this.inHand?.region === region ? this.inHand.before : { where: region.where, isRing: region.isRing };
     region.isRing = isRing;
     region.where = { path: [], isClosed: false, squares: new Set() };
-    this.begin(region, before);
+    this.begin(region, this.inHand?.isNew ?? false);
   }
 
   /** Follows the pointer. place: the point on the ground, in the scene's axes. */
   point(square: Square, place: Vector3): void {
-    if (!this.inHand || this.isPainting) return;
-    const { region, step, points } = this.inHand;
+    if (!this.inHand || !this.working || this.isPainting) return;
+    const { working: region, inHand: { step, points } } = this;
     if (step === "spot") region.moveTo(square, place);
     else if (step === "aim") region.pointAt(place);
     else {
-      const anchor = Anchor.nearest(square, place, this.squareSize), last = points.at(-1);
+      const anchor = Anchor.nearest(square, place, this.game.squares.squareSize), last = points.at(-1);
       const isClosed = points.length > 2 && anchor.isAt(points[0]);
       region.where = { ...region.where, isClosed, path: isClosed || (last && anchor.isAt(last)) ? [...points] : [...points, anchor.foot] };
     }
@@ -156,32 +173,32 @@ export class RegionTool {
   }
 
   click(square: Square, place: Vector3): void {
-    if (!this.inHand || this.isPainting) return;
+    if (!this.inHand || !this.working || this.isPainting) return;
     this.point(square, place);
-    const { inHand, inHand: { region, step, points } } = this;
+    const { working: region, inHand, inHand: { step, points } } = this;
     if (step === "path") {
       const { path, isClosed } = region.where;
-      if (isClosed || path.length === points.length) this.finish(); // back at the start, or at the last point again
-      else points.push(path.at(-1)!);
-    } else if (step === "spot" && region.placing === "aim" && !inHand.before) {
+      if (isClosed || path.length === points.length) return this.finish(); // back at the start, or at the last point again
+      points.push(path.at(-1)!);
+    } else if (step === "spot" && region.placing === "aim" && inHand.isNew) {
       inHand.step = "aim";
-    } else {
-      this.inHand = undefined;
-    }
+    } else return this.putDown();
     this.show();
   }
 
   /** Begins to paint, at a square: it is added, or taken away if it was there. */
   startStroke(square: Square): void {
-    if (!this.inHand) return;
-    this.inHand.adds = !this.inHand.region.where.squares.has(square);
+    if (!this.inHand || !this.working) return;
+    const { squares } = this.working.where;
+    this.inHand.strokes.push(squares);
+    this.inHand.adds = !squares.has(square);
     this.stroke(square);
   }
 
   /** Goes on doing the same to each square passed over. */
   stroke(square: Square): void {
-    if (!this.inHand || this.inHand.adds === undefined) return;
-    const { region, adds } = this.inHand, squares = new Set(region.where.squares);
+    if (!this.working || this.inHand?.adds === undefined) return;
+    const { working: region, inHand: { adds } } = this, squares = new Set(region.where.squares);
     if (squares.has(square) === adds) return;
     if (adds) squares.add(square);
     else squares.delete(square);
@@ -193,14 +210,26 @@ export class RegionTool {
     if (this.inHand) this.inHand.adds = undefined;
   }
 
+  /** Takes back the last point or stroke of what is in hand. With none left, gives up on it. */
+  stepBack(): void {
+    if (!this.inHand || !this.working) return;
+    const { working: region, inHand: { points, strokes } } = this;
+    if (points.length > 0) {
+      points.pop();
+      region.where = { ...region.where, isClosed: false, path: [...points] };
+    } else if (strokes.length > 0) {
+      region.where = { ...region.where, squares: strokes.pop()! };
+    } else return this.giveUp();
+    this.show();
+  }
+
   /** Leaves a path or a painting as it is. If that isn't enough to make a shape, gives up on it. */
   finish(): void {
-    if (!this.inHand) return;
-    const { region, step, points } = this.inHand;
+    if (!this.inHand || !this.working) return;
+    const { working: region, inHand: { step, points } } = this;
     if (step === "path" && points.length >= 2) region.where = { ...region.where, path: [...points] };
     else if (step !== "paint" || region.where.squares.size === 0) return this.giveUp();
-    this.inHand = undefined;
-    this.show();
+    this.putDown();
   }
 
   /** On being interrupted, or on Escape. A path or a painting is kept, as it may have been much work. */
@@ -212,21 +241,30 @@ export class RegionTool {
   /** A new region goes, and one that was being changed goes back to how it was. */
   private giveUp(): void {
     if (!this.inHand) return;
-    const { region, before } = this.inHand;
     this.inHand = undefined;
-    if (before) Object.assign(region, before);
-    else this.drop(region);
+    this.followGame();
+  }
+
+  /** The region is in place. */
+  private putDown(): void {
+    this.inHand = undefined;
+    this.keep();
+  }
+
+  /** Puts the region being worked on into the game, unless it is still in hand. */
+  private keep(): void {
+    if (this.working && !this.inHand) this.game.putRegion(this.working.clone());
     this.show();
   }
 
-  private drop(region: Region): void {
-    this.regions.splice(this.regions.indexOf(region), 1);
-    if (this.chosen === region) this.chosen = undefined;
-    if (this.inHand?.region === region) this.inHand = undefined;
+  private remove(region: Region): void {
+    if (this.working?.id === region.id) this.working = this.inHand = undefined;
+    this.game.removeRegion(region);
+    this.show();
   }
 
   private show(): void {
-    this.panel.show(this.regions, this.chosen, this.inHand?.step === "path" || this.isPainting);
+    this.panel.show(this.regions, this.working, this.inHand?.step === "path" || this.isPainting);
     this.draw();
   }
 

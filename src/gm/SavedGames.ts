@@ -1,5 +1,6 @@
 import type { BoardPose } from "../board/BoardView.ts";
 import type { GameCopy } from "../game/Game.ts";
+import { Region } from "../regions/Region.ts";
 import { MapList, type MapChoice } from "../scene/MapList.ts";
 
 /** A game put away: the state of play, and where the GM was looking. */
@@ -60,6 +61,7 @@ export class SavedGames {
     const good = typeof saved.map?.folder === "string"
       && Array.isArray(game?.tokens) && game.tokens.every((t) => Number.isInteger(t?.id) && typeof t.details?.name === "string" && isPlace(t.at))
       && Array.isArray(game.hardGround) && game.hardGround.every(isPlace)
+      && (game.regions === undefined || (Array.isArray(game.regions) && game.regions.every(Region.isCopy)))
       && Number.isFinite(game.usualRanges?.move) && Number.isFinite(game.usualRanges?.run)
       && typeof game.rules === "object" && typeof game.rooms === "object"
       && [saved.pose?.position, saved.pose?.target].every(isPlace);

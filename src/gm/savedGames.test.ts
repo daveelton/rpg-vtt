@@ -24,4 +24,13 @@ test("what isn't a saved game is refused, with a reason", () => {
   const broken = structuredClone(saved);
   broken.game.tokens[0].at = [1, 2] as never;
   assert.throws(() => SavedGames.read(JSON.stringify(broken)), /damaged/);
+  const region = {
+    id: 1, kind: "sphere", rules: "d20", name: "Blast", color: "#ff0000", sizes: { radius: 4 }, isRing: false,
+    anchor: { square: [1, 2, 0], x: 1, y: 2 }, path: [], isClosed: false, squares: [],
+  };
+  const withRegion = (changes: object) => JSON.stringify({ ...saved, game: { ...saved.game, regions: [{ ...region, ...changes }] } });
+  assert.equal(SavedGames.read(withRegion({})).game.regions!.length, 1);
+  for (const wrong of [{ kind: "blob" }, { sizes: { radius: "big" } }, { anchor: { square: [1, 2] } }, { squares: [[1]] }]) {
+    assert.throws(() => SavedGames.read(withRegion(wrong)), /damaged/, JSON.stringify(wrong));
+  }
 });
