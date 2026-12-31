@@ -1,3 +1,4 @@
+import type { Vector3 } from "three";
 import { Game, type Change } from "../game/Game.ts";
 import type { Options } from "../game/Options.ts";
 import type { Door } from "../game/Door.ts";
@@ -263,6 +264,20 @@ export class GmWindow {
     return this.board.hit(spot, this.squares!.targets)?.object.userData.square;
   }
 
+  /**
+   * The square under the pointer, and the point in it. beside: or a place where nobody can stand,
+   * such as under a column, with the square next to it.
+   */
+  private groundAt(e: MouseEvent, beside: boolean): { square: Square; place: Vector3 } | undefined {
+    const hit = this.board.hit(e, this.squares!.targets);
+    if (hit) return { square: hit.object.userData.square, place: hit.place };
+    const thing = beside ? this.board.roomAt(e) : undefined, squares = this.game!.squares.squares.filter(this.isSquareShown);
+    if (!thing || squares.length === 0) return undefined;
+    const square = squares.reduce((best, s) => (s.centre.distanceTo(thing) < best.centre.distanceTo(thing) ? s : best));
+    const place = this.board.onLevel(e, square.centre.z), far = this.game!.squares.squareSize * 1.5;
+    return place && Math.abs(place.x - square.centre.x) < far && Math.abs(place.y - square.centre.y) < far ? { square, place } : undefined;
+  }
+
   /** Lets the region in hand follow the pointer, or fixes it there. */
   private placeRegion(e: MouseEvent, what: "move" | "press" | "click"): void {
     if (this.regions!.isStroking && what === "move") {
@@ -274,11 +289,10 @@ export class GmWindow {
       }
     }
     this.strokeAt = { x: e.clientX, y: e.clientY };
-    const hit = this.board.hit(e, this.squares!.targets);
+    const regions = this.regions!, hit = this.groundAt(e, !regions.isPainting);
     this.board.canvas.style.cursor = hit ? "pointer" : "";
     if (!hit) return;
-    const square: Square = hit.object.userData.square;
-    const regions = this.regions!;
+    const { square } = hit;
     if (regions.isPainting) {
       if (what === "press") regions.startStroke(square);
       if (what === "move") regions.stroke(square);
@@ -454,9 +468,9 @@ export class GmWindow {
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
         : "Click a token or a region to pick it up, or a door to open it. Drag to turn, right-drag to move, scroll to zoom.";
-      const mover = this.lastMover, region = this.regions?.isPlacing ? undefined : this.regions?.lastMoved;
-      if (region) this.status.prepend(WaysView.line(undefined, region));
-      else if (mover?.lastMoved && this.game?.tokens.includes(mover)) this.status.prepend(WaysView.line(undefined, `${mover.details.name} last moved ${mover.lastMoved}.`));
+      const mover = this.lastMover, region = this.regions?.lastMoved;
+      const moved = region ?? (mover?.lastMoved && this.game?.tokens.includes(mover) ? `${mover.details.name} last moved ${mover.lastMoved}.` : undefined);
+      if (moved && !this.regions?.isPlacing) this.status.prepend(WaysView.line(undefined, moved)); // while placing, what to do next matters more
       if (this.showChallenges.checked && this.game) {
         this.status.append(WaysView.line(ChallengesView.COLOR, "a climb or a squeeze between two squares"));
       }

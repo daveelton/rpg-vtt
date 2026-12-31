@@ -57,6 +57,12 @@ export class RuleSet {
     return `${tidy(squares)} square${tidy(squares) === 1 ? "" : "s"}${this.feet ? ` (${tidy(squares * this.feet)} ft)` : ""}`;
   }
 
+  /** An area in squares, and in square feet if its rules are written in feet. */
+  areaInWords(squares: number): string {
+    const tidy = (value: number) => Math.round(value * 10) / 10;
+    return `${tidy(squares)} square${tidy(squares) === 1 ? "" : "s"}${this.feet ? ` (${Math.round(squares * this.feet ** 2)} sq ft)` : ""}`;
+  }
+
   static readonly ALL: readonly RuleSet[] = [
     // D&D 5e. A cone is as wide at any point as that point is far from its tip. The order is by how many
     // spells use each, with cones moved up as so many monsters breathe them.

@@ -283,14 +283,30 @@ export class BoardView {
     return hit && { object: hit.object, place: this.place!.axes.worldToLocal(hit.point) };
   }
 
+  /** The part of a room under the pointer, leaving out what is hidden or cut away, in the scene's axes. */
+  roomAt(e: Spot): Vector3 | undefined {
+    const hit = this.rayTo(e).intersectObjects(this.roomsShown, true).find(({ point }) => point.y < this.cut.constant);
+    return hit && this.place!.axes.worldToLocal(hit.point);
+  }
+
+  /** Where the pointer meets a height, in the scene's axes. */
+  onLevel(e: Spot, z: number): Vector3 | undefined {
+    const height = this.place!.axes.localToWorld(new Vector3(0, 0, z)).y;
+    const point = this.rayTo(e).ray.intersectPlane(new Plane(new Vector3(0, 1, 0), -height), new Vector3());
+    return point ? this.place!.axes.worldToLocal(point) : undefined;
+  }
+
+  private get roomsShown(): Object3D[] {
+    return (this.place?.solids ?? []).map(({ model }) => model).filter(({ visible }) => visible);
+  }
+
   /** What is under the pointer, but only if no part of a room is in front of it, leaving aside the wall it is set in. */
   inSight(e: MouseEvent, things: Object3D[]): Object3D | undefined {
     const ray = this.rayTo(e), hit = ray.intersectObjects(things, true)[0];
     if (!hit) return undefined;
     ray.far = hit.distance;
-    const rooms = (this.place?.solids ?? []).map(({ model }) => model).filter(({ visible }) => visible);
     const wall = new Box3().setFromObject(hit.object).expandByVector(new Vector3(0.1, Infinity, 0.1));
-    const isHidden = ray.intersectObjects(rooms, true).some(({ point }) => point.y < this.cut.constant && !wall.containsPoint(point));
+    const isHidden = ray.intersectObjects(this.roomsShown, true).some(({ point }) => point.y < this.cut.constant && !wall.containsPoint(point));
     return isHidden ? undefined : hit.object;
   }
 

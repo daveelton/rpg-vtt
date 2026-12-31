@@ -26,11 +26,11 @@ export class RegionsView {
     this.group.add(this.ground, this.shells);
   }
 
-  /** squares: those in view. A region that neither is held there nor reaches there isn't drawn. isFaint: which are drawn fainter. */
+  /** squares: those in view. A region that is neither held near them nor reaches any isn't drawn. isFaint: which are drawn fainter. */
   show(regions: readonly Region[], squares: readonly Square[], isFaint: (region: Region) => boolean = () => false): void {
     this.squares = squares;
     this.shown = regions.filter(({ volume }) => volume).map((region) => ({ region, reached: region.reachedOf(squares), isFaint: isFaint(region) }))
-      .filter(({ region, reached }) => reached.length > 0 || region.isHeldOn(squares)).slice(0, VolumeShading.MOST);
+      .filter(({ region, reached }) => reached.length > 0 || region.isNear(squares)).slice(0, VolumeShading.MOST);
     this.draw();
   }
 

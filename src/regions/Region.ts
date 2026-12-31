@@ -169,7 +169,7 @@ export class Region {
   /** Points a cone or a line at a place. One that is nearly straight along the squares, or across them corner to corner, is made so. */
   pointAt(place: Vector3): void {
     const foot = this.where.anchor?.foot;
-    if (!foot) return;
+    if (!foot || Math.hypot(place.x - foot.x, place.y - foot.y) < this.squareSize / 4) return; // too near to say which way
     const to = place.clone().sub(foot), turn = Math.atan2(to.y, to.x), eighth = Math.PI / 4, nearest = Math.round(turn / eighth) * eighth;
     if (Math.abs(turn - nearest) < (3 * Math.PI) / 180) to.applyAxisAngle(new Vector3(0, 0, 1), nearest - turn);
     this.where = { ...this.where, aim: to.add(foot) };
@@ -196,8 +196,15 @@ export class Region {
     if (anchor && this.carrier === undefined) this.moveTo(anchor.square, anchor.foot);
   }
 
+  /** Of a wall, in squares: how long it is, how high from bottom to top, and the area of one side of it. */
+  get face(): { long: number; high: number; area: number } | undefined {
+    if (this.kind !== "wall") return undefined;
+    const long = this.isRing ? 2 * Math.PI * this.sizeOf("radius") : this.pathLength, high = this.sizeOf("up") + this.sizeOf("down");
+    return { long, high, area: long * high };
+  }
+
   /** Of a wall that follows a path, in squares. */
-  get pathLength(): number {
+  private get pathLength(): number {
     const { path, isClosed } = this.where, points = isClosed ? [...path, path[0]] : path;
     return points.slice(1).reduce((sum, point, i) => sum + point.distanceTo(points[i]), 0) / this.squareSize;
   }
@@ -221,23 +228,35 @@ export class Region {
     return squares.filter((square) => where.squares.has(square) || volume?.crosses(square));
   }
 
-  /** Whether every place that it is held by is on one of these squares, or at a corner of one. */
-  isHeldOn(squares: readonly Square[]): boolean {
-    if (this.kind === "painted") {
-      const all = new Set(squares);
-      return [...this.where.squares].every((square) => all.has(square));
-    }
-    const half = this.squareSize / 2 + 0.01;
-    return this.pins.every(({ foot }) => squares.some(({ centre: { x, y, z } }) =>
-      Math.abs(foot.x - x) <= half && Math.abs(foot.y - y) <= half && Math.abs(foot.z - z) <= 1));
+  /** Whether every place that it is held by is within a square and a half of one of these. */
+  isNear(squares: readonly Square[]): boolean {
+    return this.pins.every(({ foot }) => squares.some((square) => this.isWithin(foot, square, 1.5)));
+  }
+
+  private isWithin(foot: Vector3, { centre: { x, y, z } }: Square, squares: number): boolean {
+    const far = squares * this.squareSize + 0.01;
+    return Math.abs(foot.x - x) <= far && Math.abs(foot.y - y) <= far && Math.abs(foot.z - z) <= 1;
+  }
+
+  /**
+   * Whether every place that it is held by is on one of the squares seen, or at a corner of one. Where
+   * there is no square, it goes by the one beside it, seen or not, or it might show through a wall.
+   */
+  private isHeldOn(seen: ReadonlySet<Square>, map: SquareMap): boolean {
+    if (this.kind === "painted") return [...this.where.squares].every((square) => seen.has(square));
+    const all = [...map.squares, ...map.leftOut];
+    return this.pins.every(({ foot }) => {
+      const on = all.filter((square) => this.isWithin(foot, square, 0.5));
+      return on.length > 0 ? on.some((square) => seen.has(square)) : seen.has(this.where.anchor?.square ?? map.nearest(foot.toArray()));
+    });
   }
 
   /**
    * What is seen of it by someone who can see only these squares: all of it, if it is held there.
    * If not, a flat patch on those that it reaches, with nothing in it to say where it comes from.
    */
-  seenOn(squares: readonly Square[]): Region | undefined {
-    if (this.isHeldOn(squares)) return this;
+  seenOn(squares: readonly Square[], map: SquareMap): Region | undefined {
+    if (this.isHeldOn(new Set(squares), map)) return this;
     const reached = this.reachedOf(squares);
     if (reached.length === 0) return undefined;
     const part = new Region("painted", this.rules, "", this.color, this.squareSize, this.id);

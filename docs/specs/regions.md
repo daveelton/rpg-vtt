@@ -16,6 +16,8 @@ The app is a table to play on, not the game. It shows what a region covers and h
 ## Every shape, without the clutter
 
 - **Between them, the shapes must cover anything a GM or player might need.** Whatever has no shape of its own is painted from squares.
+- **A region can be held anywhere on the floor,** also where nobody could stand. A blast can go off on a column.
+- **A wall says what area it has,** while it is drawn as well as after: the area of one side, its length by its height.
 - **The rule set decides what a region starts as,** so that a GM is offered what they are most likely to need and isn't crowded by fine controls. Those are still there for whoever wants them.
 
 ## Whose it is

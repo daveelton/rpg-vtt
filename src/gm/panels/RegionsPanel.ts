@@ -38,6 +38,8 @@ export class RegionsPanel {
   private readonly list = Html.make("ul");
   private readonly form = Html.make("fieldset", { hidden: true });
   private readonly full: HTMLElement;
+  /** The size of a wall, which changes as it is drawn or a slider is dragged. */
+  private readonly face = Html.make("div");
   private tokens: readonly Token[] = [];
   private chosen?: Region;
   private isDrawing = false;
@@ -94,6 +96,12 @@ export class RegionsPanel {
     this.form.replaceChildren(...(chosen ? this.controls(chosen) : []));
   }
 
+  /** Brings up to date what the form says of a wall's size, leaving its controls alone. */
+  measure({ face, rules }: Region): void {
+    if (!face) return;
+    this.face.replaceChildren("Area: ", Html.make("strong", {}, rules.areaInWords(face.area)), Html.make("br"), `${rules.inWords(face.long)} long, ${rules.inWords(face.high)} high`);
+  }
+
   private row(region: Region): HTMLElement {
     const swatch = Html.make("span", { className: "swatch" });
     swatch.style.background = region.color;
@@ -132,6 +140,7 @@ export class RegionsPanel {
       // Nothing to choose, as the rules settle it: say what it is.
       ...(shown.length === 0 && !presets ? [Html.make("div", {}, `${region.rules.inWords(region.sizeOf("length"))} long, ${region.sizeOf("width")} wide`)] : []),
       ...shown.map((measure) => this.slider(region, measure)),
+      ...(region.face ? [this.face] : []),
       ...(region.lastMove ? [Html.make("div", {}, "Last moved: ", Html.make("strong", {}, region.rules.inWords(region.lastMove)))] : []),
       ...(this.tokens.length > 0 ? this.owner(region) : []),
       ...(others.length > 0 ? [this.advanced(region, others)] : []),

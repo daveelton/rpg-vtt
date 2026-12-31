@@ -324,7 +324,7 @@ export class Game {
       const carrier = this.inPlay.find(({ id }) => id === region.carrier);
       return !region.hidden && carrier && this.playersSee(carrier) ? region : undefined;
     }
-    return region.hidden ? undefined : region.seenOn(squaresSeen);
+    return region.hidden ? undefined : region.seenOn(squaresSeen, this.squares);
   }
 
   /** The regions as the players see them. */

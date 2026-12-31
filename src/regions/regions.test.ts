@@ -139,15 +139,16 @@ test("a wall follows its path, with whole corners and square ends", () => {
   assert.ok(isInside(bent, 10.9, -0.9)); // the outside of the corner
   assert.ok(!isInside(bent, 8.9, 1.1)); // the inside of it
   assert.ok(!isInside(bent, -0.1, 0) && !isInside(bent, 5, 0, 4.1));
-  assert.equal(bent.pathLength, 10);
+  assert.deepEqual(bent.face, { long: 10, high: 2, area: 20 });
 });
 
 test("a wall that is closed or a ring has room inside", () => {
   const box = wall([[0, 0], [10, 0], [10, 10], [0, 10]], { width: 0.5, up: 2 }, true);
   assert.ok(isInside(box, 0, 5) && isInside(box, 5, 10) && !isInside(box, 5, 5));
-  assert.equal(box.pathLength, 20);
+  assert.equal(box.face!.long, 20, "right round");
   const ring = region("wall", { radius: 3, width: 0.5, up: 2 });
   ring.isRing = true;
+  assert.equal(Math.round(ring.face!.area * 10) / 10, 37.7); // 2 pi times 3, by 2
   assert.ok(isInside(ring, 7, 1) && !isInside(ring, 1, 1) && !isInside(ring, 8, 1));
 });
 
@@ -171,6 +172,8 @@ test("only D20 rules speak of feet, and every rule set has every shape", () => {
   assert.equal(RuleSet.named("d20").inWords(3), "3 squares (15 ft)");
   assert.equal(RuleSet.named("d20").inWords(0.2), "0.2 squares (1 ft)");
   assert.equal(RuleSet.named("swade").inWords(1), "1 square");
+  assert.equal(RuleSet.named("d20").areaInWords(48), "48 squares (1200 sq ft)");
+  assert.equal(RuleSet.named("swade").areaInWords(5), "5 squares");
   assert.equal(RuleSet.named(null).name, "other");
   for (const { order, templates } of RuleSet.ALL) assert.deepEqual([...order].sort(), Object.keys(templates).sort());
 });
@@ -200,4 +203,17 @@ test("a move is measured straight across in squares, with diagonals counted as a
   const bent = wall([[0, 0], [10, 0]], { width: 1, up: 2 }), moved = bent.clone();
   moved.moveTo(square(1, 7), new Vector3(0.1, 6.1, 0));
   assert.equal(moved.distanceFrom(bent, usual), 3, "a wall is measured from where it starts");
+});
+
+test("a region can be held beside a square, where there is none, on the same grid", () => {
+  const at = (x: number, y: number, snap?: "middle" | "corner") => Anchor.nearest(square(1, 1, 3), new Vector3(x, y, 3), 2, snap).foot.toArray();
+  assert.deepEqual(at(3.2, 0.9), [3, 1, 3]); // the middle of the next place along, level with the square
+  assert.deepEqual(at(3.9, 1.8), [4, 2, 3]);
+  assert.deepEqual(at(2.2, 1.8, "middle"), [3, 1, 3]);
+});
+
+test("a cone pointed at its own tip keeps the way it was pointing", () => {
+  const cone = region("cone", {}, "other", new Vector3(5, 1, 0)), { aim } = cone.where;
+  cone.pointAt(new Vector3(1.2, 1.1, 0));
+  assert.equal(cone.where.aim, aim);
 });

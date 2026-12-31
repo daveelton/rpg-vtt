@@ -117,9 +117,9 @@ export class RegionTool {
     }
     if (step === "path") {
       if (points.length === 0) return `Click where the ${what} starts. Press Escape to give up.`;
-      return `${region.rules.inWords(region.pathLength)} long. Click where it goes next. To finish, click the same place again or press Enter. Click the start to close it.`;
+      return `${region.rules.inWords(region.face!.long)} long, area ${region.rules.areaInWords(region.face!.area)}. Click where it goes next. To finish, click the same place again or press Enter. Click the start to close it.`;
     }
-    if (step === "aim") return `Point where the ${what} should go, and click. Press Escape to give up.`;
+    if (step === "aim") return `${this.inHand.isNew ? "" : `${region.rules.inWords(this.farMoved ?? 0)} from where it was. `}Point where the ${what} should go, and click. Press Escape to give up.`;
     const part = region.placing === "aim" ? "start" : region.placing === "path" ? "first point" : "middle";
     const places = { middle: "the middle", corner: "a corner", either: "the middle or a corner" }[region.snap];
     const far = this.farMoved;
@@ -128,7 +128,7 @@ export class RegionTool {
 
   /** How far the region in hand is from where it was, if it was anywhere. */
   private get farMoved(): number | undefined {
-    const before = this.inHand?.step === "spot" && !this.inHand.isNew ? this.inGame(this.working) : undefined;
+    const before = this.inHand && ["spot", "aim"].includes(this.inHand.step) && !this.inHand.isNew ? this.inGame(this.working) : undefined;
     return before && this.working!.distanceFrom(before, this.game.rules);
   }
 
@@ -259,7 +259,7 @@ export class RegionTool {
       const { path, isClosed } = region.where;
       if (isClosed || path.length === points.length) return this.finish(); // back at the start, or at the last point again
       points.push(path.at(-1)!);
-    } else if (step === "spot" && region.placing === "aim" && inHand.isNew) {
+    } else if (step === "spot" && region.placing === "aim") {
       inHand.step = "aim";
     } else return this.putDown();
     this.show();
@@ -363,6 +363,7 @@ export class RegionTool {
   /** Draws the regions afresh, as after a change in which squares are on show. */
   draw(): void {
     const { game, working, inHand } = this;
+    if (working) this.panel.measure(working);
     if (this.asPlayers()) {
       // One in hand still shows, or there would be no seeing where it goes.
       const others = game.regionsSeen.filter(({ id }) => !inHand || id !== working?.id);

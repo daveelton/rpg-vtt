@@ -57,7 +57,7 @@ What they are for, and what was decided about them, is in [specs/regions.md](spe
 
 The same sums are done twice: in each shape's `outside`, to find the squares, and on the graphics card in `VolumeShading`, for the exact cut on any surface. A change to one needs the same change to the other. The tests cover only the first, so look at the second.
 
-**Where it goes.** A click on a region picks it up. Anything else under the pointer comes first, as so much can be inside one, and of several regions the smallest is taken. A region snaps to the middles and corners of squares, as rule sets differ on which. A cube goes only where it fits the squares, unless it is turned. A cone or a line pointed almost straight, or almost corner to corner, is made so.
+**Where it goes.** A click on a region picks it up. Anything else under the pointer comes first, as so much can be inside one, and of several regions the smallest is taken. A region snaps to the middles and corners of squares, as rule sets differ on which. It can also be held where nobody can stand, such as under a column, in line with the square next to it and level with its ground. A cone or a line that is moved is pointed again. A cube goes only where it fits the squares, unless it is turned. A cone or a line pointed almost straight, or almost corner to corner, is made so.
 
 **How far it moves** is shown while it is moved, and kept with it as its last move (`Region.distanceFrom`). Height isn't counted, so a gallery overhead is no distance away. Like a token's, each move is counted afresh from where the region last lay. The players aren't sent it.
 

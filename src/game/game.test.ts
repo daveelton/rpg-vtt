@@ -399,3 +399,25 @@ test("how far a region moved is kept and undone with it, and isn't told to the p
   game.undo();
   assert.equal(game.regions[0].lastMove, undefined);
 });
+
+test("a region held where there is no square is seen only by those who see the nearest one", () => {
+  const game = new Game(squares), taken = [...squares.squares, ...squares.leftOut].map(({ centre }) => centre);
+  // A place with nobody able to stand in it, and a square beside it.
+  const beside = squares.squares.find(({ centre: { x, y, z } }) => z === 0 && !taken.some((c) => Math.hypot(c.x - x - 2, c.y - y) < 1.5))!;
+  const region = game.newRegion("sphere", RuleSet.named("d20"), "Blast", "#ff0000");
+  region.moveTo(beside, beside.centre.clone().setX(beside.centre.x + 2));
+  game.putRegion(region);
+  assert.equal(region.where.anchor!.foot.x, beside.centre.x + 2);
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  assert.equal(game.copyForPlayers().regions![0].kind, "sphere");
+  const twin = new Game(squares);
+  twin.match(JSON.parse(JSON.stringify(game.copy())));
+  assert.deepEqual(twin.regions[0].where.anchor!.foot.toArray(), region.where.anchor!.foot.toArray());
+  const { rooms } = beside;
+  try {
+    beside.rooms = ["hall"];
+    assert.equal(game.copyForPlayers().regions![0].kind, "painted", "only what it reaches");
+  } finally {
+    beside.rooms = rooms;
+  }
+});
