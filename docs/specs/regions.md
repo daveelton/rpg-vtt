@@ -9,6 +9,7 @@ A region is anything with a shape that matters in play: a blast or spell templat
 The app is a table to play on, not the game. It shows what a region covers and how far it is moved, and the people at the table apply the rules.
 
 - **A region is a volume, not an area,** because height matters: a blast may clip only the top of a token. The app shows where the shape cuts a token, and leaves it to the table to say who is caught.
+- **Regions pass through floors and walls.** What blocks them is for the table to say, and the GM can set the height to stop one short.
 - **A move is measured, not limited.** How far a spell may move is a rule of that spell, so a region doesn't carry a limit.
 - **What lies on the ground is a region with a low height,** such as grease or a web, and not another kind of thing to learn. On uneven ground a low shape measured from one point leaves out ground that rises through it, and so misses squares. Painting them avoids that, as each square is measured from its own floor.
 
