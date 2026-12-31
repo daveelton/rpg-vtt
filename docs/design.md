@@ -99,3 +99,5 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 ## Checking that it works
 
 `npm test` checks squares, routes, joins, doors, visibility and saved games, on the real rooms, how maps are read, placed and checked, the shapes of regions, and what players may see of them. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.
+
+For faults that nobody has thought of, have an agent make a new map from the instructions alone, and add it. [testing-with-new-maps.md](testing-with-new-maps.md) says how.
