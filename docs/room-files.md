@@ -1,68 +1,45 @@
-# The files of a room
+# The file of a map
 
-What the app reads. Read [making-rooms.md](making-rooms.md) first for what a room needs.
-
-For rooms exported from 3D Builds, only the scene and the map tokens below need writing. Put them in a folder with the exports, and `tools/add-map.ts` does the rest. So far only our own converter has written the other files, so expect to iron things out with the first room from another tool.
-
-Lengths are in metres. In a room's own axes, X is to the right, Y is away from the front, and Z is up, with the main floor at 0.
-
-A map is a folder. Your own go in `my-maps/`, which updates to the app never touch:
+A map is one `.zip`:
 
 ```
-my-map/
-  scene.json
-  markers.json        (optional: map tokens)
-  rooms/
-    hall.glb
-    hall.json
+haunted-inn.zip
+  taproom.glb
+  cellar.glb
+  scene.json      if there are several rooms: which doors meet
+  markers.json    if there are map tokens
 ```
 
-## The model: `hall.glb`
+Each room is a `.glb` ([making-rooms-glb.md](making-rooms-glb.md)) or an export from 3D Builds ([making-rooms-3d-builds.md](making-rooms-3d-builds.md)), and one map can have both. Its name is that of its file, without the ending. Anything else in the zip is ignored, so a note for the GM can go in too. A single room with no map tokens needs no zip.
 
-- One node called `room`, with every part directly under it, in the axes above. `room` itself carries the turn from Z up to glTF's Y up: rotation `[-0.7071068, 0, 0, 0.7071068]`.
-- Each part has a name of its own, and is a closed solid with its faces outwards. Meshes are not compressed.
-- A part's `extras.material` names what it is made of. Figures push through fern, foliage, leaves, grass and reeds.
+Places are `[x, y, z]` in metres: x to the right, y away from the front, and z up.
 
-## The details: `hall.json`
+## Which doors meet: `scene.json`
 
 ```json
 {
-  "room": "hall",
-  "squareSize": 2,
-  "bounds": { "min": [-12, -16, -0.5], "max": [12, 16, 8.8] },
-  "doors": [
-    { "joint": "main_door", "part": "door_left", "kind": "swing", "origin": [-3, 16, 0], "axis": [0, 0, 1], "limits": [-95, 0] },
-    { "joint": "main_door_other", "part": "door_right", "kind": "swing", "origin": [3, 16, 0], "axis": [0, 0, 1], "limits": null, "follows": "main_door", "ratio": -1 }
+  "scene": "The haunted inn",
+  "rooms": {
+    "taproom": { "title": "Taproom" },
+    "cellar": { "title": "Cellar", "hide": ["old_stair"] }
+  },
+  "joins": [
+    { "from": ["taproom", "cellar_door_swing"], "to": ["cellar", [0, 7, 0]] }
   ]
 }
 ```
 
-A `swing` door turns about `axis` through `origin`, with limits in degrees. A `slide` door moves along `axis`, with limits in metres. Both are modelled shut. The second leaf of a pair `follows` the first.
-
-## The scene: `scene.json`
-
-```json
-{
-  "scene": "My scene",
-  "rooms": {
-    "hall": { "title": "Great hall", "placement": [0, 0, 0] },
-    "attic": { "title": "Attic", "placement": [0, 0, 4.9], "hide": ["block"] }
-  },
-  "joins": [{ "from": ["hall", "main_door"], "to": ["attic"] }],
-  "markers": "markers.json"
-}
-```
-
-- Each room's name is that of its files.
-- `placement` is where the room's origin sits in the scene. Leave it out, for every room if you like, and they are placed by the doors that meet.
-- `hide` leaves parts out.
-- A join says where two rooms meet, and links their squares there. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes: `["attic", [0, 7, 0]]`. How far into the wall that is doesn't matter. For a double door, name the leaf that the other follows.
-- `gapSquares` adds that many squares of plain floor between two doors.
+- A join says where two rooms meet. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes. How far into the wall that is doesn't matter. For a double door, name the leaf that the other follows, or the left one.
+- The app works out from this where each room sits. It moves rooms but doesn't turn them, so make them all facing the same way. To place a room yourself, add `"placement": [x, y, z]`, which is where its origin goes.
+- `hide` leaves parts out, by name.
+- `"gapSquares": 2` in a join adds that many squares of plain floor between the two doors.
 
 ## Map tokens: `markers.json`
 
 ```json
-{ "hall": [{ "name": "Guard", "at": [3, -5, 0] }, { "name": "Cook", "at": [-8, 11, 0] }] }
+{
+  "taproom": [{ "name": "Guard", "at": [3, 5, 0] }, { "name": "Cook", "at": [-8, 11, 0] }]
+}
 ```
 
-Names and places for the tokens a map suggests, by room, in that room's own axes. A map of one room can have this without a `scene.json`: the room's name is that of its file. [making-rooms.md](making-rooms.md) says how to choose them. Each is put on the nearest square of its room. Only the GM's window reads this file. A new game on a map that has one starts with two player tokens and no others.
+Names and places by room, in that room's own axes. [making-rooms.md](making-rooms.md) says how to choose them. Each is put on the nearest square of its room. Only the GM's window reads this file. A new game on a map that has one starts with two player tokens and no others.

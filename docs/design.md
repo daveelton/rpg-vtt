@@ -43,11 +43,11 @@ All of this is read when the page loads, so adding a scene needs no change to th
 
 Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
-So far, rooms come from 3D Builds through `RoomConverter`. [making-rooms.md](making-rooms.md) is the starting point for anyone making one. It leads to a page for Claude sessions using 3D Builds, or to the file format for anyone else. They are kept short on purpose: they say only what the app needs, so as not to fight 3D Builds' own instructions as those change, and grow only when a room comes back wrong.
+**A map is handed over as one file,** a zip that `MapFiles` reads. Its rooms are ordinary GLB files (`GlbConverter`) or exports from 3D Builds (`RoomConverter`). Both are turned into what the app itself reads: a GLB with every part directly under one node called `room`, which turns Z up into glTF's Y up, and a details file with the room's extent and its doors. [making-rooms.md](making-rooms.md) is the starting point for anyone making a map. It leads to a page for Claude sessions using 3D Builds, and to one for any other tool. They are kept short on purpose: they say only what the app needs, so as not to fight a tool's own instructions as those change, and grow only when a room comes back wrong.
 
-**Adding a map** (`tools/add-map.ts`) takes a folder as its maker hands it back. `RoomPlacer` works out where each room sits: it moves the rooms, without turning them, so that the doors that meet lie against each other. A map with faults is still added, because it may be good enough to play.
+**Adding a map** is done by dropping its file on the GM's window (`AddMap`), or with `tools/add-map.ts`. The page does the reading and checking, and sends the server the result to keep. The server takes that only from its own page, on the same computer, and keeps the last map replaced or removed under each name in `my-maps/.removed`. `RoomPlacer` works out where each room sits: it moves the rooms, without turning them, so that the doors that meet lie against each other. A map with faults can still be added, because it may be good enough to play.
 
-**Checking a map** (`tools/check-map.ts`) is for whoever makes it, person or LLM, to run without opening the app. `RoomChecker` looks at each room alone, and `SceneChecker` at how they meet. Both use the squares that the app itself finds, so they can't disagree with it. The report keeps what gets in the way of play apart from what the app copes with, because makers without that second list set about rebuilding rooms that were already fine. Between the two is what only the maker can judge. A cave cut off by a high step was once listed as fine, and went unnoticed.
+**Checking a map** happens whenever one is added. Whoever makes it, person or LLM, can do the same without opening the app (`tools/check-map.ts`). `RoomChecker` looks at each room alone, and `SceneChecker` at how they meet. Both use the squares that the app itself finds, so they can't disagree with it. The report keeps what gets in the way of play apart from what the app copes with, because makers without that second list set about rebuilding rooms that were already fine. Between the two is what only the maker can judge. A cave cut off by a high step was once listed as fine, and went unnoticed.
 
 A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 
@@ -73,7 +73,7 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Tokens fill one square. Doors where rooms join always stand open. Others, such as the lifts and the passages' fire doors, are drawn shut but stop nobody. None can be worked.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
 - Which doors meet is written by hand, by whoever makes the map. Rooms can't be turned, only moved.
-- Maps are added by a command. There is no button for it in the GM's window.
+- Maps can be added only while the app is served by Vite, as with `npm run dev`. Something has to keep the files.
 
 ## Checking that it works
 

@@ -1,14 +1,18 @@
-# Making a room for rpg-vtt
+# Making a map for rpg-vtt
 
-A room is a full-size 3D model to look at and move figures around in, like a battle map. Anyone, or any tool, can make one.
+A map is one or more rooms: full-size 3D models to look at and move figures around in, like a battle map. Anyone can make one, with any 3D tool or AI that can save a `.glb` file, or with Claude in 3D Builds.
+
+## What a room needs
 
 - **One grid.** The room is played on 2 m squares. Mark them on the floor, all on a single grid, and put the inside faces of walls, the sides of doorways and the ends of stairs on its lines. If two parts of a room don't connect, make them two rooms.
 - **Room for a figure.** It is 1.8 m tall, takes steps of up to 0.25 m, and is comfortable in a gap 0.8 m wide or more. Leave that much clear past furniture, and where anyone should stand.
+- **Solid walls and floors.** Give everything a thickness, closed on every side. Figures walk through a wall that is only a sheet.
 - **Doors that open.** Each door leaf is a part of its own, made shut. It may swing either way, or slide.
 - **Only the room.** Leave out playing pieces, the ceiling, and anything standing in for the rooms around it. An upper storey is fine: the GM can cut away everything above a chosen height.
 - **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The other room then has a plain opening.
 - **Walls cut away to show the room.** Where a wall or rock really goes on up to the ceiling, put "cutaway" in the name of its part, such as `rock_cutaway`. Nobody can then stand on top, however low it was cut. Keep it apart from anything that could be climbed. Without such a name, the app guesses from the shape.
 - **Things that can be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top: a table, a boulder, a ledge.
+- **Plants to push through.** Figures pass through parts made of fern, foliage, leaves, grass or reeds. Everything else is solid.
 
 ## Caves and the open air
 
@@ -33,23 +37,29 @@ Suggest who might be met in the room, as a list of names and places kept apart f
 - **The place is where they arrive,** such as behind a door they will come through. Choose a clear spot on the floor.
 - **Keep names short, and safe for players to read.** A token arrives hidden, but shows its name once the GM reveals it. "Guard" is better than "Traitor in disguise".
 
-## Check it
-
-The app can say what would get in the way of play, without being opened. Pictures don't show this: a step too high to walk up looks like any other. With this project downloaded, and `npm install` run in it once:
-
-```sh
-node tools/check-map.ts /path/to/folder
-```
-
-The folder holds each room's model and, if there are several rooms, a `scene.json` that says which doors meet. What the report says comes under three headings:
-
-- **Put right:** this gets in the way of play.
-- **Is this what you meant?** Only you can tell, so look at each one. A cave that can only be climbed into may be a secret, or a step made too high by mistake.
-- **Fine as it is:** the app copes. Leave it alone.
-
-Mend a map with the smallest change that does it, keeping the names of parts and doors.
-
-## Read next
+## How to make the rooms
 
 - Claude, using 3D Builds: [making-rooms-3d-builds.md](making-rooms-3d-builds.md)
-- Anyone else: [room-files.md](room-files.md)
+- Anything else, such as Blender or another AI: [making-rooms-glb.md](making-rooms-glb.md)
+
+## Hand over one file
+
+Put the rooms in a zip, with a few lines of text that say which doors meet if there are several, and where the map tokens go. [room-files.md](room-files.md) shows how. A single room without map tokens can be handed over as it is.
+
+**To add it,** the GM drops that file anywhere on the GM's window.
+
+## Check it
+
+The app says what doesn't fit when a map is dropped on it, and the GM can copy that report for whoever made the map. Pictures don't show this: a step too high to walk up looks like any other. Whoever makes the map can also get the report without opening the app. With this project downloaded, and `npm install` run in it once:
+
+```sh
+node tools/check-map.ts /path/to/map.zip
+```
+
+It has three headings:
+
+- **Put right:** this gets in the way of play.
+- **Is this what you meant?** Only the maker can tell, so look at each one. A cave that can only be climbed into may be a secret, or a step made too high by mistake.
+- **Fine as it is:** the app copes. Leave it alone.
+
+Mend a map with the smallest change that does it, keeping the names of parts and doors. Adding it again puts it in place of the old one, and the game goes on.

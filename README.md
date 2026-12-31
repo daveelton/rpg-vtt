@@ -4,7 +4,7 @@ A 3D tabletop for running a roleplaying game round a TV. The GM moves tokens aro
 
 ![The GM's window, with all five rooms of Callindra Falls](docs/images/gm-window.png)
 
-It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. "Callindra Falls" is an example to explore. You can add maps of your own, with rooms made by Claude in 3D Builds.
+It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. "Callindra Falls" is an example to explore. You can add maps of your own, made with Claude, Blender or any other 3D tool.
 
 ## Get it running
 
@@ -36,20 +36,18 @@ For a real game the TV has to be a second display, not a mirror of the GM's scre
 
 ## Add a map of your own
 
-Ask Claude to make one, giving it your idea and a link to [docs/making-rooms.md](docs/making-rooms.md). It hands back a folder. Then, in this project's folder:
+**If someone gives you a map,** drop its file anywhere on the GM's window. The app says what doesn't fit, if anything, and adds it to your list.
 
-```sh
-node tools/add-map.ts /path/to/that/folder
-```
+**To make one,** give an AI your idea and a link to [docs/making-rooms.md](docs/making-rooms.md), or follow that page yourself. Claude can use 3D Builds; anything else that can save a `.glb` file works too. If the app finds something to put right, copy its report back to whoever made the map, and drop the mended file on the window again.
 
-This says what doesn't fit, if anything, and adds the map. Refresh the GM's window and choose it from the list. If something needs mending, give the report to whoever made the map, then add it again. Your maps are kept in `my-maps/`, which updates never touch.
+Your maps are kept in `my-maps/`, which updates never touch. `node tools/add-map.ts` does the same from the command line.
 
 ## Finding your way around
 
 - [docs/design.md](docs/design.md): how it works, and why. Start here to change anything.
-- [docs/making-rooms.md](docs/making-rooms.md): what a room needs, for anyone making one, with a page each for Claude using 3D Builds and for the file format.
+- [docs/making-rooms.md](docs/making-rooms.md): what a room needs, for anyone making one, with a page each for Claude using 3D Builds, for any other tool, and for the file that holds a map.
 - [docs/session-log.md](docs/session-log.md): what was decided along the way.
-- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/check/` and `src/import/` are behind the two commands in `tools/`, which check and add maps.
+- `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/import/` reads maps and `src/check/` checks them, both for the page and for the commands in `tools/`.
 - `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
 - `npm test` checks the squares, routes and rules on the real rooms.
 

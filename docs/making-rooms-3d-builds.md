@@ -1,4 +1,4 @@
-# Making a room with 3D Builds
+# Making rooms with Claude in 3D Builds
 
 Read [making-rooms.md](making-rooms.md) first. Then follow 3D Builds' own instructions for how to model. This only adds:
 
@@ -8,20 +8,20 @@ Read [making-rooms.md](making-rooms.md) first. Then follow 3D Builds' own instru
 - Put each door leaf on a joint. The joint's name is the door's name in the app.
 - Give each colour a part of its own, as the export drops the colours of single faces.
 - Around 250,000 triangles in a room is fine.
-- Give parts their true materials. Figures push through fern, foliage, leaves and grass, and nothing else.
-
-**Hand back** a folder for the map, with:
-
-- Each room, exported as below.
-- If there are several rooms, a `scene.json` that says which doors meet. If there are map tokens, a `markers.json`. [room-files.md](room-files.md) shows both. They can't go in the model, as the export drops anything that isn't solid.
-- Anything else a GM should know, such as a part that can be left out to open a way, in a `handover.md`.
-
-Then check the folder, as [making-rooms.md](making-rooms.md) says.
+- Give parts their true materials.
 
 **To export a room,** set up the command that 3D Builds' instructions call `$cad`, download the latest saved version of the design, and run this with full paths:
 
 ```bash
-$cad model.export /path/to/room/project '{"file":"/path/to/room-name.json"}'
+$cad model.export /path/to/room/project '{"file":"/path/to/map/room-name.json"}'
 ```
 
 Ending the name in `.json` is what chooses this format. The file should start with `"format":"built 1"`. Leave its units as they are.
+
+**Hand back one zip** of the map's folder, named after the map, with:
+
+- each room, exported as above;
+- a `scene.json` if there are several rooms, and a `markers.json` if there are map tokens, as [room-files.md](room-files.md) shows. They can't go in the model, as the export drops anything that isn't solid;
+- a `handover.md` for anything else a GM should know, such as a part that can be left out to open a way.
+
+Check it first if you can, as [making-rooms.md](making-rooms.md) says.
