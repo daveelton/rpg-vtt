@@ -4,15 +4,21 @@ A map is one or more rooms: full-size 3D models to look at and move figures arou
 
 ## What a room needs
 
-- **One grid.** The room is played on 2 m squares. Mark them on the floor, all on a single grid, and put the inside faces of walls, the sides of doorways and the ends of stairs on its lines. If two parts of a room don't connect, make them two rooms.
+- **One grid.** The room is played on 2 m squares, with grid lines at every multiple of 2 from the room's own 0, 0. Mark them on the floor as tiles, lines or a picture, all on that single grid. Put the inside faces of walls and the ends of stairs on its lines. A doorway is one square wide, or narrower in the middle of a square. If two parts of a room don't connect, make them two rooms.
 - **Room for a figure.** It is 1.8 m tall, takes steps of up to 0.25 m, and is comfortable in a gap 0.8 m wide or more. Leave that much clear past furniture, and where anyone should stand.
-- **Solid walls and floors.** Give everything a thickness, closed on every side. Figures walk through a wall that is only a sheet.
+- **Solid walls and floors.** Give everything a thickness, closed on every side. Figures walk through a wall that is only a sheet. One part may be made of several solids that touch or overlap.
 - **Doors that open.** Each door leaf is a part of its own, made shut. It may swing either way, or slide.
 - **Only the room.** Leave out playing pieces, the ceiling, and anything standing in for the rooms around it. An upper storey is fine: the GM can cut away everything above a chosen height.
-- **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The other room then has a plain opening.
+- **Doorways that meet.** Put them in the same place in both rooms, and make a shared door or stair in only one, whichever you like. The other room then has a plain opening. A door that leads nowhere is fine.
 - **Walls cut away to show the room.** Where a wall or rock really goes on up to the ceiling, put "cutaway" in the name of its part, such as `rock_cutaway`. Nobody can then stand on top, however low it was cut. Keep it apart from anything that could be climbed. Without such a name, the app guesses from the shape.
 - **Things that can be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top: a table, a boulder, a ledge.
 - **Plants to push through.** Figures pass through parts made of fern, foliage, leaves, grass or reeds. Everything else is solid.
+
+## One room above another
+
+- Put the stair in the lower room. It climbs to a landing at the height of the upper room's floor, just beyond the upper room's door. The upper room's wall closes the landing off, so it needs none of its own.
+- Leave 3 m or more from floor to floor.
+- The GM can put the upper room out of sight to see the one below, so make both to be seen from above.
 
 ## Caves and the open air
 
@@ -44,7 +50,9 @@ Suggest who might be met in the room, as a list of names and places kept apart f
 
 ## Hand over one file
 
-Put the rooms in a zip, with a few lines of text that say which doors meet if there are several, and where the map tokens go. [room-files.md](room-files.md) shows how. A single room without map tokens can be handed over as it is.
+Look at the rooms from above and from the front first, as nothing else will show ugly colours or flickering surfaces. The front is the side nearest whoever is looking, so keep its wall low.
+
+Put the rooms in a zip, with two small text files: `scene.json` says which doors meet, if there are several rooms, and `markers.json` holds any map tokens. [room-files.md](room-files.md) shows both. A single room without map tokens can be handed over as it is.
 
 **To add it,** the GM drops that file anywhere on the GM's window.
 

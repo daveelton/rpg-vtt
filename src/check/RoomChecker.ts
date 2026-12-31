@@ -204,7 +204,8 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
 
   /** The squares that can be walked between with no climb or squeeze: the largest such part of the room. */
   static onFoot(room: RoomModel): Square[] {
-    return SquareMap.groups(room.squares.squares, (way) => !Routes.isChallenging(way, USUAL_RULES))[0] ?? [];
+    const inside = new Set(room.squares.squares); // it may be joined to others
+    return SquareMap.groups(room.squares.squares, (way, to) => inside.has(to) && !Routes.isChallenging(way, USUAL_RULES))[0] ?? [];
   }
 
   /** Places that can only be reached by climbing or squeezing. Often meant, but also how steps that are too high show up. */
@@ -223,7 +224,7 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
       const from = `from the square at ${RoomChecker.at(...to.place)}`;
       if (best.climb === 0) {
         if (area.length < 3) continue; // behind a counter, say
-        this.ask(`${where} can only be reached by a squeeze, ${best.width.toFixed(1)} m wide, ${from}. If anyone should pass easily, leave ${USUAL_RULES.squeezeBelow} m or more clear.`);
+        this.ask(`${where} can only be reached by a squeeze, ${best.width.toFixed(1)} m wide, ${from}. If anyone should pass easily, leave 0.8 m or more clear.`);
       } else if (places.isTop(area)) {
         if (area.length >= 4) tops.push(`${where}, by ${best.climb.toFixed(1)} m`);
       } else if (area.length >= 3) {
@@ -264,7 +265,7 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
         }
       }
     }
-    if (lost.length > 0) this.ask(`${lost.length} square${lost.length > 1 ? "s have" : " has"} floor but nowhere to stand, because of what is on ${lost.length > 1 ? "them" : "it"}: ${RoomChecker.list(lost)}. A figure needs a clear patch about ${USUAL_RULES.squeezeBelow} m across, with a way to it.`);
+    if (lost.length > 0) this.ask(`${lost.length} square${lost.length > 1 ? "s have" : " has"} floor but nowhere to stand, because of what is on ${lost.length > 1 ? "them" : "it"}: ${RoomChecker.list(lost)}. A figure needs a clear patch about 0.8 m across, with a way to it.`);
   }
 
   private checkTokens(tokens: MarkerList[string]): void {
@@ -273,6 +274,8 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
       const aside = Math.max(Math.abs(centre.x - x), Math.abs(centre.y - y)) - this.room.info.squareSize / 2;
       if (aside > 0.1 || Math.abs(centre.z - z) > 0.6) {
         this.ask(`The map token "${name}" at ${RoomChecker.at(x, y, z)} isn't on ground that anyone can stand on. It would be put at ${RoomChecker.at(...centre.toArray())}.`);
+      } else if (!this.room.surfaces.standingHeights(x, y).some((height) => Math.abs(height - z) < 0.6)) {
+        this.fine(`The map token "${name}" at ${RoomChecker.at(x, y, z)} is inside something, so it would stand beside it.`);
       }
     }
   }

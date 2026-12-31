@@ -24,10 +24,12 @@ Places are `[x, y, z]` in metres: x to the right, y away from the front, and z u
     "cellar": { "title": "Cellar", "hide": ["old_stair"] }
   },
   "joins": [
-    { "from": ["taproom", "cellar_door_swing"], "to": ["cellar", [0, 7, 0]] }
+    { "from": ["taproom", "cellar_door_swing"], "to": ["cellar", [5, 12, 3]] }
   ]
 }
 ```
+
+This cellar is under the taproom. Its stair climbs to a landing 3 m up, and the taproom's cellar door meets the landing at x 5, y 12.
 
 - A join says where two rooms meet. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes. How far into the wall that is doesn't matter. For a double door, name the leaf that the other follows, or the left one.
 - The app works out from this where each room sits. It moves rooms but doesn't turn them, so make them all facing the same way. To place a room yourself, add `"placement": [x, y, z]`, which is where its origin goes.

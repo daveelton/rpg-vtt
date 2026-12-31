@@ -2,6 +2,7 @@ import { Vector3 } from "three";
 import type { JoinEnd, SceneInfo, SceneModel } from "../scene/SceneModel.ts";
 import { SquareMap, USUAL_RULES } from "../squares/SquareMap.ts";
 import type { Finding } from "./Finding.ts";
+import { RoomChecker } from "./RoomChecker.ts";
 
 /** Looks at how the rooms of a scene sit together, once each has been placed. Places are in the scene's axes. */
 export class SceneChecker {
@@ -55,9 +56,9 @@ export class SceneChecker {
     if (twice.length > 0) this.add("fine", `Doors are made in both rooms at ${twice.length} of the ${this.scene.joins.length} joins (${[...new Set(twice)].join(", ")}). Both stand open.`);
   }
 
-  /** Two rooms with floor in the same place at the same height. */
+  /** Two rooms with floor in the same place at the same height. The tops of things that can be climbed don't count: they may come near a floor above. */
   private checkOverlaps(): void {
-    const byRoom = Map.groupBy(this.scene.squares.squares.filter(({ rooms }) => rooms.length === 1), ({ rooms }) => rooms[0]);
+    const byRoom = new Map([...this.scene.rooms].map(([name, room]) => [name, RoomChecker.onFoot(room)]));
     const names = [...byRoom.keys()];
     for (const [i, one] of names.entries()) for (const two of names.slice(i + 1)) {
       const shared = byRoom.get(one)!.filter(({ spot }) => byRoom.get(two)!.some((other) =>

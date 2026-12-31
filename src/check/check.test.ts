@@ -217,6 +217,15 @@ test("rooms that can't be reached say why", async () => {
   assert.match(await faults([0, 0, 0]), /fill the same space/);
 });
 
+test("a room can go under another, with tall things in it", async () => {
+  // The stair is in the lower room, and ends on a landing behind the door above.
+  const steps: Box[] = Array.from({ length: 15 }, (_, i): Box => [0, 1 + i / 3, 0, 2, 6, (i + 1) * 0.2]);
+  const cellar = new Design().floor(-6, -6, 6, 6).add("stair_steps", steps).add("landing", [[0, 6, 0, 2, 8, 3]]).add("barrels", [[-6, -6, 0, -2, -4, 1.6]]);
+  const { faults, info } = await meet([{ from: ["one", "way_out"], to: ["two", [1, 6, 3]] }], { one: plain(), two: cellar });
+  assert.deepEqual(info.rooms.two.placement, [0, 0, -3]);
+  assert.deepEqual(faults, []);
+});
+
 test("a room no join can place is named", async () => {
   assert.deepEqual((await meet([], { one: plain(), two: next() })).unplaced, ["two"]);
 });

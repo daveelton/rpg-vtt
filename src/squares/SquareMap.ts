@@ -81,13 +81,13 @@ export class SquareMap {
   }
 
   /** Groups of squares with no way between them, largest first. counts: which moves join two squares. */
-  static groups(squares: readonly Square[], counts: (way: FootPath) => boolean = () => true): Square[][] {
+  static groups(squares: readonly Square[], counts: (way: FootPath, to: Square) => boolean = () => true): Square[][] {
     const seen = new Set<Square>();
     const groups: Square[][] = [];
     for (const first of squares) {
       if (seen.has(first)) continue;
       const group = new Set([first]);
-      for (const square of group) for (const [next, way] of square.links) if (counts(way)) group.add(next);
+      for (const square of group) for (const [next, way] of square.links) if (counts(way, next)) group.add(next);
       group.forEach((square) => seen.add(square));
       groups.push([...group]);
     }

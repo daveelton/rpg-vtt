@@ -50,7 +50,7 @@ export class RoomPlacer {
     const nudge = (k: 0 | 1) => {
       const off = lines.getComponent(k) - where.getComponent(k) - grid.getComponent(k);
       const least = off - Math.round(off / squareSize) * squareSize;
-      return Math.abs(least) <= 0.15 ? least : 0;
+      return Math.abs(least) <= 0.25 ? least : 0;
     };
     return new Vector3(...[where.x + nudge(0), where.y + nudge(1), where.z].map((v) => +v.toFixed(2) + 0));
   }

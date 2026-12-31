@@ -6,7 +6,7 @@ Read [making-rooms.md](making-rooms.md) first. Each room is one ordinary `.glb` 
 - **The usual directions for a `.glb`: Y is up.** Blender and most other tools see to this when they save, even if Z is up inside them. A script that writes the file has to do it.
 - **The main floor at height 0,** even upstairs. The app raises it.
 - **Separate, named objects** for the floor, the walls, each piece of furniture and each door leaf. A room that is all one object can be played on, but its doors can't open and nothing can be left out.
-- **A material whose name says what it is,** such as `Granite`, `Oak` or `Fern leaves`. Any colours and pictures are kept.
+- **A material whose name says what it is,** such as `Granite`, `Oak` or `Fern leaves`. Colours, pictures and materials that glow are kept. Lights are not: the app lights every map evenly, so show night with glowing windows and flames.
 - **No compression** (Draco or Meshopt). Pictures go inside the file.
 - Around 250,000 triangles in a room is fine.
 
