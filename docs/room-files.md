@@ -10,7 +10,7 @@ haunted-inn.zip
   markers.json    if there are map tokens
 ```
 
-Each room is a `.glb` ([making-rooms-glb.md](making-rooms-glb.md)) or an export from 3D Builds ([making-rooms-3d-builds.md](making-rooms-3d-builds.md)), and one map can have both. Its name is that of its file, without the ending. Anything else in the zip is ignored, so a note for the GM can go in too. A single room with no map tokens needs no zip.
+Each room is a `.glb` ([making-rooms-glb.md](making-rooms-glb.md)) or an export from 3D Builds ([making-rooms-3d-builds.md](making-rooms-3d-builds.md)), and one map can have both. Its name is that of its file, without the ending. Anything else in the zip is ignored, so a note for the GM can go in too. A single room with no map tokens needs no zip. There are three finished maps in [examples/](../examples/).
 
 Places are `[x, y, z]` in metres: x to the right, y away from the front, and z up.
 

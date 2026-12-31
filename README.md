@@ -36,7 +36,7 @@ For a real game the TV has to be a second display, not a mirror of the GM's scre
 
 ## Add a map of your own
 
-**If someone gives you a map,** drop its file anywhere on the GM's window. The app says what doesn't fit, if anything, and adds it to your list.
+**If someone gives you a map,** drop its file anywhere on the GM's window. The app says what doesn't fit, if anything, and adds it to your list. There are examples in [examples/](examples/).
 
 **To make one,** give an AI your idea and a link to [docs/making-rooms.md](docs/making-rooms.md), or follow that page yourself. Claude can use 3D Builds; anything else that can save a `.glb` file works too. If the app finds something to put right, copy its report back to whoever made the map, and drop the mended file on the window again.
 
@@ -49,6 +49,7 @@ Your maps are kept in `my-maps/`, which updates never touch. `node tools/add-map
 - [docs/session-log.md](docs/session-log.md): what was decided along the way.
 - `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/import/` reads maps and `src/check/` checks them, both for the page and for the commands in `tools/`.
 - `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
+- `examples/` holds three finished maps, each as one file. They are not in the list until added.
 - `npm test` checks the squares, routes and rules on the real rooms.
 
 ## Licence
