@@ -132,6 +132,7 @@ export class RegionsPanel {
       // Nothing to choose, as the rules settle it: say what it is.
       ...(shown.length === 0 && !presets ? [Html.make("div", {}, `${region.rules.inWords(region.sizeOf("length"))} long, ${region.sizeOf("width")} wide`)] : []),
       ...shown.map((measure) => this.slider(region, measure)),
+      ...(region.lastMove ? [Html.make("div", {}, "Last moved: ", Html.make("strong", {}, region.rules.inWords(region.lastMove)))] : []),
       ...(this.tokens.length > 0 ? this.owner(region) : []),
       ...(others.length > 0 ? [this.advanced(region, others)] : []),
     ];

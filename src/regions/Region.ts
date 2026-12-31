@@ -1,5 +1,5 @@
 import { Vector2, Vector3 } from "three";
-import type { Place, Square, SquareMap } from "../squares/SquareMap.ts";
+import type { CountingRules, Place, Square, SquareMap } from "../squares/SquareMap.ts";
 import { Anchor, type Snap } from "./Anchor.ts";
 import { Outline } from "./Outline.ts";
 import { RuleSet, type Measure, type RegionKind, type RuleSetName, type Sizes, type Template } from "./RuleSet.ts";
@@ -30,6 +30,7 @@ export interface RegionCopy {
   /** The number of the token that owns it. The GM's, if it has none. */
   owner?: number;
   isCarried?: boolean;
+  lastMove?: number;
   /** The square it is held at, and where in it. */
   anchor?: { square: Place; x: number; y: number };
   aim?: Place;
@@ -60,6 +61,8 @@ export class Region {
   owner?: number;
   /** Whether it goes where its owner goes. */
   isCarried = false;
+  /** How far it went the last time it was moved by itself, in squares. */
+  lastMove?: number;
   where: Whereabouts = { path: [], isClosed: false, squares: new Set() };
   private readonly squareSize: number;
 
@@ -81,22 +84,22 @@ export class Region {
 
   /** Another just like it, to be changed without changing this one. */
   clone(): Region {
-    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, owner, isCarried, where } = this;
-    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, owner, isCarried, where });
+    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, owner, isCarried, lastMove, where } = this;
+    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, owner, isCarried, lastMove, where });
   }
 
   copy(): RegionCopy {
-    const { id, kind, rules, name, color, sizes, isRing, hidden, owner, isCarried, where: { anchor, aim, path, isClosed, squares } } = this;
+    const { id, kind, rules, name, color, sizes, isRing, hidden, owner, isCarried, lastMove, where: { anchor, aim, path, isClosed, squares } } = this;
     return {
-      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden, owner, isCarried,
+      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden, owner, isCarried, lastMove,
       anchor: anchor && { square: anchor.square.place, x: anchor.foot.x, y: anchor.foot.y },
       aim: aim?.toArray(), path: path.map((point) => point.toArray()), isClosed, squares: [...squares].map((square) => square.place),
     };
   }
 
-  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, owner, isCarried = false, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
+  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, owner, isCarried = false, lastMove, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
     return Object.assign(new Region(kind, RuleSet.named(rules), name, color, map.squareSize, id), {
-      sizes: { ...sizes }, isRing, hidden, owner, isCarried,
+      sizes: { ...sizes }, isRing, hidden, owner, isCarried, lastMove,
       where: {
         anchor: anchor && Anchor.at(map.nearest(anchor.square), anchor.x, anchor.y), aim: aim && new Vector3(...aim),
         path: path.map((point) => new Vector3(...point)), isClosed, squares: new Set(squares.map((place) => map.nearest(place))),
@@ -111,6 +114,7 @@ export class Region {
       && typeof copy!.sizes === "object" && copy!.sizes !== null && Object.values(copy!.sizes).every(Number.isFinite)
       && (copy!.anchor === undefined || (isPlace(copy!.anchor?.square) && Number.isFinite(copy!.anchor.x) && Number.isFinite(copy!.anchor.y)))
       && (copy!.owner === undefined || Number.isInteger(copy!.owner))
+      && (copy!.lastMove === undefined || Number.isFinite(copy!.lastMove))
       && (copy!.aim === undefined || isPlace(copy!.aim))
       && [copy!.path, copy!.squares].every((places) => Array.isArray(places) && places.every(isPlace));
   }
@@ -149,6 +153,17 @@ export class Region {
     const to = Anchor.nearest(square, place, this.squareSize, this.snap);
     const moved = (point: Vector3) => (from ? point.clone().add(to.foot).sub(from) : point);
     this.where = { ...this.where, anchor: this.placing === "path" ? undefined : to, aim: aim && moved(aim), path: path.map(moved) };
+  }
+
+  /**
+   * How far it is from where another is held, in squares: straight across, whatever is in the way or
+   * however high it is, with diagonals counted as a token's are. To half a square, as it may be held at a corner.
+   */
+  distanceFrom(other: Region, { everySecondDiagonalIsTwo }: CountingRules): number {
+    const [to, from] = [this, other].map(({ where: { anchor, path } }) => anchor?.foot ?? path[0]);
+    if (!to || !from) return 0;
+    const [short, long] = [to.x - from.x, to.y - from.y].map((v) => Math.round((Math.abs(v) / this.squareSize) * 2) / 2).sort((a, b) => a - b);
+    return long + (everySecondDiagonalIsTwo ? Math.floor(short / 2) : 0);
   }
 
   /** Points a cone or a line at a place. One that is nearly straight along the squares, or across them corner to corner, is made so. */

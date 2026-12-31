@@ -363,7 +363,10 @@ export class GmWindow {
 
   private follow(change: Change): void {
     this.saveSoon();
-    if (change.kind === "moved") this.lastMover = change.token;
+    if (change.kind === "moved") {
+      this.lastMover = change.token;
+      this.regions!.forgetMover();
+    }
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
     if (change.kind === "regions" || "token" in change) this.regions!.followGame(); // which a token may carry
@@ -451,8 +454,9 @@ export class GmWindow {
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
         : "Click a token or a region to pick it up, or a door to open it. Drag to turn, right-drag to move, scroll to zoom.";
-      const mover = this.lastMover;
-      if (mover?.lastMoved && this.game?.tokens.includes(mover)) this.status.prepend(WaysView.line(undefined, `${mover.details.name} last moved ${mover.lastMoved}.`));
+      const mover = this.lastMover, region = this.regions?.isPlacing ? undefined : this.regions?.lastMoved;
+      if (region) this.status.prepend(WaysView.line(undefined, region));
+      else if (mover?.lastMoved && this.game?.tokens.includes(mover)) this.status.prepend(WaysView.line(undefined, `${mover.details.name} last moved ${mover.lastMoved}.`));
       if (this.showChallenges.checked && this.game) {
         this.status.append(WaysView.line(ChallengesView.COLOR, "a climb or a squeeze between two squares"));
       }

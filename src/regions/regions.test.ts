@@ -182,3 +182,22 @@ test("a line that is nearly straight along the squares is made so, and any other
   line.pointAt(new Vector3(3, 13, 0));
   assert.ok(crosses(line, 3, 11));
 });
+
+test("a move is measured straight across in squares, with diagonals counted as a token's are", () => {
+  const usual = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2 };
+  const far = (x: number, y: number, rules = usual, z = 0) => {
+    const from = region("sphere"), to = from.clone();
+    to.moveTo(square(x, y, z), new Vector3(x, y, z));
+    return to.distanceFrom(from, rules);
+  };
+  assert.deepEqual([far(1, 1), far(13, 1), far(1, -9)], [0, 6, 5]);
+  assert.deepEqual([far(3, 3), far(5, 5), far(7, 7), far(9, 5)], [1, 3, 4, 5]); // 1, 2 and 3 diagonals, then 2 and 2 straight
+  assert.equal(far(7, 7, { ...usual, everySecondDiagonalIsTwo: false }), 3);
+  assert.equal(far(13, 1, usual, 4.9), 6, "a gallery is no further");
+  const from = region("sphere"), corner = from.clone();
+  corner.moveTo(square(5, 1), new Vector3(5.9, 1.9, 0));
+  assert.equal(corner.distanceFrom(from, usual), 2.5);
+  const bent = wall([[0, 0], [10, 0]], { width: 1, up: 2 }), moved = bent.clone();
+  moved.moveTo(square(1, 7), new Vector3(0.1, 6.1, 0));
+  assert.equal(moved.distanceFrom(bent, usual), 3, "a wall is measured from where it starts");
+});

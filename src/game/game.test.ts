@@ -384,3 +384,18 @@ test("players see a region whose owner is hidden, without being told that it has
   game.setRoomViews(["foyer"], { tokens: true });
   assert.deepEqual(seen(), [["sphere", lurker.id]]);
 });
+
+test("how far a region moved is kept and undone with it, and isn't told to the players", () => {
+  const game = new Game(squares);
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  const moved = lay(game, "sphere", at(-1, 3)).clone();
+  moved.moveTo(at(-1, 9), at(-1, 9).centre);
+  moved.lastMove = moved.distanceFrom(game.regions[0], game.rules);
+  game.putRegion(moved);
+  const twin = new Game(squares);
+  twin.match(JSON.parse(JSON.stringify(game.copy())));
+  assert.equal(twin.regions[0].lastMove, 3);
+  assert.equal(game.copyForPlayers().regions![0].lastMove, undefined);
+  game.undo();
+  assert.equal(game.regions[0].lastMove, undefined);
+});

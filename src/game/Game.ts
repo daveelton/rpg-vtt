@@ -378,8 +378,8 @@ export class Game {
       tokens: this.inPlay.filter((token) => this.playersSee(token)).map(({ id, detailsForPlayers, square }) => ({ id, details: detailsForPlayers, at: square.place })),
       hardGround: [...this.hard].filter(({ rooms }) => this.playersSeeAny(rooms)).map((square) => square.place),
       openDoors: [...this.open].filter(({ rooms }) => this.playersSeeAny(rooms)).map(({ id }) => id),
-      // A name may say too much, and so may an owner that they can't see.
-      regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "", owner: this.inPlay.find((token) => token.id === region.owner && this.playersSee(token))?.id })),
+      // A name may say too much, and so may an owner that they can't see, or how far it has come.
+      regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "", lastMove: undefined, owner: this.inPlay.find((token) => token.id === region.owner && this.playersSee(token))?.id })),
       rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone", tokens: true }])),
     };
   }

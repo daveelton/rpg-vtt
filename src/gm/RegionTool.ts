@@ -36,6 +36,8 @@ export class RegionTool {
   /** A clone of the region picked in the list, or a new one. */
   private working?: Region;
   private inHand?: InHand;
+  /** The number of the region moved last, unless a token has been moved since. */
+  private lastMover?: number;
   private readonly inView: () => readonly Square[];
   private readonly asPlayers: () => boolean;
   private readonly onTakeUp: () => void;
@@ -120,7 +122,25 @@ export class RegionTool {
     if (step === "aim") return `Point where the ${what} should go, and click. Press Escape to give up.`;
     const part = region.placing === "aim" ? "start" : region.placing === "path" ? "first point" : "middle";
     const places = { middle: "the middle", corner: "a corner", either: "the middle or a corner" }[region.snap];
-    return `Click ${places} of a square for the ${part} of the ${what}. Press Escape to give up.`;
+    const far = this.farMoved;
+    return `${far === undefined ? "" : `${region.rules.inWords(far)} from where it was. `}Click ${places} of a square for the ${part} of the ${what}. Press Escape to give up.`;
+  }
+
+  /** How far the region in hand is from where it was, if it was anywhere. */
+  private get farMoved(): number | undefined {
+    const before = this.inHand?.step === "spot" && !this.inHand.isNew ? this.inGame(this.working) : undefined;
+    return before && this.working!.distanceFrom(before, this.game.rules);
+  }
+
+  /** How far the region moved last went, in words. */
+  get lastMoved(): string | undefined {
+    const region = this.game.regions.find(({ id }) => id === this.lastMover);
+    return region?.lastMove ? `${region.name} last moved ${region.rules.inWords(region.lastMove)}.` : undefined;
+  }
+
+  /** A token has been moved since. */
+  forgetMover(): void {
+    this.lastMover = undefined;
   }
 
   /** What a click on a region on the board would do. */
@@ -173,6 +193,7 @@ export class RegionTool {
   /** Has its owner carry the region being worked on, or leaves it where it is. */
   private carry(region: Region, isCarried: boolean): void {
     region.isCarried = isCarried;
+    if (isCarried) region.lastMove = undefined; // its owner's moves are what count now
     if (this.inHand && isCarried) this.putDown();
     else this.keep();
   }
@@ -210,6 +231,7 @@ export class RegionTool {
   private setRing(region: Region, isRing: boolean): void {
     if (region.isRing === isRing) return;
     region.isRing = isRing;
+    region.lastMove = undefined;
     region.isCarried = false; // a path can't be
     region.where = { path: [], isClosed: false, squares: new Set() };
     this.begin(region, this.inHand?.isNew ?? false);
@@ -304,6 +326,11 @@ export class RegionTool {
 
   /** The region is in place. */
   private putDown(): void {
+    const far = this.farMoved;
+    if (far) {
+      this.working!.lastMove = far;
+      this.lastMover = this.working!.id;
+    }
     this.inHand = undefined;
     this.keep();
   }
