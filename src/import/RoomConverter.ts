@@ -244,7 +244,7 @@ export class RoomConverter {
   }
 
   /** The details as the text of a file, with short lists kept on one line. */
-  static infoText(info: ConvertedRoom["info"]): string {
+  static infoText(info: RoomInfo): string {
     return `${JSON.stringify(info, null, 2).replace(/\[\s+([^\[\]{}]*?)\s+\]/g, (_, list: string) => `[${list.replace(/\s+/g, " ")}]`)}\n`;
   }
 }

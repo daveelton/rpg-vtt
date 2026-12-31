@@ -35,7 +35,7 @@ export class MapReport {
       if (joined.length === 0) {
         const lost = map.place(rooms);
         for (const name of lost) {
-          joined.push({ level: "fix", text: `Nothing says where ${name} is. Add a join between it and another room, with a door or a place on both sides, or give its placement.` });
+          joined.push({ level: "fix", text: `Nothing says where ${name} is. Add a join to scene.json between it and another room, with a door or a place on both sides, as docs/room-files.md shows.` });
         }
         report.scene = await map.scene();
         joined.push(...SceneChecker.check(report.scene, map.info));

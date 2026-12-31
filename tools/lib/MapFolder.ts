@@ -1,5 +1,5 @@
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { basename, join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { basename, join, resolve } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -27,7 +27,7 @@ export class MapFolder {
     if (paths.length === 1 && existsSync(folder) && statSync(folder).isDirectory()) {
       const scene = join(folder, "scene.json");
       const exported = readdirSync(folder).filter((file) => /\.json(\.gz)?$/.test(file) && !/^(scene|markers)\.json$/.test(file));
-      this.info = existsSync(scene) ? MapFolder.json(scene) : MapFolder.sceneOf(exported.map((file) => MapFolder.nameOf(file)));
+      this.info = existsSync(scene) ? MapFolder.json(scene) : MapFolder.sceneOf(exported.map((file) => MapFolder.nameOf(file)), MapFolder.title(basename(resolve(folder))));
       for (const name of Object.keys(this.info.rooms)) this.find(folder, name);
       const markers = join(folder, this.info.markers ?? "markers.json");
       if (existsSync(markers)) this.markers = MapFolder.json(markers);
@@ -46,8 +46,8 @@ export class MapFolder {
     return name.replace(/[-_]+/g, " ").replace(/^./, (c) => c.toUpperCase());
   }
 
-  private static sceneOf(names: readonly string[]): SceneInfo {
-    return { scene: "Unnamed map", rooms: Object.fromEntries(names.map((name) => [name, { title: MapFolder.title(name), placement: null }])), joins: [] };
+  private static sceneOf(names: readonly string[], title = MapFolder.title(names[0])): SceneInfo {
+    return { scene: names.length === 1 ? MapFolder.title(names[0]) : title, rooms: Object.fromEntries(names.map((name) => [name, { title: MapFolder.title(name), placement: null }])), joins: [] };
   }
 
   private static text(path: string): string {
@@ -105,5 +105,18 @@ export class MapFolder {
       const file = this.files.get(name)!;
       return kind === "glb" ? file.glb.slice().buffer : text(file.info);
     });
+  }
+
+  /** Writes the map as the app reads it. */
+  save(folder: string): void {
+    const write = (path: string, data: string | Uint8Array) => writeFileSync(join(folder, path), data);
+    const json = (value: unknown) => `${JSON.stringify(value, null, 2)}\n`;
+    mkdirSync(join(folder, "rooms"), { recursive: true });
+    for (const [name, { glb, info }] of this.files) {
+      write(`rooms/${name}.glb`, glb);
+      write(`rooms/${name}.json`, RoomConverter.infoText(info));
+    }
+    if (this.markers) write("markers.json", json(this.markers));
+    write("scene.json", json({ ...this.info, markers: this.markers ? "markers.json" : undefined }));
   }
 }
