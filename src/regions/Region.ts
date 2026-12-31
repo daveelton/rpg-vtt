@@ -1,8 +1,9 @@
 import { Vector3 } from "three";
 import type { Square } from "../squares/SquareMap.ts";
-import { Cone, Sphere, type Volume } from "./Volume.ts";
+import type { RuleSet, Template } from "./RuleSet.ts";
+import { Cone, Cube, Sphere, type Volume } from "./Volume.ts";
 
-export type RegionKind = "sphere" | "cone";
+export type RegionKind = "sphere" | "cone" | "cube";
 
 /** Where a region is held: the middle of a square, or one of its corners. */
 export class Anchor {
@@ -33,30 +34,39 @@ export class Anchor {
 
 /**
  * A template laid on the board, such as a blast or a breath of fire. It hangs on its
- * anchor, which is under the centre of a sphere, or under the tip of a cone.
+ * anchor, which is under the middle of a sphere or a cube, or under the tip of a cone.
  */
 export class Region {
   readonly kind: RegionKind;
   readonly name: string;
+  /** The rules it was made for. It keeps to them if the setting is changed later. */
+  readonly rules: RuleSet;
+  readonly template: Template;
   color: string;
-  /** In squares: a sphere's radius, or a cone's length. */
+  /** In squares: a sphere's radius, a cone's length or a cube's side. */
   size: number;
-  /** In squares, across a cone's far end. */
-  width = 3;
-  /** Of the centre or the tip, in metres above the ground of the anchor. */
+  /** In squares, across a cone's far end. Left out, it is always as wide as it is long. */
+  width?: number;
+  /** In metres above the ground of the anchor: a sphere's centre, a cone's tip or the underside of a cube. */
   height: number;
+  /** Of a cube, about the upright, in degrees. */
+  turn = 0;
   anchor?: Anchor;
   /** The place on the ground that a cone points at. */
   aim?: Vector3;
   private readonly squareSize: number;
 
-  constructor(kind: RegionKind, name: string, color: string, squareSize: number) {
+  /** kind: one that the rules have. */
+  constructor(kind: RegionKind, rules: RuleSet, name: string, color: string, squareSize: number) {
     this.kind = kind;
+    this.rules = rules;
+    this.template = rules.templates[kind]!;
     this.name = name;
     this.color = color;
     this.squareSize = squareSize;
-    this.size = kind === "sphere" ? 2 : 4;
-    this.height = kind === "sphere" ? 0 : 1; // a cone comes from someone's hands or mouth
+    this.size = this.template.size;
+    this.width = this.template.width;
+    this.height = this.template.height ?? 0;
   }
 
   /** The ground at the anchor. */
@@ -76,9 +86,11 @@ export class Region {
     if (!foot) return undefined;
     const from = foot.clone().setZ(foot.z + this.height), size = this.size * this.squareSize;
     if (this.kind === "sphere") return new Sphere(from, size);
+    // A cube is let into the ground a little, or it would only rest on the squares and not cross them.
+    if (this.kind === "cube") return new Cube(from.setZ(from.z + size / 2 - 0.1), size, (this.turn * Math.PI) / 180);
     // Level with the ground it points along, and up or down to another storey.
     const direction = this.aim?.clone().sub(foot) ?? new Vector3(0, 1, 0);
     if (direction.length() < 0.2) direction.set(0, 1, 0);
-    return new Cone(from, direction, size, this.width * this.squareSize);
+    return new Cone(from, direction, size, (this.width ?? this.size) * this.squareSize, this.template.end ?? "arc");
   }
 }

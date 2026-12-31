@@ -1,9 +1,9 @@
 import {
-  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, LatheGeometry, Line, LineBasicMaterial, LineLoop, Mesh, MeshBasicMaterial,
-  ShaderMaterial, SphereGeometry, Vector2, Vector3, type Object3D,
+  BoxGeometry, BufferGeometry, Color, DoubleSide, EdgesGeometry, Float32BufferAttribute, Group, LatheGeometry, Line, LineBasicMaterial, LineLoop,
+  LineSegments, Mesh, MeshBasicMaterial, ShaderMaterial, SphereGeometry, Vector3, type Object3D,
 } from "three";
 import type { Region } from "../regions/Region.ts";
-import { Cone, type Volume } from "../regions/Volume.ts";
+import { Cone, Cube, type Volume } from "../regions/Volume.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { VolumeShading } from "./VolumeShading.ts";
 
@@ -29,7 +29,7 @@ export class RegionsView {
       return volume && foot ? [{ volume, foot, color }] : [];
     });
     this.shading.set(placed);
-    for (const { volume, foot, color } of placed) this.shells.add(this.shell(volume, color), ...RegionsView.pin(volume.from, foot, color));
+    for (const { volume, foot, color } of placed) this.shells.add(...this.shell(volume, color), ...RegionsView.pin(volume.from, foot, color));
     const corners: number[] = [], whose: number[] = [];
     placed.slice(0, VolumeShading.MOST).forEach(({ volume }, i) => {
       for (const square of squares) {
@@ -46,15 +46,11 @@ export class RegionsView {
       .setAttribute("position", new Float32BufferAttribute(corners, 3)).setAttribute("region", new Float32BufferAttribute(whose, 1));
   }
 
-  private shell(volume: Volume, color: string): Mesh {
-    let shape: BufferGeometry;
-    if (volume instanceof Cone) {
-      const end = Array.from({ length: 13 }, (_, i) => volume.angle * (1 - i / 12))
-        .map((angle) => new Vector2(volume.reach * Math.sin(angle), volume.reach * Math.cos(angle)));
-      shape = new LatheGeometry([new Vector2(0, 0), ...end], 64);
-    } else {
-      shape = new SphereGeometry(volume.reach, 64, 40);
-    }
+  /** The see-through surface, and a line along any sharp edges. */
+  private shell(volume: Volume, color: string): Object3D[] {
+    const shape = volume instanceof Cone ? new LatheGeometry(volume.profile, 64)
+      : volume instanceof Cube ? new BoxGeometry(volume.side, volume.side, volume.side)
+      : new SphereGeometry(volume.reach, 64, 40);
     // Clearer towards the middle than at the rim, so that it looks round and can be seen through.
     const glass = new ShaderMaterial({
       uniforms: { color: { value: new Color(color) }, strength: { value: this.strength } },
@@ -77,11 +73,17 @@ export class RegionsView {
           #include <colorspace_fragment>
         }`,
     });
-    const shell = new Mesh(shape, glass);
-    shell.position.copy(volume.from);
-    if (volume instanceof Cone) shell.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), volume.direction);
-    shell.renderOrder = 2;
-    return shell;
+    const parts = [
+      new Mesh<BufferGeometry, ShaderMaterial | LineBasicMaterial>(shape, glass),
+      new LineSegments(new EdgesGeometry(shape, 40), new LineBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false })),
+    ];
+    for (const part of parts) {
+      part.position.copy(volume.from);
+      if (volume instanceof Cone) part.quaternion.setFromUnitVectors(new Vector3(0, 1, 0), volume.direction);
+      if (volume instanceof Cube) part.rotation.z = volume.turn;
+      part.renderOrder = 2;
+    }
+    return parts;
   }
 
   /** Seen through everything, as it says where the region is held. */

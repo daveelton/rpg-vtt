@@ -1,5 +1,5 @@
-import { Color, DoubleSide, ShaderMaterial, Vector3, Vector4, type Material } from "three";
-import { Cone, type Volume } from "../regions/Volume.ts";
+import { Color, DoubleSide, ShaderMaterial, Vector2, Vector4, type Material } from "three";
+import type { Packed, Volume } from "../regions/Volume.ts";
 
 /**
  * Works out on the graphics card, for each point of a surface, whether it is inside a
@@ -9,12 +9,16 @@ export class VolumeShading {
   static readonly MOST = 8;
   private readonly uniforms = {
     regionCount: { value: 0 },
-    /** The centre or tip, and how far it reaches. */
+    /** The centre or tip, and the size. */
     regionFrom: { value: Array.from({ length: VolumeShading.MOST }, () => new Vector4()) },
-    /** The way a cone points, and its angle. Below zero for a sphere. */
+    /** The way it points, and a cone's angle. */
     regionWay: { value: Array.from({ length: VolumeShading.MOST }, () => new Vector4()) },
+    /** Which form it is, by its place in FORMS, and the radius of a cone's ball. */
+    regionForm: { value: Array.from({ length: VolumeShading.MOST }, () => new Vector2()) },
     regionColor: { value: Array.from({ length: VolumeShading.MOST }, () => new Color()) },
   };
+
+  private static readonly FORMS: readonly Packed["form"][] = ["sphere", "cone", "flatCone", "ballCone", "cube"];
 
   private static readonly PLACE = /* glsl */ `
     varying vec3 regionPlace;`;
@@ -27,13 +31,24 @@ export class VolumeShading {
     uniform int regionCount;
     uniform vec4 regionFrom[${VolumeShading.MOST}];
     uniform vec4 regionWay[${VolumeShading.MOST}];
+    uniform vec2 regionForm[${VolumeShading.MOST}];
     uniform vec3 regionColor[${VolumeShading.MOST}];
+    /** The same sums as each shape's own outside(). */
     float regionOutside(int i, vec3 place) {
-      vec3 to = place - regionFrom[i].xyz;
-      float far = length(to), outside = far - regionFrom[i].w, angle = regionWay[i].w;
-      if (angle < 0.0) return outside;
-      float along = dot(to, regionWay[i].xyz), across = sqrt(max(0.0, far * far - along * along));
-      return max(outside, across * cos(angle) - along * sin(angle));
+      vec3 to = place - regionFrom[i].xyz, way = regionWay[i].xyz;
+      float far = length(to), size = regionFrom[i].w, angle = regionWay[i].w, ball = regionForm[i].y;
+      int form = int(regionForm[i].x + 0.5);
+      if (form == 0) return far - size;
+      if (form == 4) {
+        vec2 turned = vec2(way.x * to.x + way.y * to.y, way.x * to.y - way.y * to.x);
+        return max(max(abs(turned.x), abs(turned.y)), abs(to.z)) - size;
+      }
+      float along = dot(to, way), across = sqrt(max(0.0, far * far - along * along));
+      float side = across * cos(angle) - along * sin(angle);
+      if (form == 1) return max(far - size, side);
+      if (form == 2) return max(along - size, side);
+      float middle = size - ball;
+      return min(length(vec2(along - middle, across)) - ball, max(along - middle * cos(angle) * cos(angle), side));
     }
     /** 1 on the line where the shell cuts the surface, which is never thinner than a couple of pixels. */
     float regionLine(float outside, float metres) {
@@ -44,10 +59,10 @@ export class VolumeShading {
   set(regions: readonly { volume: Volume; color: string }[]): void {
     this.uniforms.regionCount.value = Math.min(regions.length, VolumeShading.MOST);
     regions.slice(0, VolumeShading.MOST).forEach(({ volume, color }, i) => {
-      const { x, y, z } = volume.from;
-      this.uniforms.regionFrom.value[i].set(x, y, z, volume.reach);
-      const way = volume instanceof Cone ? volume.direction : new Vector3();
-      this.uniforms.regionWay.value[i].set(way.x, way.y, way.z, volume instanceof Cone ? volume.angle : -1);
+      const { from: { x, y, z }, packed: { form, size, way, angle, ball } } = volume;
+      this.uniforms.regionFrom.value[i].set(x, y, z, size);
+      this.uniforms.regionWay.value[i].set(way.x, way.y, way.z, angle);
+      this.uniforms.regionForm.value[i].set(VolumeShading.FORMS.indexOf(form), ball);
       this.uniforms.regionColor.value[i].set(color);
     });
   }

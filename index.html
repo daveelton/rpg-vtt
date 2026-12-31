@@ -41,6 +41,11 @@
   fieldset details { border-top: 1px solid #c3ced3; padding: 4px 0 0; }
   fieldset summary { font-weight: 400; }
   fieldset details label { display: flex; justify-content: space-between; margin: 6px 0; }
+  fieldset details.stacked label { display: block; }
+  fieldset details.stacked { margin-top: 6px; }
+  .choices { display: flex; gap: 6px; margin: 6px 0; }
+  .choices button { flex: 1; padding: 2px 0; }
+  .choices button[aria-pressed=true] { background: #d5e3e8; font-weight: 600; }
   fieldset > button { display: block; margin: 8px 0 0 auto; }
   .column { display: grid; gap: 6px; margin-top: 8px; }
   .row { display: flex; justify-content: space-between; margin-top: 8px; }

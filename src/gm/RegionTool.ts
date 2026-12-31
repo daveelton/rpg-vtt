@@ -3,6 +3,7 @@ import { RegionsView } from "../board/RegionsView.ts";
 import { VolumeShading } from "../board/VolumeShading.ts";
 import { Region, type RegionKind } from "../regions/Region.ts";
 import type { Square } from "../squares/SquareMap.ts";
+import type { Settings } from "../settings/Settings.ts";
 import { RegionsPanel } from "./panels/RegionsPanel.ts";
 
 /**
@@ -20,12 +21,14 @@ export class RegionTool {
   private readonly inView: () => readonly Square[];
   private readonly onTakeUp: () => void;
   private readonly onChange: () => void;
+  private readonly settings: Settings;
   private made = 0;
 
   private static readonly COLORS = ["#ff7a1a", "#3fa7ff", "#a45cff", "#2fbf71", "#e0457b"];
 
   /** inView: the squares on show. onTakeUp: told when a region starts to follow the pointer. onChange: told when there is something new to draw. */
-  constructor(squareSize: number, inView: () => readonly Square[], onTakeUp: () => void, onChange: () => void) {
+  constructor(settings: Settings, squareSize: number, inView: () => readonly Square[], onTakeUp: () => void, onChange: () => void) {
+    this.settings = settings;
     this.squareSize = squareSize;
     this.inView = inView;
     this.onTakeUp = onTakeUp;
@@ -36,8 +39,15 @@ export class RegionTool {
       remove: (region) => { this.drop(region); this.show(); },
       choose: (region) => { this.chosen = region; this.show(); },
       changed: () => this.draw(),
-      strengthen: (strength) => { this.view.strength = strength; this.draw(); },
-    }, this.view.strength);
+    });
+    this.follow();
+  }
+
+  /** After a change in the settings. Regions already there keep to the rules they were made for. */
+  follow(): void {
+    this.panel.offer(this.settings.ruleSet);
+    this.view.strength = this.settings.regionStrength;
+    this.draw();
   }
 
   get isAiming(): boolean {
@@ -49,14 +59,14 @@ export class RegionTool {
     if (!this.inHand) return "";
     const { region, step } = this.inHand;
     return step === "aim" ? "Point where the cone should go, and click. Press Escape to give up."
-      : `Click the middle or a corner of a square for the ${region.kind === "cone" ? "tip of the cone" : "centre of the sphere"}. Press Escape to give up.`;
+      : `Click the middle or a corner of a square for the ${region.kind === "cone" ? "tip" : "middle"} of the ${region.kind}. Press Escape to give up.`;
   }
 
   private start(kind: RegionKind): void {
     if (this.regions.length >= VolumeShading.MOST) return;
     this.letGo();
     const color = RegionTool.COLORS[this.made++ % RegionTool.COLORS.length];
-    const region = new Region(kind, `${kind === "sphere" ? "Sphere" : "Cone"} ${this.made}`, color, this.squareSize);
+    const region = new Region(kind, this.settings.ruleSet, `${kind[0].toUpperCase()}${kind.slice(1)} ${this.made}`, color, this.squareSize);
     this.regions.push(region);
     this.takeUp(region);
   }
