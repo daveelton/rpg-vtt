@@ -21,21 +21,23 @@ export class RegionsView {
     this.group.add(this.ground, this.shells);
   }
 
-  /** squares: those in view. */
-  show(regions: readonly Region[], squares: readonly Square[]): void {
+  /** squares: those in view. A region that neither is held there nor reaches there isn't drawn. isFaint: which are drawn fainter. */
+  show(regions: readonly Region[], squares: readonly Square[], isFaint: (region: Region) => boolean = () => false): void {
     RegionsView.empty(this.shells);
     const placed = regions.flatMap((region) => {
       const { volume, color } = region;
-      return volume ? [{ region, volume, color }] : [];
-    });
+      if (!volume) return [];
+      const reached = squares.filter((square) => region.reaches(square));
+      return reached.length > 0 || region.isHeldOn(squares) ? [{ region, volume, color, reached }] : [];
+    }).slice(0, VolumeShading.MOST);
     this.shading.set(placed);
-    for (const { pins, color } of regions) for (const { foot, at } of pins) this.shells.add(...RegionsView.pin(at, foot, color));
     const corners: number[] = [], whose: number[] = [], whole: number[] = [];
-    placed.slice(0, VolumeShading.MOST).forEach(({ region: { where }, volume, color }, i) => {
-      for (const piece of volume.pieces) this.shells.add(...VolumeShell.draw(piece, color, this.strength));
-      for (const square of squares) {
-        const isPainted = where.squares.has(square);
-        if (!isPainted && !volume.crosses(square)) continue;
+    placed.forEach(({ region, volume, color, reached }, i) => {
+      const [strength, line] = isFaint(region) ? [this.strength / 2, 0.4] : [this.strength];
+      for (const piece of volume.pieces) this.shells.add(...VolumeShell.draw(piece, color, strength, line));
+      for (const { foot, at } of region.pins) this.shells.add(...RegionsView.pin(at, foot, color));
+      for (const square of reached) {
+        const isPainted = region.where.squares.has(square);
         const { minX, maxX, minY, maxY, base, slopeX, slopeY } = square.shape;
         for (const [x, y] of [[minX, minY], [maxX, minY], [maxX, maxY], [minX, minY], [maxX, maxY], [minX, maxY]]) {
           corners.push(x, y, base + slopeX * x + slopeY * y + 0.045);

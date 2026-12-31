@@ -26,6 +26,7 @@ export interface RegionCopy {
   color: string;
   sizes: Sizes;
   isRing: boolean;
+  hidden?: boolean;
   /** The square it is held at, and where in it. */
   anchor?: { square: Place; x: number; y: number };
   aim?: Place;
@@ -50,6 +51,8 @@ export class Region {
   color: string;
   /** Of a wall: a circle about its anchor, and not along a path. */
   isRing = false;
+  /** Kept from the players, wherever it is. */
+  hidden = false;
   where: Whereabouts = { path: [], isClosed: false, squares: new Set() };
   private readonly squareSize: number;
 
@@ -71,22 +74,22 @@ export class Region {
 
   /** Another just like it, to be changed without changing this one. */
   clone(): Region {
-    const { kind, rules, name, color, squareSize, id, sizes, isRing, where } = this;
-    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, where });
+    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, where } = this;
+    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, where });
   }
 
   copy(): RegionCopy {
-    const { id, kind, rules, name, color, sizes, isRing, where: { anchor, aim, path, isClosed, squares } } = this;
+    const { id, kind, rules, name, color, sizes, isRing, hidden, where: { anchor, aim, path, isClosed, squares } } = this;
     return {
-      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing,
+      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden,
       anchor: anchor && { square: anchor.square.place, x: anchor.foot.x, y: anchor.foot.y },
       aim: aim?.toArray(), path: path.map((point) => point.toArray()), isClosed, squares: [...squares].map((square) => square.place),
     };
   }
 
-  static from({ id, kind, rules, name, color, sizes, isRing, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
+  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
     return Object.assign(new Region(kind, RuleSet.named(rules), name, color, map.squareSize, id), {
-      sizes: { ...sizes }, isRing,
+      sizes: { ...sizes }, isRing, hidden,
       where: {
         anchor: anchor && Anchor.at(map.nearest(anchor.square), anchor.x, anchor.y), aim: aim && new Vector3(...aim),
         path: path.map((point) => new Vector3(...point)), isClosed, squares: new Set(squares.map((place) => map.nearest(place))),
@@ -172,6 +175,36 @@ export class Region {
   get volume(): Volume | undefined {
     const pieces = this.pieces();
     return pieces.length > 0 ? new Volume(pieces) : undefined;
+  }
+
+  /** Whether it crosses a square. A square painted always counts. */
+  reaches(square: Square): boolean {
+    return this.where.squares.has(square) || (this.volume?.crosses(square) ?? false);
+  }
+
+  /** Whether every place that it is held by is on one of these squares, or at a corner of one. */
+  isHeldOn(squares: readonly Square[]): boolean {
+    if (this.kind === "painted") {
+      const all = new Set(squares);
+      return [...this.where.squares].every((square) => all.has(square));
+    }
+    const half = this.squareSize / 2 + 0.01;
+    return this.pins.every(({ foot }) => squares.some(({ centre: { x, y, z } }) =>
+      Math.abs(foot.x - x) <= half && Math.abs(foot.y - y) <= half && Math.abs(foot.z - z) <= 1));
+  }
+
+  /**
+   * What is seen of it by someone who can see only these squares: all of it, if it is held there.
+   * If not, a flat patch on those that it reaches, with nothing in it to say where it comes from.
+   */
+  seenOn(squares: readonly Square[]): Region | undefined {
+    if (this.isHeldOn(squares)) return this;
+    const reached = squares.filter((square) => this.reaches(square));
+    if (reached.length === 0) return undefined;
+    const part = new Region("painted", this.rules, "", this.color, this.squareSize, this.id);
+    part.sizes = this.kind === "painted" ? { ...this.sizes } : { up: 0.05 };
+    part.where = { path: [], isClosed: false, squares: new Set(reached) };
+    return part;
   }
 
   private pieces(): Piece[] {

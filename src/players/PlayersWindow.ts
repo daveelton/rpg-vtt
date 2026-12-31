@@ -1,10 +1,13 @@
 import { BoardView, type BoardPose } from "../board/BoardView.ts";
 import { DoorsView } from "../board/DoorsView.ts";
+import { RegionsView } from "../board/RegionsView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
 import { TokensView } from "../board/TokensView.ts";
 import { WaysView } from "../board/WaysView.ts";
 import { Game } from "../game/Game.ts";
+import { Settings } from "../settings/Settings.ts";
 import { MapList } from "../scene/MapList.ts";
+import type { Square } from "../squares/SquareMap.ts";
 import { PlayersLink, type FromPlayers, type HeldToken, type ToPlayers } from "./PlayersLink.ts";
 
 /**
@@ -23,6 +26,8 @@ export class PlayersWindow {
   private squares?: SquaresView;
   private tokens?: TokensView;
   private doors?: DoorsView;
+  private regions?: RegionsView;
+  private readonly settings = new Settings();
   private cut = Infinity;
   /** Whether the view is still to be set: to the first rooms shown, unless the GM snaps it first. */
   private isViewUnset = true;
@@ -35,6 +40,7 @@ export class PlayersWindow {
   start(): void {
     document.body.prepend(this.board.canvas);
     addEventListener("dblclick", () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+    this.settings.watch(() => this.refresh());
     this.link.send({ kind: "hello" });
   }
 
@@ -74,10 +80,12 @@ export class PlayersWindow {
       this.squares.rebuild(false);
       const game = new Game(place.squares, place.doors.map(({ door }) => door));
       this.board.show(place);
-      this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS);
+      const regions = new RegionsView();
+      this.regions = regions;
+      this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS, (paint) => regions.shading.mark(paint));
       this.tokens.onStill = ({ id }) => this.goneFromSight(id);
       this.doors = new DoorsView(game, place.doors, this.board);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.doors.group);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.doors.group, regions.group);
       this.game = game;
       this.link.send({ kind: "hello" }); // things may have changed while this was loading
       this.isViewUnset = true;
@@ -113,7 +121,10 @@ export class PlayersWindow {
     const { game } = this;
     if (!game) return;
     this.squares!.hatch(game.hardGround);
-    this.squares!.filter((square) => square.spot.z < this.cut && game.playersSeeAny(square.rooms));
+    const isSquareShown = (square: Square) => square.spot.z < this.cut && game.playersSeeAny(square.rooms);
+    this.squares!.filter(isSquareShown);
+    this.regions!.strength = this.settings.regionStrength;
+    this.regions!.show(game.regions, game.squares.squares.filter(isSquareShown));
     this.doors!.filter((door, z) => z < this.cut && game.playersSeeAny(door.rooms));
     this.tokens!.filter((token) => token.square.spot.z < this.cut);
     this.board.lightRooms((rooms) => (game.playersSeeAny(rooms) ? "plain" : "gone"));

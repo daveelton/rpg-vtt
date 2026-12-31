@@ -247,3 +247,46 @@ test("every kind of region comes through a copy, sent as text, the same", () => 
   twin.match(older);
   assert.equal(twin.regions.length, 0, "older games have none");
 });
+
+test("players see a region held in a room they can see, unless it is hidden", () => {
+  const game = new Game(squares);
+  const sphere = lay(game, "sphere", at(-1, 3));
+  assert.deepEqual(game.copyForPlayers().regions, []);
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  const [seen] = game.copyForPlayers().regions!;
+  assert.equal(seen.kind, "sphere");
+  assert.equal(seen.name, "", "its name is the GM's business");
+  const hidden = sphere.clone();
+  hidden.hidden = true;
+  game.putRegion(hidden);
+  assert.deepEqual(game.copyForPlayers().regions, []);
+  game.undo();
+  assert.equal(game.copyForPlayers().regions!.length, 1);
+});
+
+test("of a region held out of sight, players see only the squares it reaches in rooms they can see", () => {
+  const game = new Game(squares);
+  // Two rooms made of one: what lies beyond x = 0 is the hall.
+  const were = squares.squares.map((square) => [square, square.rooms] as const);
+  try {
+    for (const square of squares.squares) if (square.centre.x > 0) square.rooms = ["hall"];
+    game.setRoomViews(["foyer"], { players: "everyone" });
+    const sphere = lay(game, "sphere", at(3, 3)); // 8 m, so well into the foyer
+    const wall = game.newRegion("wall", RuleSet.named("d20"), "Wall", "#00ff00");
+    wall.where = { ...wall.where, path: [at(-3, 3), at(3, 3)].map(({ centre }) => centre.clone()) };
+    game.putRegion(wall);
+    const painted = game.newRegion("painted", RuleSet.named("d20"), "Web", "#0000ff");
+    painted.where = { ...painted.where, squares: new Set([at(-1, 5), at(1, 5)]) };
+    game.putRegion(painted);
+    const far = lay(game, "sphere", at(9, 3), { radius: 1 });
+    const { regions } = game.copyForPlayers();
+    assert.deepEqual(regions!.map(({ id }) => id), [sphere.id, wall.id, painted.id], `not ${far.id}, which is all in the hall`);
+    for (const { kind, squares: seen, anchor, path, aim } of regions!) {
+      assert.deepEqual([kind, anchor, aim, path], ["painted", undefined, undefined, []], "nothing says where it comes from");
+      assert.ok(seen.length > 0 && seen.every(([x]) => x < 0));
+    }
+    assert.equal(regions![2].sizes.up, 4, "a painting keeps its height");
+  } finally {
+    for (const [square, rooms] of were) square.rooms = rooms;
+  }
+});

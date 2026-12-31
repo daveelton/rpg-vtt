@@ -7,6 +7,16 @@ export class Settings {
   private current: { ruleSet: RuleSet; regionStrength: number } = { ruleSet: RuleSet.named(undefined), regionStrength: 0.25 };
 
   constructor() {
+    this.read();
+    // Another window has changed them.
+    globalThis.addEventListener?.("storage", ({ key }) => {
+      if (key !== Settings.KEY) return;
+      this.read();
+      this.tell();
+    });
+  }
+
+  private read(): void {
     try {
       const kept = JSON.parse(localStorage.getItem(Settings.KEY) ?? "{}");
       this.current.ruleSet = RuleSet.named(kept.ruleSet);
@@ -44,6 +54,10 @@ export class Settings {
     } catch {
       // the browser won't keep it, but it still holds until the page is closed
     }
+    this.tell();
+  }
+
+  private tell(): void {
     for (const watcher of this.watchers) watcher();
   }
 }

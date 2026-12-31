@@ -36,23 +36,26 @@ export class RegionTool {
   private working?: Region;
   private inHand?: InHand;
   private readonly inView: () => readonly Square[];
+  private readonly asPlayers: () => boolean;
   private readonly onTakeUp: () => void;
   private readonly onChange: () => void;
   private readonly settings: Settings;
 
   private static readonly COLORS = ["#ff7a1a", "#3fa7ff", "#a45cff", "#2fbf71", "#e0457b"];
 
-  /** inView: the squares on show. onTakeUp: told when a region starts to follow the pointer. onChange: told when there is something new to draw. */
-  constructor(settings: Settings, game: Game, inView: () => readonly Square[], onTakeUp: () => void, onChange: () => void) {
+  /** inView: the squares on show. asPlayers: whether to show only what the players see. onTakeUp: told when a region starts to follow the pointer. onChange: told when there is something new to draw. */
+  constructor(settings: Settings, game: Game, inView: () => readonly Square[], asPlayers: () => boolean, onTakeUp: () => void, onChange: () => void) {
     this.settings = settings;
     this.game = game;
     this.inView = inView;
+    this.asPlayers = asPlayers;
     this.onTakeUp = onTakeUp;
     this.onChange = onChange;
     this.panel = new RegionsPanel({
       start: (kind) => this.start(kind),
       move: (region) => this.takeUp(region, region.placing === "paint" ? "paint" : "spot"),
       remove: (region) => this.remove(region),
+      hide: (region) => this.hide(region),
       choose: (region) => { this.letGo(); this.working = region?.clone(); this.show(); },
       changing: () => this.draw(),
       changed: () => this.keep(),
@@ -257,6 +260,14 @@ export class RegionTool {
     this.show();
   }
 
+  /** Hides a region from the players, or shows it. One in hand is hidden from the moment it is in place. */
+  private hide(region: Region): void {
+    const changed = region.id === this.working?.id ? this.working : region.clone();
+    changed.hidden = !changed.hidden;
+    if (changed === this.working) this.keep();
+    else this.game.putRegion(changed);
+  }
+
   private remove(region: Region): void {
     if (this.working?.id === region.id) this.working = this.inHand = undefined;
     this.game.removeRegion(region);
@@ -270,7 +281,14 @@ export class RegionTool {
 
   /** Draws the regions afresh, as after a change in which squares are on show. */
   draw(): void {
-    this.view.show(this.regions, this.inView());
+    const { game, working, inHand } = this;
+    if (this.asPlayers()) {
+      // One in hand still shows, or there would be no seeing where it goes.
+      const others = game.regionsSeen.filter(({ id }) => !inHand || id !== working?.id);
+      this.view.show(inHand && working ? [...others, working] : others, this.inView());
+    } else {
+      this.view.show(this.regions, this.inView(), (region) => !game.seenOfRegion(region));
+    }
     this.onChange();
   }
 }

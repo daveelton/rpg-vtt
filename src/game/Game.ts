@@ -294,6 +294,21 @@ export class Game {
     return start < 0 ? [] : path.slice(start, seen.indexOf(false, start));
   }
 
+  private get squaresSeen(): Square[] {
+    return [...this.squares.squares, ...this.squares.leftOut].filter(({ rooms }) => this.playersSeeAny(rooms));
+  }
+
+  /** What the players may know of a region: all of it, the part in rooms they can see, or nothing. */
+  seenOfRegion(region: Region, squaresSeen = this.squaresSeen): Region | undefined {
+    return region.hidden ? undefined : region.seenOn(squaresSeen);
+  }
+
+  /** The regions as the players see them. */
+  get regionsSeen(): Region[] {
+    const { squaresSeen } = this;
+    return this.laid.flatMap((region) => this.seenOfRegion(region, squaresSeen) ?? []);
+  }
+
   // ---- Undo ----
 
   /** What undo would take back: a move, add, remove, mark or door, or something done to a region. */
@@ -342,6 +357,7 @@ export class Game {
       }),
       hardGround: [...this.hard].filter(({ rooms }) => this.playersSeeAny(rooms)).map((square) => square.place),
       openDoors: [...this.open].filter(({ rooms }) => this.playersSeeAny(rooms)).map(({ id }) => id),
+      regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "" })), // a name may say too much
       rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone", tokens: true }])),
     };
   }

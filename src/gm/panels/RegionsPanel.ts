@@ -9,6 +9,8 @@ export interface RegionActions {
   /** Takes a region up again, to put it somewhere else or change its squares. */
   move(region: Region): void;
   remove(region: Region): void;
+  /** Hides a region from the players, or lets them see it. */
+  hide(region: Region): void;
   choose(region: Region | undefined): void;
   /** The chosen region is being changed here, as while a slider is dragged. */
   changing(): void;
@@ -88,10 +90,12 @@ export class RegionsPanel {
     pick.setAttribute("aria-pressed", String(region.id === this.chosen?.id));
     pick.append(swatch, Html.make("span", { className: "name" }, region.name));
     const move = Html.button(region.kind === "painted" ? "Repaint" : "Move", () => this.actions.move(region));
+    const hide = Html.button(region.hidden ? "Show" : "Hide", () => this.actions.hide(region));
+    hide.title = `${region.hidden ? "Let the players see" : "Hide from the players"}: ${region.name}`;
     const remove = Html.button("×", () => this.actions.remove(region));
     remove.title = remove.ariaLabel = `Remove ${region.name}`;
-    move.className = remove.className = "hide";
-    return Html.make("li", {}, pick, move, remove);
+    move.className = hide.className = remove.className = "hide";
+    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, move, hide, remove);
   }
 
   private controls(region: Region): HTMLElement[] {

@@ -126,7 +126,7 @@ export class GmWindow {
       this.board.show(place);
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
-      this.regions = new RegionTool(this.settings, game, () => place.squares.squares.filter(this.isSquareShown),
+      this.regions = new RegionTool(this.settings, game, () => place.squares.squares.filter(this.isSquareShown), () => this.asPlayers.checked,
         () => { this.placing = this.marking.checked = false; this.pickUp(undefined); }, () => this.describe());
       this.tokens = new TokensView(game, this.board, undefined, (paint) => this.regions!.view.shading.mark(paint));
       this.doors = new DoorsView(game, place.doors, this.board);

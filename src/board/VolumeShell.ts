@@ -6,12 +6,12 @@ import { Beam, Cone, Prism, Sphere, type Piece } from "../regions/Volume.ts";
 
 /** Draws the outside of a region's shape as coloured glass, with a line along its sharp edges. */
 export class VolumeShell {
-  /** strength: how solid it looks, from 0 to 1. */
-  static draw(piece: Piece, color: string, strength: number): Object3D[] {
+  /** strength: how solid it looks, from 0 to 1. line: how strong the lines along its edges are. */
+  static draw(piece: Piece, color: string, strength: number, line = 0.9): Object3D[] {
     const { surface, edges } = VolumeShell.shapeOf(piece);
     const parts = [
       new Mesh(surface, VolumeShell.glass(color, strength)),
-      new LineSegments(edges, new LineBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false })),
+      new LineSegments(edges, new LineBasicMaterial({ color, transparent: true, opacity: line, depthWrite: false })),
     ];
     for (const part of parts) part.renderOrder = 2;
     return parts;
