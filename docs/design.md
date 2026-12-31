@@ -17,7 +17,7 @@ A square is a place to stand, with links to the squares that can be reached from
 - A room's grid is read from the squares drawn on its floor, or starts at the room's origin if there are none.
 - In each square of the grid, any surface with headroom can be stood on. The figure stands in the middle, or at the nearest clear spot, so a square can be shared with a column. Its tile then covers the clear ground beside the column.
 - Two squares link if a figure can get from one to the other without leaving the two of them. It steps over narrow slots in the floor.
-- Places that can be reached are kept. The tops of walls are not, even where rough rock could be climbed, as most walls are cut away to show the room and really go on up to the ceiling. A model can say so in the names of its parts. If none does, `HighPlaces` guesses: one solid piece, too high to climb to from the ground beside it. A cliff meant to be climbed in stages looks the same, so a map with one has to name its walls. The GM can still put a token anywhere that was left out.
+- Places that can be reached are kept. The tops of walls are not, even where rough rock could be climbed, as most walls are cut away to show the room and really go on up to the ceiling. A model can say so in the names of its parts. If none does, `HighPlaces` guesses: one solid piece, too high to climb to from the ground beside it. A cliff meant to be climbed in stages looks the same, so a map with one has to name its walls. Boulders and rubble higher than a single climb are left out too, whatever footholds they have. The GM can still put a token anywhere that was left out.
 
 A model that doesn't fit the grid still has to be playable without stopping to fix it. "Botched foyer" is a deliberately bad map for testing that. There is no editor: when a real map turns up that doesn't work, decide then what is needed.
 
@@ -55,9 +55,9 @@ A map can come with **map tokens** (`Marker` in the code): names and places that
 
 ## The game and its windows
 
-`Game` is the state of play: tokens, rules, marked squares, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
+`Game` is the state of play: tokens, rules, marked squares, open doors, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
 
-- **The GM's window** (`GmWindow`) turns clicks into moves and has the panels.
+- **The GM's window** (`GmWindow`) turns clicks into moves and has the panels. Its Undo takes back the last thing done, of any kind. A token's own takes back its last move, whatever has been done since. Neither outlasts a refresh of the page. On a phone the panels move out of the way of the board, but there is no pointing with a finger, so a move is made without seeing the way first.
 - **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and its own camera, moved with the mouse. It opens on the first rooms shown to the players, and stays put as more are shown. Two buttons in the GM's window move it: one snaps it to the GM's view, cut away in the same place, and the other centres it on all the rooms the players can see. It doesn't follow the GM by itself: that was tried, and it gave away what the GM was up to.
 
 The GM can take a room out of their own view and leave it in the players'. A dashed outline takes its place in the GM's window, red if the players can see the room and grey if not. The players never see the outlines.
@@ -80,4 +80,4 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 
 ## Checking that it works
 
-`npm test` checks squares, routes, joins, visibility and saved games, on the real rooms. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.
+`npm test` checks squares, routes, joins, doors, visibility and saved games, on the real rooms, and how maps are read, placed and checked. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.

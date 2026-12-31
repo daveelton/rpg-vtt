@@ -2,7 +2,7 @@
 
 A 3D tabletop for running a roleplaying game round a TV. The GM moves tokens around 3D rooms with a click, and the players see only what the GM shows them. It is for any scene and any rule set.
 
-![The GM's window, with all five rooms of Callindra Falls](docs/images/gm-window.png)
+![The GM's window, with all six rooms of Callindra Falls](docs/images/gm-window.png)
 
 It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. "Callindra Falls" is an example to explore. You can add maps of your own, made with Claude, Blender or any other 3D tool.
 
@@ -21,12 +21,14 @@ Then open http://localhost:5180. The first map takes several seconds to load.
 
 If you use Claude Code, you can point it at this repository and ask it to do this for you.
 
+**To update,** run `git pull`, then `npm install`, and start the app again. If you downloaded it as a zip, download it again and copy your `my-maps` folder into the new one before you delete the old. Games are kept in your browser, so they carry on.
+
 ## Things to try
 
 1. **Look around.** Drag to turn, right-drag to move, scroll to zoom. Try "From above", and "Cut away above" to see under the galleries.
-2. **Move a token.** Click one: green squares are within its move, blue within its run. Point at a square to see the way there, then click to go. Nothing is out of bounds, and Undo takes it back.
+2. **Move a token.** Click one: green squares are within its move, blue within its run. Point at a square to see the way there, then click to go. Nothing is out of bounds. Undo takes back the last thing done, and the token's form on the right has an Undo for just its own last move.
 3. **Open a door.** Click it, and again to shut it. A token can't be led through a shut one, though you can still put it on the other side. The box at the bottom left says how far a token last moved.
-4. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red.
+4. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red. Hatched squares are rough ground, which costs more to enter: "Mark rough ground" adds or clears them.
 5. **Show the players a room.** Everything starts hidden. Click "Open players' window", drag the tab to a window of its own, then tick rooms under "Player view". Opening a door doesn't show the room behind it: that is a separate choice.
 6. **Hide an ambush.** The players don't see the guards until you tick "Players see tokens", and you can hide any one of them.
 7. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.
@@ -51,7 +53,7 @@ Your maps are kept in `my-maps/`, which updates never touch. `node tools/add-map
 - `src/scene/SceneModel.ts` loads a scene and joins its rooms. `src/squares/` finds the squares and the routes between them. `src/game/Game.ts` is the state of play. `src/gm/` is the GM's page, `src/players/` the players', and `src/board/` draws the board for both. `src/import/` reads maps and `src/check/` checks them, both for the page and for the commands in `tools/`.
 - `scenes/` holds the maps. `built/` and `source/` in Callindra Falls are what its rooms were made from; the app doesn't need them.
 - `examples/` holds three finished maps, each as one file. They are not in the list until added.
-- `npm test` checks the squares, routes and rules on the real rooms.
+- `npm test` checks the squares, routes, doors and rules on the real rooms, and the reading and checking of maps.
 
 ## Licence
 

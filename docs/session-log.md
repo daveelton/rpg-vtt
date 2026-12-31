@@ -22,6 +22,14 @@ Replace Roll20 for maps, movement and positioning, using 3D rooms instead of fla
 10. **Move and run have a default for the whole game**, which a token's own numbers override (decided in Claude Code). In SWADE the run is partly a die roll, so tokens often differ, and how to set that well is still to be worked out.
 11. **Challenging moves are named and counted, not judged** (decided in Claude Code). A climb, a squeeze or a square the GM has marked is challenging. Every second diagonal counts as two, by default.
 12. **The players' window has its own camera** (decided in Claude Code, instead of following the GM's with a freeze button). One button in the GM's window snaps it to the GM's view. Following gave away what the GM was doing.
+13. **A map is one file, dropped onto the GM's window** (this and the rest decided in Claude Code). Rooms can come from any 3D tool, not only from Claude in 3D Builds. Examples are added in the same way, and aren't in the list to begin with.
+14. **The maker of a map can check it without opening the app,** and is told what matters apart from what is fine as it is.
+15. **Nobody stands on top of a wall that would really go on up to the ceiling.** The maker can say which those are.
+16. **Doors start shut, and the GM opens them.** Opening a door and showing a room are separate choices. There are no locks.
+17. **A door is made only in the room it opens into,** so that rooms made by different people agree.
+18. **No turns, and no adding up of split moves.** The GM is told how far a token last moved, and does the sum.
+19. **A token's form shows its state, with its settings folded away.** How a run is decided (set, by dice, or asked each time) is to go in there later. Each token's last move can be undone by itself, and the GM's Undo stays.
+20. **Uneven ground, such as the top of a boulder, starts out marked as rough.** The GM can change it.
 
 ## Worked well in the playtest, so keep
 
@@ -49,7 +57,7 @@ The user raised no objection to these, but did not specifically agree to them ei
 **Step 1, converting the models, is done** for all five rooms, not just the two planned. It was the main technical unknown.
 
 - 3D Builds can export a fully built design as JSON, with every part's mesh, placement, colours and door hinges. Those exports are in `scenes/callindra-falls/built/`.
-- `tools/cad-to-glb.mjs` turns one into a GLB and a metadata file. It leaves out the 94 counters and trays that were built into the models, since tokens now belong to the app.
+- `tools/cad-to-glb.mjs` (now `.ts`) turned one into a GLB and a metadata file. It leaves out the 94 counters and trays that were built into the models, since tokens now belong to the app.
 - Checked by loading rooms in three.js in headless Chrome: all five were looked at, and colours, stairs, glass and opening doors came through correctly.
 - See `docs/images/foyer-and-hall-joined.png`.
 
