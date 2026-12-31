@@ -5,14 +5,15 @@ A map is one or more rooms: full-size 3D models to look at and move figures arou
 ## What a room needs
 
 - **One grid.** The room is played on 2 m squares, with grid lines at every multiple of 2 from the room's own 0, 0. Mark them on the floor as tiles, lines or a picture, all on that single grid. Put the inside faces of walls and the ends of stairs on its lines. A doorway is one square wide, or narrower in the middle of a square. If two parts of a room don't connect, make them two rooms.
-- **Room for a figure.** It is 1.8 m tall, takes steps of up to 0.25 m, and is comfortable in a gap 0.8 m wide or more. Leave that much clear past furniture, and where anyone should stand.
+- **Room for a figure.** It is 1.8 m tall, and is comfortable in a gap 0.8 m wide or more. Leave that much clear past furniture, and where anyone should stand.
 - **Solid walls and floors.** Give everything a thickness, closed on every side. Figures walk through a wall that is only a sheet. One part may be made of several solids that touch or overlap.
 - **Doors that open.** Each door leaf is a part of its own, made shut. The GM opens and shuts it during the game. It may swing or slide.
 - **Only the room.** Leave out playing pieces, the ceiling, and anything standing in for the rooms around it. An upper storey is fine: the GM can cut away everything above a chosen height.
 - **Doors between rooms.** Put the doorway in the same place in both rooms, but make the door only in the room it opens into. The other room has a plain opening. For a sliding door, or a shared stair, either room will do.
 - **Doors that lead nowhere** are fine, such as one to the street.
 - **Walls cut away to show the room.** Where a wall or rock really goes on up to the ceiling, put "cutaway" in the name of its part, such as `rock_cutaway`. Nobody can then stand on top, however low it was cut. Keep it apart from anything that could be climbed. Without such a name, the app guesses from the shape.
-- **Things that can be climbed.** A figure climbs anything up to its own height if there is somewhere to stand on top: a table, a boulder, a ledge.
+- **Steps to walk up.** Make each step 0.2 m high or less wherever figures should simply walk, such as on a stair. A 3 m stair then needs 15 steps.
+- **Things to climb.** Higher than that, up to a figure's own height, is a climb, which costs more to move. There must be somewhere to stand on top: a table, a boulder, a ledge. Nobody gets up anything higher without steps.
 - **Plants to push through.** Figures pass through parts made of fern, foliage, leaves, grass or reeds. Everything else is solid.
 
 ## One room above another

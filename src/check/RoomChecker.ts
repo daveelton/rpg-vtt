@@ -228,7 +228,7 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
       } else if (places.isTop(area)) {
         if (area.length >= 4) tops.push(`${where}, by ${best.climb.toFixed(1)} m`);
       } else if (area.length >= 3) {
-        this.ask(`${where} can only be reached by a climb of ${best.climb.toFixed(1)} m, ${from}. The nearest ground that can be walked to is at ${RoomChecker.at(...this.nearest(easy, area).place)}. If it should be walked to from there, keep each step to ${FIGURE.step} m.`);
+        this.ask(`${where} can only be reached by a climb of ${best.climb.toFixed(1)} m, ${from}. The nearest ground that can be walked to is at ${RoomChecker.at(...this.nearest(easy, area).place)}. If it should be walked to from there, keep each step to 0.2 m or less.`);
       }
     }
     if (tops.length > 0) this.fine(`Figures can climb up onto: ${tops.join("; ")}.`);
