@@ -49,7 +49,7 @@ export class RegionTool {
     if (!this.inHand) return "";
     const { region, step } = this.inHand;
     return step === "aim" ? "Point where the cone should go, and click. Press Escape to give up."
-      : `Click the square under the ${region.kind === "cone" ? "tip of the cone" : "centre of the sphere"}. Press Escape to give up.`;
+      : `Click the middle or a corner of a square for the ${region.kind === "cone" ? "tip of the cone" : "centre of the sphere"}. Press Escape to give up.`;
   }
 
   private start(kind: RegionKind): void {
@@ -74,12 +74,7 @@ export class RegionTool {
     if (!this.inHand) return;
     const { region, step } = this.inHand;
     if (step === "aim") region.aim = place;
-    else {
-      // A cone goes on pointing the way it did while its tip is moved.
-      const from = region.foot;
-      region.anchor = square;
-      if (from && region.aim) region.aim = region.aim.clone().add(region.foot!).sub(from);
-    }
+    else region.moveTo(square, place);
     this.draw();
   }
 
