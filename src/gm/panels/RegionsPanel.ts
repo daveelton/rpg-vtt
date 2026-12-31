@@ -20,8 +20,9 @@ export interface RegionActions {
   /** A path or a painting is finished. */
   done(): void;
   setRing(region: Region, isRing: boolean): void;
-  /** Gives a region to the token with a number to carry, or to none. */
-  carry(region: Region, carrier: number | undefined): void;
+  /** Gives a region to the token with a number, or to the GM. */
+  own(region: Region, owner: number | undefined): void;
+  carry(region: Region, isCarried: boolean): void;
 }
 
 /**
@@ -100,15 +101,15 @@ export class RegionsPanel {
     pick.className = "token";
     pick.setAttribute("aria-pressed", String(region.id === this.chosen?.id));
     pick.append(swatch, Html.make("span", { className: "name" }, region.name));
-    const carrier = this.tokens.find(({ id }) => id === region.carrier)?.details.name;
-    if (carrier) pick.append(Html.make("small", { className: "name", title: `Goes where ${carrier} goes` }, carrier));
+    const owner = this.tokens.find(({ id }) => id === region.owner)?.details.name;
+    if (owner) pick.append(Html.make("small", { className: "name", title: region.isCarried ? `Goes where ${owner} goes` : `Owned by ${owner}` }, owner));
     const move = Html.button(region.kind === "painted" ? "Repaint" : "Move", () => this.actions.move(region));
     const hide = Html.button(region.hidden ? "Show" : "Hide", () => this.actions.hide(region));
     hide.title = `${region.hidden ? "Let the players see" : "Hide from the players"}: ${region.name}`;
     const remove = Html.button("×", () => this.actions.remove(region));
     remove.title = remove.ariaLabel = `Remove ${region.name}`;
     move.className = hide.className = remove.className = "hide";
-    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, ...(carrier ? [] : [move]), hide, remove);
+    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, ...(region.isCarried ? [] : [move]), hide, remove);
   }
 
   private controls(region: Region): HTMLElement[] {
@@ -131,16 +132,20 @@ export class RegionsPanel {
       // Nothing to choose, as the rules settle it: say what it is.
       ...(shown.length === 0 && !presets ? [Html.make("div", {}, `${region.rules.inWords(region.sizeOf("length"))} long, ${region.sizeOf("width")} wide`)] : []),
       ...shown.map((measure) => this.slider(region, measure)),
-      ...(region.isCarriable && this.tokens.length > 0 ? [this.carrier(region)] : []),
+      ...(this.tokens.length > 0 ? this.owner(region) : []),
       ...(others.length > 0 ? [this.advanced(region, others)] : []),
     ];
   }
 
-  private carrier(region: Region): HTMLElement {
-    const choice = Html.make("select", {}, new Option("no one", ""), ...this.tokens.map(({ id, details }) => new Option(details.name, String(id))));
-    choice.value = String(region.carrier ?? "");
-    choice.onchange = () => this.actions.carry(region, choice.value === "" ? undefined : Number(choice.value));
-    return Html.make("label", { className: "carrier" }, "Carried by ", choice);
+  private owner(region: Region): HTMLElement[] {
+    const choice = Html.make("select", {}, new Option("GM", ""), ...this.tokens.map(({ id, details }) => new Option(details.name, String(id))));
+    choice.value = String(region.owner ?? "");
+    choice.onchange = () => this.actions.own(region, choice.value === "" ? undefined : Number(choice.value));
+    const carried = Html.tick("Carried", (isCarried) => this.actions.carry(region, isCarried));
+    carried.row.title = "It goes where its owner goes";
+    carried.input.checked = region.isCarried;
+    carried.input.disabled = region.owner === undefined;
+    return [Html.make("label", { className: "owner" }, "Owner ", choice), ...(region.isCarriable ? [carried.row] : [])];
   }
 
   private who(region: Region): HTMLElement {

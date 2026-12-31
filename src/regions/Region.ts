@@ -27,8 +27,9 @@ export interface RegionCopy {
   sizes: Sizes;
   isRing: boolean;
   hidden?: boolean;
-  /** The number of the token that carries it. */
-  carrier?: number;
+  /** The number of the token that owns it. The GM's, if it has none. */
+  owner?: number;
+  isCarried?: boolean;
   /** The square it is held at, and where in it. */
   anchor?: { square: Place; x: number; y: number };
   aim?: Place;
@@ -55,8 +56,10 @@ export class Region {
   isRing = false;
   /** Kept from the players, wherever it is. */
   hidden = false;
-  /** The number of the token that carries it. It is then held to the middle of that token's square. */
-  carrier?: number;
+  /** The number of the token that owns it. The GM's, if it has none. */
+  owner?: number;
+  /** Whether it goes where its owner goes. */
+  isCarried = false;
   where: Whereabouts = { path: [], isClosed: false, squares: new Set() };
   private readonly squareSize: number;
 
@@ -78,22 +81,22 @@ export class Region {
 
   /** Another just like it, to be changed without changing this one. */
   clone(): Region {
-    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, carrier, where } = this;
-    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, carrier, where });
+    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, owner, isCarried, where } = this;
+    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, owner, isCarried, where });
   }
 
   copy(): RegionCopy {
-    const { id, kind, rules, name, color, sizes, isRing, hidden, carrier, where: { anchor, aim, path, isClosed, squares } } = this;
+    const { id, kind, rules, name, color, sizes, isRing, hidden, owner, isCarried, where: { anchor, aim, path, isClosed, squares } } = this;
     return {
-      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden, carrier,
+      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden, owner, isCarried,
       anchor: anchor && { square: anchor.square.place, x: anchor.foot.x, y: anchor.foot.y },
       aim: aim?.toArray(), path: path.map((point) => point.toArray()), isClosed, squares: [...squares].map((square) => square.place),
     };
   }
 
-  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, carrier, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
+  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, owner, isCarried = false, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
     return Object.assign(new Region(kind, RuleSet.named(rules), name, color, map.squareSize, id), {
-      sizes: { ...sizes }, isRing, hidden, carrier,
+      sizes: { ...sizes }, isRing, hidden, owner, isCarried,
       where: {
         anchor: anchor && Anchor.at(map.nearest(anchor.square), anchor.x, anchor.y), aim: aim && new Vector3(...aim),
         path: path.map((point) => new Vector3(...point)), isClosed, squares: new Set(squares.map((place) => map.nearest(place))),
@@ -107,7 +110,7 @@ export class Region {
     return Number.isInteger(copy?.id) && Object.hasOwn(Region.MEASURES, copy!.kind) && typeof copy!.name === "string" && typeof copy!.color === "string"
       && typeof copy!.sizes === "object" && copy!.sizes !== null && Object.values(copy!.sizes).every(Number.isFinite)
       && (copy!.anchor === undefined || (isPlace(copy!.anchor?.square) && Number.isFinite(copy!.anchor.x) && Number.isFinite(copy!.anchor.y)))
-      && (copy!.carrier === undefined || Number.isInteger(copy!.carrier))
+      && (copy!.owner === undefined || Number.isInteger(copy!.owner))
       && (copy!.aim === undefined || isPlace(copy!.aim))
       && [copy!.path, copy!.squares].every((places) => Array.isArray(places) && places.every(isPlace));
   }
@@ -155,6 +158,11 @@ export class Region {
     const to = place.clone().sub(foot), turn = Math.atan2(to.y, to.x), eighth = Math.PI / 4, nearest = Math.round(turn / eighth) * eighth;
     if (Math.abs(turn - nearest) < (3 * Math.PI) / 180) to.applyAxisAngle(new Vector3(0, 0, 1), nearest - turn);
     this.where = { ...this.where, aim: to.add(foot) };
+  }
+
+  /** The number of the token that carries it, if one does. It is held to the middle of that token's square. */
+  get carrier(): number | undefined {
+    return this.isCarried ? this.owner : undefined;
   }
 
   /** Whether a token can carry it: only a shape that is all round one place. */

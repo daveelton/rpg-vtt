@@ -61,7 +61,8 @@ export class RegionTool {
       changing: () => this.draw(),
       changed: () => this.keep(),
       done: () => this.finish(),
-      carry: (region, carrier) => this.carry(region, carrier),
+      own: (region, owner) => this.own(region, owner),
+      carry: (region, isCarried) => this.carry(region, isCarried),
       setRing: (region, isRing) => this.setRing(region, isRing),
     }, VolumeShading.MOST);
     this.followSettings();
@@ -148,17 +149,24 @@ export class RegionTool {
     if (!this.isFull) {
       const rules = this.settings.ruleSet, region = this.game.newRegion("sphere", rules, "Area", token.details.color);
       region.sizes.radius = rules.around;
-      region.carrier = token.id;
+      region.owner = token.id;
+      region.isCarried = true;
       this.working = region;
       this.keep();
     }
     this.panel.reveal();
   }
 
-  /** Gives the region being worked on to a token to carry, or leaves it where it is. */
-  private carry(region: Region, carrier: number | undefined): void {
-    region.carrier = carrier;
-    if (this.inHand && carrier !== undefined) this.putDown();
+  /** Gives the region being worked on to a token, or to the GM, who carries nothing. */
+  private own(region: Region, owner: number | undefined): void {
+    region.owner = owner;
+    this.carry(region, region.isCarried && owner !== undefined);
+  }
+
+  /** Has its owner carry the region being worked on, or leaves it where it is. */
+  private carry(region: Region, isCarried: boolean): void {
+    region.isCarried = isCarried;
+    if (this.inHand && isCarried) this.putDown();
     else this.keep();
   }
 
@@ -184,7 +192,7 @@ export class RegionTool {
   private setRing(region: Region, isRing: boolean): void {
     if (region.isRing === isRing) return;
     region.isRing = isRing;
-    region.carrier = undefined;
+    region.isCarried = false; // a path can't be
     region.where = { path: [], isClosed: false, squares: new Set() };
     this.begin(region, this.inHand?.isNew ?? false);
   }

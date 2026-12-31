@@ -162,12 +162,13 @@ export class Game {
   remove(token: Token): void {
     const place = this.inPlay.indexOf(token);
     if (place < 0) return;
-    const carried = this.carriedBy(token).map((region) => ({ region, at: this.laid.indexOf(region) }));
+    const owned = this.laid.map((region, at) => ({ region, at })).filter(({ region: { owner } }) => owner === token.id);
     this.done.push({ what: "remove", undo: () => {
       this.put(token, place);
-      for (const { region, at } of carried) this.lay(region, at);
+      for (const { region, at } of owned) this.lay(region, at);
     } });
     this.takeWithCarried(token);
+    for (const { region } of owned) if (!region.isCarried) this.lay(Object.assign(region.clone(), { owner: undefined })); // the GM's now
   }
 
   private put(token: Token, place: number): void {
@@ -377,7 +378,8 @@ export class Game {
       tokens: this.inPlay.filter((token) => this.playersSee(token)).map(({ id, detailsForPlayers, square }) => ({ id, details: detailsForPlayers, at: square.place })),
       hardGround: [...this.hard].filter(({ rooms }) => this.playersSeeAny(rooms)).map((square) => square.place),
       openDoors: [...this.open].filter(({ rooms }) => this.playersSeeAny(rooms)).map(({ id }) => id),
-      regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "" })), // a name may say too much
+      // A name may say too much, and so may an owner that they can't see.
+      regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "", owner: this.inPlay.find((token) => token.id === region.owner && this.playersSee(token))?.id })),
       rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone", tokens: true }])),
     };
   }

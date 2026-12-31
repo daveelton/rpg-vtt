@@ -298,7 +298,7 @@ test("a region that a token carries goes where it goes, and comes back with it",
   const game = new Game(squares);
   const token = game.add(details, at(-1, 3));
   const area = lay(game, "sphere", at(5, 5)).clone();
-  area.carrier = token.id;
+  Object.assign(area, { owner: token.id, isCarried: true });
   game.putRegion(area);
   assert.deepEqual(held(game), [place(at(-1, 3))], "it goes to the token");
   game.move(token, at(-1, 9));
@@ -318,7 +318,7 @@ test("what a token carries leaves the board with it, and is saved with it", () =
   const game = new Game(squares);
   const token = game.add(details, at(-1, 3));
   const area = lay(game, "sphere", at(-1, 3)), other = lay(game, "cube", at(5, 5));
-  area.carrier = token.id;
+  Object.assign(area, { owner: token.id, isCarried: true });
   game.remove(token);
   assert.deepEqual(game.regions.map(({ id }) => id), [other.id]);
   game.undo();
@@ -335,9 +335,9 @@ test("a carried region never gives away a token that the players can't see", () 
   game.setRoomViews(["foyer"], { players: "everyone" });
   for (const token of [hero, lurker]) {
     const area = lay(game, "sphere", token.square);
-    area.carrier = token.id;
+    Object.assign(area, { owner: token.id, isCarried: true });
   }
-  const seen = () => game.copyForPlayers().regions!.map(({ carrier }) => carrier);
+  const seen = () => game.copyForPlayers().regions!.map(({ owner }) => owner);
   assert.deepEqual(seen(), [hero.id], "though the other reaches squares that they can see");
   game.setRoomViews(["foyer"], { tokens: true });
   assert.deepEqual(seen(), [hero.id, lurker.id]);
@@ -348,7 +348,7 @@ test("a carried region never gives away a token that the players can't see", () 
 test("in the players' window, a region stays with its token until that has gone from sight", () => {
   const game = new Game(squares), players = new Game(squares);
   const token = game.add(details, at(-1, 3));
-  lay(game, "sphere", token.square).carrier = token.id;
+  Object.assign(lay(game, "sphere", token.square), { owner: token.id, isCarried: true });
   game.setRoomViews(["foyer"], { players: "everyone" });
   players.match(game.copyForPlayers());
   game.edit(token, { hidden: true });
@@ -356,4 +356,31 @@ test("in the players' window, a region stays with its token until that has gone 
   assert.equal(players.regions.length, 1);
   players.drop(players.tokens[0]);
   assert.equal(players.regions.length, 0);
+});
+
+test("a region that isn't carried stays when its owner moves, and becomes the GM's when they go", () => {
+  const game = new Game(squares);
+  const token = game.add(details, at(-1, 3)), area = lay(game, "sphere", at(-1, 3));
+  const web = lay(game, "sphere", at(5, 5)).clone();
+  web.owner = token.id;
+  game.putRegion(web);
+  Object.assign(area, { owner: token.id, isCarried: true });
+  const owners = () => game.regions.map(({ id, owner }) => [id, owner]);
+  game.move(token, at(-1, 9));
+  assert.deepEqual(held(game), [place(at(-1, 9)), place(at(5, 5))]);
+  game.remove(token);
+  assert.deepEqual([owners(), held(game)], [[[web.id, undefined]], [place(at(5, 5))]]);
+  game.undo();
+  assert.deepEqual(owners(), [[area.id, token.id], [web.id, token.id]], "both are theirs again");
+});
+
+test("players see a region whose owner is hidden, without being told that it has one", () => {
+  const game = new Game(squares);
+  const lurker = game.add({ ...details, isPlayer: false }, at(1, 3));
+  lay(game, "sphere", at(-1, 3)).owner = lurker.id;
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  const seen = () => game.copyForPlayers().regions!.map(({ kind, owner }) => [kind, owner]);
+  assert.deepEqual(seen(), [["sphere", undefined]]);
+  game.setRoomViews(["foyer"], { tokens: true });
+  assert.deepEqual(seen(), [["sphere", lurker.id]]);
 });
