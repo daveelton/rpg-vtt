@@ -158,8 +158,9 @@ export class RoomSurfaces {
     const heights: number[] = [];
     for (const floor of faces) {
       if (!floor.up || floor.z - (heights.at(-1) ?? -Infinity) < touching) continue;
-      // Something resting on the floor has its underside level with it.
-      if (faces.some((f) => !f.up && Math.abs(f.z - floor.z) < touching)) continue;
+      // Something resting on the floor has its underside level with it. An underside just below
+      // is that of the floor itself: a line painted on it, say, or a carpet.
+      if (faces.some((f) => !f.up && f.z > floor.z - 0.001 && f.z - floor.z < touching)) continue;
       const above = faces.find((f) => f.z >= floor.z + touching);
       // An upward face next above means this one is buried inside a solid.
       if (above && (above.up || above.z - floor.z < FIGURE.headroom)) continue;
