@@ -1,4 +1,5 @@
 import { BoardView, type BoardPose } from "../board/BoardView.ts";
+import { DoorsView } from "../board/DoorsView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
 import { TokensView } from "../board/TokensView.ts";
 import { WaysView } from "../board/WaysView.ts";
@@ -21,6 +22,7 @@ export class PlayersWindow {
   private game?: Game;
   private squares?: SquaresView;
   private tokens?: TokensView;
+  private doors?: DoorsView;
   private cut = Infinity;
   /** Whether the view is still to be set: to the first rooms shown, unless the GM snaps it first. */
   private isViewUnset = true;
@@ -70,11 +72,12 @@ export class PlayersWindow {
       this.leaving.clear();
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
-      const game = new Game(place.squares);
+      const game = new Game(place.squares, place.doors.map(({ door }) => door));
       this.board.show(place);
       this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS);
       this.tokens.onStill = ({ id }) => this.goneFromSight(id);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group);
+      this.doors = new DoorsView(game, place.doors, this.board);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.doors.group);
       this.game = game;
       this.link.send({ kind: "hello" }); // things may have changed while this was loading
       this.isViewUnset = true;
@@ -111,6 +114,7 @@ export class PlayersWindow {
     if (!game) return;
     this.squares!.hatch(game.hardGround);
     this.squares!.filter((square) => square.spot.z < this.cut && game.playersSeeAny(square.rooms));
+    this.doors!.filter((door, z) => z < this.cut && game.playersSeeAny(door.rooms));
     this.tokens!.filter((token) => token.square.spot.z < this.cut);
     this.board.lightRooms((rooms) => (game.playersSeeAny(rooms) ? "plain" : "gone"));
     const isAnyShown = game.squares.squares.some(({ rooms }) => game.playersSeeAny(rooms));

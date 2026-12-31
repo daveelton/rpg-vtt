@@ -140,8 +140,12 @@ export class Routes {
   /**
    * easyOnly: leave out ways with a challenging move in them.
    * hardGround: squares that are challenging to enter, whatever way they are entered.
+   * barred: for each square, those that can't be moved to from it just now, as a door is shut.
    */
-  constructor(start: Square, rules: CountingRules = USUAL_RULES, easyOnly = false, hardGround: ReadonlySet<Square> = new Set()) {
+  constructor(
+    start: Square, rules: CountingRules = USUAL_RULES, easyOnly = false, hardGround: ReadonlySet<Square> = new Set(),
+    barred: ReadonlyMap<Square, ReadonlySet<Square>> = new Map(),
+  ) {
     this.hardGround = hardGround;
     this.start = start;
     this.rules = rules;
@@ -153,6 +157,7 @@ export class Routes {
       for (const arrival of byCost[cost] ?? []) {
         if (!this.arrivals.get(arrival.square)!.includes(arrival)) continue; // since bettered
         for (const [next, way] of arrival.square.links) {
+          if (barred.get(arrival.square)?.has(next)) continue;
           const challenge = this.challengeOf(way, next);
           if (challenge && easyOnly) continue;
           const onward = this.move(arrival, next, way, challenge);

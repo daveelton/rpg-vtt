@@ -1,4 +1,4 @@
-import { Matrix4, Vector3 } from "three";
+import { Box3, Matrix4, Vector3 } from "three";
 import type { RoomInfo } from "../room/RoomModel.ts";
 import type { ConvertedRoom } from "./RoomConverter.ts";
 
@@ -177,6 +177,7 @@ export class GlbConverter {
   private doors(): RoomInfo["doors"] {
     const other = (part: Part, side: "left" | "right") =>
       this.parts.find(({ name }) => name === part.name.replace(side === "left" ? /right(?=[ _.-])/i : /left(?=[ _.-])/i, side) && name !== part.name);
+    const centre = this.parts.reduce((all, { min, max }) => all.expandByPoint(min).expandByPoint(max), new Box3()).getCenter(new Vector3());
     return this.parts.filter(({ name }) => GlbConverter.SWING.test(name) || GlbConverter.SLIDE.test(name)).map((part) => {
       const kind = GlbConverter.SWING.test(part.name) ? "swing" : "slide";
       const isRight = /right[ _.-]/i.test(part.name), partner = other(part, isRight ? "left" : "right");
@@ -185,13 +186,17 @@ export class GlbConverter {
       // Away from the other leaf, if there is one.
       const away = partner && partner.min[k] + partner.max[k] > 2 * middle[k] ? -1 : 1;
       const follows = isRight && partner ? { follows: partner.name, ratio: -1 } : {};
-      const limits = "follows" in follows ? null : kind === "swing" ? [0, 90] : [0, +size[k].toFixed(3)];
+      const hinge = this.hinge(part, k, partner ? away : -1);
+      // Into the room it belongs to: a quarter turn takes what is along the wall to one side of it.
+      const inward = k === "x" ? (middle.x - hinge.x) * (centre.y - middle.y) : -(middle.y - hinge.y) * (centre.x - middle.x);
+      const turn = inward < 0 ? [-90, 0] : [0, 90];
+      const limits = "follows" in follows ? null : kind === "swing" ? turn : [0, +size[k].toFixed(3)];
       if (kind === "slide") {
         const way = new Vector3();
         way[k] = isRight && partner ? -away : away; // the ratio turns it round again
         return { joint: part.name, part: part.name, kind, origin: GlbConverter.neat(middle), axis: GlbConverter.neat(way), limits, ...follows };
       }
-      return { joint: part.name, part: part.name, kind, origin: GlbConverter.neat(this.hinge(part, k, partner ? away : -1)), axis: [0, 0, 1], limits, ...follows };
+      return { joint: part.name, part: part.name, kind, origin: GlbConverter.neat(hinge), axis: [0, 0, 1], limits, ...follows };
     });
   }
 

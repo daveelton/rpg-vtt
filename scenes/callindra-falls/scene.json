@@ -2,22 +2,22 @@
   "scene": "Callindra Falls",
   "note": "Placements use the grand foyer as the origin, in metres, Z up.",
   "rooms": {
-    "grand-foyer": { "title": "Grand foyer", "placement": [0, 0, 0] },
+    "grand-foyer": { "title": "Grand foyer", "placement": [0, 0, 0], "hide": ["grand_doors_left", "grand_doors_right"] },
     "main-hall": { "title": "Main hall", "placement": [0, 38, 0] },
     "lift-lobby": { "title": "Lift lobby", "placement": [0, -24.6, 0], "hide": ["staff_stair", "staff_rail"] },
-    "left-staff-passages": { "title": "Left staff passages", "placement": [0, 16, 4.9] },
-    "right-staff-passages": { "title": "Right staff passages", "placement": [0, 16, 4.9] },
-    "backstage": { "title": "Backstage", "placement": [0, 55, 0] }
+    "left-staff-passages": { "title": "Left staff passages", "placement": [0, 16, 4.9], "hide": ["foyer_door_left", "gallery_door_left"] },
+    "right-staff-passages": { "title": "Right staff passages", "placement": [0, 16, 4.9], "hide": ["foyer_door_right", "gallery_door_right"] },
+    "backstage": { "title": "Backstage", "placement": [0, 55, 0], "hide": ["wing_door_left", "wing_door_right"] }
   },
   "joins": [
     { "from": ["grand-foyer", "inner_doors"], "to": ["main-hall", "main_doors"], "gapSquares": 2 },
-    { "from": ["lift-lobby", "grand_doors"], "to": ["grand-foyer", "grand_doors"] },
+    { "from": ["lift-lobby", "grand_doors"], "to": ["grand-foyer", [0, -16.7, 0]] },
     { "from": ["lift-lobby", "staff_door_swing"], "to": ["right-staff-passages"] },
-    { "from": ["grand-foyer", "upper_door_left_swing"], "to": ["left-staff-passages", "foyer_door_left_swing"] },
-    { "from": ["grand-foyer", "upper_door_right_swing"], "to": ["right-staff-passages", "foyer_door_right_swing"] },
-    { "from": ["left-staff-passages", "gallery_door_left_swing"], "to": ["main-hall", "gallery_door_left_swing"] },
-    { "from": ["right-staff-passages", "gallery_door_right_swing"], "to": ["main-hall", "gallery_door_right_swing"] },
-    { "from": ["main-hall", "wing_door_left_swing"], "to": ["backstage", "wing_door_left_swing"] },
-    { "from": ["main-hall", "wing_door_right_swing"], "to": ["backstage", "wing_door_right_swing"] }
+    { "from": ["grand-foyer", "upper_door_left_swing"], "to": ["left-staff-passages", [-9.6, -0.1, 0]] },
+    { "from": ["grand-foyer", "upper_door_right_swing"], "to": ["right-staff-passages", [9.6, -0.1, 0]] },
+    { "from": ["left-staff-passages", [-24.4, 7, 0]], "to": ["main-hall", "gallery_door_left_swing"] },
+    { "from": ["right-staff-passages", [24.5, 7, 0]], "to": ["main-hall", "gallery_door_right_swing"] },
+    { "from": ["main-hall", "wing_door_left_swing"], "to": ["backstage", [-15, -5.1, 0]] },
+    { "from": ["main-hall", "wing_door_right_swing"], "to": ["backstage", [15, -5.1, 0]] }
   ]
 }

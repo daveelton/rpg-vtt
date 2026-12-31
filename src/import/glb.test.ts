@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { strToU8, zipSync } from "three/addons/libs/fflate.module.js";
 import { BoxGeometry } from "three";
+import { Game } from "../game/Game.ts";
 import { MapReport } from "../check/MapReport.ts";
 import { MapFiles } from "./MapFiles.ts";
 
@@ -66,13 +67,13 @@ test("an ordinary GLB becomes a room, with its doors", async () => {
   const { info } = map.rooms.get("great-hall")!;
   assert.deepEqual(info.bounds, { min: [-4, -4.05, -0.2], max: [4, 4.2, 3] }); // Z up, and Y away from the front
   const [left, right, hatch] = info.doors;
-  assert.deepEqual([left.kind, left.origin.map((v) => +v.toFixed(2)), left.limits], ["swing", [-1, 4.1, 0], [0, 90]]); // hinged at the far side from its other leaf
+  assert.deepEqual([left.kind, left.origin.map((v) => +v.toFixed(2)), left.limits], ["swing", [-1, 4.1, 0], [-90, 0]]); // hinged at the far side from its other leaf, and swinging into the hall
   assert.deepEqual([right.follows, right.ratio, right.origin.map((v) => +v.toFixed(2))], ["door_left_swing", -1, [1, 4.1, 0]]); // where its own origin is
   assert.deepEqual([hatch.kind, hatch.axis, hatch.limits], ["slide", [1, 0, 0], [0, 1]]);
   const [model] = (await map.models()).values();
   assert.equal(model.squares.squares.length, 16);
   assert.ok(model.parts.some(({ name }) => name === "wall 1") && model.parts.some(({ name }) => name === "wall.2"));
-  model.openDoor("door_left_swing");
+  model.swingDoor("door_left_swing", 1);
 });
 
 test("a zip of GLBs is placed, checked and packed for the app", async () => {
@@ -89,6 +90,65 @@ test("a zip of GLBs is placed, checked and packed for the app", async () => {
   const again = MapFiles.fromFile("kept.zip", MapFiles.zip(map.converted()));
   assert.deepEqual([again.info.scene, [...again.rooms.keys()]], ["Two halls", ["south", "north"]]);
   assert.deepEqual(again.rooms.get("south")!.info, map.rooms.get("south")!.info);
+});
+
+/** Two halls with a doorway between them, and the door made in one or both. */
+const halls = async (isDoubled = false) => {
+  const north = room("front");
+  if (isDoubled) north.box("other_door_swing", [2, 2.4, 0.1], [0, 1.2, 4.1]);
+  const scene = { scene: "Halls", rooms: { south: {}, north: {} }, joins: [{ from: ["south", "door_swing"], to: ["north", [0, -4, 0]] }] };
+  const map = new MapFiles(new Map([["scene.json", strToU8(JSON.stringify(scene))], ["south.glb", room("back").box("door_swing", [2, 2.4, 0.1], [0, 1.2, -4.1]).file], ["north.glb", north.file]]), "Halls");
+  map.place(await map.models());
+  const place = await map.scene();
+  const game = new Game(place.squares, place.doors.map(({ door }) => door));
+  const near = place.squares.squares.find(({ rooms, centre }) => rooms[0] === "south" && centre.y === 3 && centre.x === 1)!;
+  const far = [...near.links.keys()].find(({ rooms }) => rooms[0] === "north")!;
+  const token = game.add({ name: "Test", color: "#fff", isPlayer: true, move: 6, run: 12 }, near);
+  return { place, game, near, far, token, doors: game.doors };
+};
+
+test("a shut door is in the way until it is opened", async () => {
+  const { game, near, far, token, doors: [door, ...others] } = await halls();
+  assert.deepEqual([door.id, door.title, door.rooms, others.length], ["south/door_swing", "Door", ["south", "north"], 0]);
+  assert.equal(game.optionsFor(token).rangeOf(far), "beyond");
+  assert.ok(game.optionsFor(token).isBehindDoor(far));
+  game.toggleDoor(door);
+  assert.equal(game.optionsFor(token).rangeOf(far), "move");
+  assert.ok(!game.optionsFor(token).isBehindDoor(far));
+  assert.equal(game.lastDone, "door");
+  game.undo();
+  assert.ok(!game.isOpen(door));
+  // Nothing is refused: it can be put there all the same, and the way it went is counted.
+  game.move(token, far);
+  assert.deepEqual([token.square, token.lastMove], [far, { squares: 1, used: 1 }]);
+  game.undo();
+  assert.deepEqual([token.square, token.lastMove], [near, undefined]);
+});
+
+test("a door made in both rooms is one door", async () => {
+  const { place, game, far, token, doors } = await halls(true);
+  assert.deepEqual(doors.map(({ id }) => id), ["south/door_swing"]);
+  assert.equal(place.doors[0].models.length, 2);
+  game.toggleDoor(doors[0]);
+  assert.equal(game.optionsFor(token).rangeOf(far), "move");
+});
+
+test("open doors are kept with the game, and the players hear only of those they can see", async () => {
+  const { place, game, token, far, doors: [door] } = await halls();
+  game.toggleDoor(door);
+  game.move(token, far);
+  const twin = new Game(place.squares, place.doors.map((model) => model.door));
+  twin.match(JSON.parse(JSON.stringify(game.copy())));
+  assert.ok(twin.isOpen(door));
+  assert.deepEqual(twin.tokens[0].lastMove, { squares: 1, used: 1 });
+  assert.deepEqual(game.copyForPlayers().openDoors, []);
+  assert.ok(!game.isRoomShown("north"), "opening a door shows nothing by itself");
+  game.setRoomViews(["south"], { players: "everyone" });
+  assert.deepEqual(game.copyForPlayers().openDoors, [door.id]);
+  assert.ok(!JSON.stringify(game.copyForPlayers()).includes("lastMove"));
+  const { openDoors: _, ...older } = game.copy();
+  twin.match(older);
+  assert.ok(!twin.isOpen(door), "a game from before there were doors has them all shut");
 });
 
 test("a wall that is only a sheet is asked about", async () => {

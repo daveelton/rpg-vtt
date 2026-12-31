@@ -5,7 +5,7 @@ Read [making-rooms.md](making-rooms.md) first. Then follow 3D Builds' own instru
 - 3D Builds suits this: a room is a full-size 3D model, not a floor plan or a game asset.
 - Nobody will build the room, so there is no need to ask how it will be made, or for a first sketch or a Try it scene. Warnings about strength and separate pieces don't matter.
 - Put the main floor at height 0, even upstairs. The app raises it.
-- Put each door leaf on a joint. The joint's name is the door's name in the app.
+- Put each door leaf on a joint that swings into its own room. The joint's name is the door's name in the app.
 - Give each colour a part of its own, as the export drops the colours of single faces.
 - Around 250,000 triangles in a room is fine.
 - Give parts their true materials.

@@ -258,10 +258,25 @@ export class BoardView {
 
   /** What is under the pointer, nearest first. */
   under(e: MouseEvent, things: Object3D[]): Object3D | undefined {
+    return this.rayTo(e).intersectObjects(things, true)[0]?.object;
+  }
+
+  /** The same, but only if no part of a room is in front of it, leaving aside the wall it is set in. */
+  inSight(e: MouseEvent, things: Object3D[]): Object3D | undefined {
+    const ray = this.rayTo(e), hit = ray.intersectObjects(things, true)[0];
+    if (!hit) return undefined;
+    ray.far = hit.distance;
+    const rooms = (this.place?.solids ?? []).map(({ model }) => model).filter(({ visible }) => visible);
+    const wall = new Box3().setFromObject(hit.object).expandByVector(new Vector3(0.1, Infinity, 0.1));
+    const isHidden = ray.intersectObjects(rooms, true).some(({ point }) => point.y < this.cut.constant && !wall.containsPoint(point));
+    return isHidden ? undefined : hit.object;
+  }
+
+  private rayTo(e: MouseEvent): Raycaster {
     const pointer = new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     const ray = new Raycaster();
     ray.setFromCamera(pointer, this.fromAbove ? this.topCamera : this.camera);
-    return ray.intersectObjects(things, true)[0]?.object;
+    return ray;
   }
 
   animate(step: (now: number) => boolean): void {

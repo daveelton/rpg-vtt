@@ -3,6 +3,7 @@ import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomModel } from "../room/RoomModel.ts";
 import { RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { SquareFinder } from "../squares/SquareFinder.ts";
+import { DoorModel } from "./DoorModel.ts";
 import type { Marker, MarkerList } from "./Marker.ts";
 import { SquareMap, type Place } from "../squares/SquareMap.ts";
 
@@ -52,6 +53,7 @@ export class SceneModel {
   readonly titles: ReadonlyMap<string, string>;
   readonly markersFile?: string;
   readonly joins: JoinResult[] = [];
+  readonly doors: readonly DoorModel[];
   readonly rooms: ReadonlyMap<string, RoomModel>;
 
   private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>) {
@@ -69,6 +71,38 @@ export class SceneModel {
       .filter((join) => rooms.has(join.from[0]) && rooms.has(join.to[0]))
       .map((join) => this.join(join));
     this.squares = SquareMap.together([...[...rooms.values()].map((room) => room.squares), ...strips.filter((s) => s !== undefined)]);
+    this.doors = this.findDoors(info);
+    for (const { door, models } of this.doors) for (const model of models) {
+      this.solids.push({ model, rooms: door.rooms });
+      this.model.add(model);
+    }
+  }
+
+  /** Every door of every room, with those made on both sides of one doorway taken as one. */
+  private findDoors(info: SceneInfo): DoorModel[] {
+    type Made = { name: string; room: RoomModel; joint: string };
+    const all: Made[] = [...this.rooms].flatMap(([name, room]) => room.info.doors.filter(({ follows }) => !follows).map(({ joint }) => ({ name, room, joint })));
+    const groups = new Map(all.map((one) => [one, { made: [one], rooms: new Set([one.name]) }]));
+    for (const { from, to, exit, entry } of this.joins) {
+      const { gapSquares = 0 } = info.joins.find((join) => join.from === from)!;
+      const here = all.filter(({ name, joint }) => name === from[0] && (joint === from[1] || (gapSquares === 0 && this.isIn(name, joint, exit, entry))));
+      const there = all.filter(({ name, joint }) => name === to[0] && (joint === to[1] || (gapSquares === 0 && this.isIn(name, joint, exit, entry))));
+      for (const one of [...here, ...there]) groups.get(one)!.rooms.add(from[0]).add(to[0]);
+      if (gapSquares > 0) continue; // with floor between them, they are two doors
+      const [first, ...others] = [...here, ...there].map((one) => groups.get(one)!);
+      for (const other of others) {
+        if (other === first) continue;
+        first.made.push(...other.made);
+        for (const one of other.made) groups.set(one, first);
+      }
+    }
+    return [...new Set(groups.values())].map(({ made, rooms }) => new DoorModel(made, [...rooms], this.squares.squares, this.squares.squareSize));
+  }
+
+  /** Whether a room's door is the one, or one of two, at a doorway where rooms meet. */
+  private isIn(name: string, joint: string, exit: Box3, entry: Box3): boolean {
+    const door = this.rooms.get(name)!.doorway(joint), middle = door.getCenter(new Vector3());
+    return [exit, entry].some((way) => Math.abs(way.min.z - door.min.z) < 0.6 && way.clone().expandByVector(new Vector3(0.4, 0.4, 10)).containsPoint(middle));
   }
 
   /**
@@ -103,14 +137,12 @@ export class SceneModel {
     });
   }
 
-  /** Opens the doors between two rooms and links the squares either side. Gives the squares of any floor added between them. */
+  /** Links the squares either side. Gives the squares of any floor added between them. */
   private join({ from, to, gapSquares = 0 }: SceneInfo["joins"][number]): SquareMap | undefined {
     const [here, there] = [this.rooms.get(from[0])!, this.rooms.get(to[0])!];
     const ends = [SceneModel.opening(here, from[1]), SceneModel.opening(there, to[1])];
     const exit = ends[0] ?? ends[1], entry = ends[1] ?? ends[0];
     if (!exit || !entry) throw new Error(`the join between ${from[0]} and ${to[0]} names no door or opening`);
-    if (typeof from[1] === "string") here.openDoor(from[1]);
-    if (typeof to[1] === "string") there.openDoor(to[1]);
     const result: JoinResult = { from, to, exit, entry, links: 0 };
     this.joins.push(result);
     const size = here.squares.squareSize;

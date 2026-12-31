@@ -1,5 +1,6 @@
 import { Game, type Change } from "../game/Game.ts";
 import type { Options } from "../game/Options.ts";
+import type { Door } from "../game/Door.ts";
 import type { Token } from "../game/Token.ts";
 import { MapList, type MapChoice } from "../scene/MapList.ts";
 import type { Marker } from "../scene/Marker.ts";
@@ -11,6 +12,7 @@ import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
+import { DoorsView } from "../board/DoorsView.ts";
 import { MarkersView } from "../board/MarkersView.ts";
 import { OutlinesView } from "../board/OutlinesView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
@@ -46,6 +48,7 @@ export class GmWindow {
   private game?: Game;
   private squares?: SquaresView;
   private tokens?: TokensView;
+  private doors?: DoorsView;
   /** Shows where the rooms out of the GM's view are, and which of them the players can see. */
   private outlines?: OutlinesView;
   private tokensPanel?: TokensPanel;
@@ -107,15 +110,16 @@ export class GmWindow {
         this.status.textContent = `Loading ${title} (${done + 1} of ${all}). The page can’t respond until it’s done.`;
       });
       const markers = await MapList.markers(map, place);
-      const game = new Game(place.squares);
+      const game = new Game(place.squares, place.doors.map(({ door }) => door));
       this.game = game;
       this.board.show(place);
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
       this.tokens = new TokensView(game, this.board);
+      this.doors = new DoorsView(game, place.doors, this.board);
       this.markersView = new MarkersView(markers, this.board);
       this.outlines = new OutlinesView(place);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group, this.doors.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
       if (!saved) new StarterTokens(place.squares, game.rules).addTo(game, markers.length === 0);
@@ -208,7 +212,7 @@ export class GmWindow {
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) this.click(e); // else the end of a drag
     });
     canvas.addEventListener("pointermove", (e) => { if (e.buttons === 0) this.pointAt(e); });
-    canvas.addEventListener("pointerleave", () => this.describe());
+    canvas.addEventListener("pointerleave", () => { this.doors?.point(undefined); this.describe(); });
     addEventListener("keydown", (e) => {
       if (e.target instanceof HTMLInputElement && e.target.type !== "checkbox" && e.target.type !== "range") return; // typing
       if (e.key === "Escape") this.letGo();
@@ -226,8 +230,9 @@ export class GmWindow {
   }
 
   private click(e: MouseEvent): void {
-    const { token, square, marker } = this.under(e);
+    const { token, square, marker, door } = this.under(e);
     if (marker) this.useMarker(marker);
+    else if (door) this.game!.toggleDoor(door);
     else if (this.marking.checked) {
       if (square) this.game!.toggleHardGround(square);
     } else if (this.placing) {
@@ -300,7 +305,7 @@ export class GmWindow {
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
     if (change.kind === "visibility") this.roomsPanel!.refresh();
-    if (change.kind !== "ground") this.tokensPanel!.refresh();
+    if (change.kind !== "ground" && change.kind !== "doors") this.tokensPanel!.refresh();
     this.refresh();
   }
 
@@ -316,6 +321,7 @@ export class GmWindow {
       this.squares!.filter(isSquareShown);
       this.challenges.show(this.showChallenges.checked ? game.squares.squares.filter(isSquareShown) : [], game.rules, game.squares.squareSize);
       this.tokens!.filter(isShown);
+      this.doors!.filter((door, z) => z < height && inView(door.rooms));
       // Names show on the board while they are in view in the list. Each gives way to a token standing on it.
       this.markersView!.filter((marker) => {
         const { square } = marker;
@@ -333,13 +339,16 @@ export class GmWindow {
     this.pickUp(this.inHand?.token);
   }
 
-  private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker } {
+  private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker; door?: Door } {
     if (!this.squares || !this.tokens) return {};
     const onlySquares = this.marking.checked || this.placing;
     if (onlySquares) return { square: this.board.under(e, this.squares.targets)?.userData.square };
     // Markers can only be clicked with nothing in hand, or they would get in the way of choosing a square.
     const marker = this.inHand ? undefined : this.board.under(e, this.markersView!.targets)?.userData.marker;
     if (marker) return { marker };
+    // Nor can doors, and a token in a doorway comes before the door.
+    const door = this.inHand || this.board.under(e, this.tokens.bodies) ? undefined : this.board.inSight(e, this.doors!.targets)?.userData.door;
+    if (door) return { door };
     const thing = this.board.under(e, [...this.tokens.bodies, ...this.squares.targets]);
     const token = thing && TokensView.tokenOf(thing);
     if (token) return { token };
@@ -349,9 +358,11 @@ export class GmWindow {
   }
 
   private pointAt(e: MouseEvent): void {
-    const { token, square, marker } = this.under(e);
-    this.board.canvas.style.cursor = token || marker || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
+    const { token, square, marker, door } = this.under(e);
+    this.doors?.point(door);
+    this.board.canvas.style.cursor = token || marker || door || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
     this.describe(token ? undefined : square);
+    if (door) this.status.textContent = `${door.title}: ${this.game!.isOpen(door) ? "open. Click to shut it." : "shut. Click to open it."}`;
   }
 
   /** Shows the ways to a square and what they cost, or else what to do next. */
@@ -368,7 +379,7 @@ export class GmWindow {
         : (this.asPlayers.checked || this.players.isWatched) && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
-        : "Click a token to pick it up. Drag to turn, right-drag to move, scroll to zoom.";
+        : "Click a token to pick it up, or a door to open it. Drag to turn, right-drag to move, scroll to zoom.";
       if (this.showChallenges.checked && this.game) {
         this.status.append(WaysView.line(ChallengesView.COLOR, "a climb or a squeeze between two squares"));
       }
@@ -382,7 +393,8 @@ export class GmWindow {
       return;
     }
     const range = options.rangeOf(to);
-    const reach = lines.length === 0 ? "No way there. Click to put it there anyway."
+    const reach = options.isBehindDoor(to) ? "A shut door is in the way. Click to put it there anyway."
+      : lines.length === 0 ? "No way there. Click to put it there anyway."
       : range === "move" ? "Within its move." : range === "run" ? "Within its run." : "Further than it can run. Click to go anyway.";
     this.status.replaceChildren(...lines, WaysView.line(undefined, reach));
   }

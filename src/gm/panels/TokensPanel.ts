@@ -1,5 +1,5 @@
 import type { Game } from "../../game/Game.ts";
-import type { Token } from "../../game/Token.ts";
+import type { Moved, Token } from "../../game/Token.ts";
 import type { Marker } from "../../scene/Marker.ts";
 import { Html } from "../../page/Html.ts";
 
@@ -14,6 +14,8 @@ export class TokensPanel {
   private readonly player = Html.tick("Run by a player", (isPlayer) => this.edit({ isPlayer }));
   private readonly move = Html.squares("Move", (move) => this.edit({ move }));
   private readonly run = Html.squares("Run", (run) => this.edit({ run }));
+  /** How far the token went last time, for working out what is left when a move is split. */
+  private readonly lastMove = Html.make("p", { className: "last-move" });
   private editing?: Token;
   /** The folding sections each room's map tokens are in, outermost first. */
   private readonly mapSections = new Map<string, HTMLDetailsElement[]>();
@@ -31,7 +33,7 @@ export class TokensPanel {
     this.color.oninput = () => this.edit({ color: this.color.value });
     this.form = Html.make("fieldset", { hidden: true },
       Html.make("label", {}, "Name ", this.name), Html.make("label", {}, "Colour ", this.color),
-      this.player.row, this.move.row, this.run.row,
+      this.lastMove, this.player.row, this.move.row, this.run.row,
       Html.make("small", {}, "Leave a range empty to use the usual one."),
       Html.make("div", { className: "row" },
         Html.button("Remove", () => { if (this.editing) this.game.remove(this.editing); }),
@@ -98,9 +100,15 @@ export class TokensPanel {
       this.editing = undefined;
       this.form.hidden = true;
     }
+    this.lastMove.hidden = !this.editing?.lastMove;
+    if (this.editing?.lastMove) this.lastMove.textContent = `Last moved: ${TokensPanel.distance(this.editing.lastMove)}`;
     this.move.input.placeholder = String(this.game.usualRanges.move);
     this.run.input.placeholder = String(this.game.usualRanges.run);
     this.list.replaceChildren(...this.game.tokens.map((token) => this.row(token)));
+  }
+
+  private static distance({ squares, used }: Moved): string {
+    return `${squares} square${squares === 1 ? "" : "s"}${used === squares ? "" : `, using ${used}`}`;
   }
 
   private row(token: Token): HTMLElement {

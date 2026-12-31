@@ -25,10 +25,11 @@ If you use Claude Code, you can point it at this repository and ask it to do thi
 
 1. **Look around.** Drag to turn, right-drag to move, scroll to zoom. Try "From above", and "Cut away above" to see under the galleries.
 2. **Move a token.** Click one: green squares are within its move, blue within its run. Point at a square to see the way there, then click to go. Nothing is out of bounds, and Undo takes it back.
-3. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red.
-4. **Show the players a room.** Everything starts hidden. Click "Open players' window", drag the tab to a window of its own, then tick rooms under "Player view".
-5. **Hide an ambush.** The players don't see the guards until you tick "Players see tokens", and you can hide any one of them.
-6. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.
+3. **Open a door.** Click it, and again to shut it. A token can't be led through a shut one, though you can still put it on the other side. A token you have moved says how far it went, in its form on the right.
+4. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red.
+5. **Show the players a room.** Everything starts hidden. Click "Open players' window", drag the tab to a window of its own, then tick rooms under "Player view". Opening a door doesn't show the room behind it: that is a separate choice.
+6. **Hide an ambush.** The players don't see the guards until you tick "Players see tokens", and you can hide any one of them.
+7. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes.
 
 The game is kept in your browser as you play. "This game" saves it to a file, opens one, or starts again.
 

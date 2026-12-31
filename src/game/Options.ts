@@ -15,11 +15,16 @@ export class Options {
   /** Ways that may include challenging moves. */
   readonly any: Routes;
 
-  constructor(token: Token, ranges: Ranges, rules: CountingRules, hardGround: ReadonlySet<Square>) {
+  /** Ways there would be if every door were open. */
+  private readonly throughDoors: () => Routes;
+
+  constructor(token: Token, ranges: Ranges, rules: CountingRules, hardGround: ReadonlySet<Square>, barred: ReadonlyMap<Square, ReadonlySet<Square>>) {
     this.token = token;
     this.ranges = ranges;
-    this.easy = new Routes(token.square, rules, true, hardGround);
-    this.any = new Routes(token.square, rules, false, hardGround);
+    this.easy = new Routes(token.square, rules, true, hardGround, barred);
+    this.any = new Routes(token.square, rules, false, hardGround, barred);
+    let open: Routes | undefined;
+    this.throughDoors = () => (open ??= new Routes(token.square, rules, false, hardGround));
   }
 
   rangeOf(square: Square): Range {
@@ -32,8 +37,14 @@ export class Options {
     return this.any.beats(this.easy, square);
   }
 
+  /** Whether only a shut door keeps the token from getting there. */
+  isBehindDoor(square: Square): boolean {
+    return this.any.distanceTo(square) === undefined && this.throughDoors().distanceTo(square) !== undefined;
+  }
+
   /** The way the token takes: the easy one if it can be done at a run, or else the cheaper. */
   chosen(square: Square): Routes {
+    if (this.isBehindDoor(square)) return this.throughDoors(); // the GM has put it there all the same
     return this.easy.costTo(square) <= this.ranges.run || !this.hasShortcut(square) ? this.easy : this.any;
   }
 }

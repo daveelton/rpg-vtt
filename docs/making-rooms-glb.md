@@ -16,7 +16,7 @@ A door leaf is an object whose name ends in `_swing` or `_slide`:
 
 | Name | What it does |
 |---|---|
-| `cellar_door_swing` | turns on a hinge |
+| `cellar_door_swing` | turns on a hinge, into the room it is in |
 | `gate_slide` | slides sideways by its own width |
 | `hall_door_left_swing` and `hall_door_right_swing` | a double door, opening together |
 

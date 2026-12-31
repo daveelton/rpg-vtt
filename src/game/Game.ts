@@ -1,12 +1,13 @@
 import { USUAL_RULES, type CountingRules, type Place, type Square, type SquareMap } from "../squares/SquareMap.ts";
 import { Options } from "./Options.ts";
-import { Token, type Ranges, type TokenDetails } from "./Token.ts";
+import { Door } from "./Door.ts";
+import { Token, type Moved, type Ranges, type TokenDetails } from "./Token.ts";
 
 /** Something that has changed in the game. path: the squares passed through, both ends included. */
 export type Change =
   | { kind: "added" | "removed" | "edited"; token: Token }
   | { kind: "moved"; token: Token; path: readonly Square[] }
-  | { kind: "rules" | "ground" | "visibility" };
+  | { kind: "rules" | "ground" | "visibility" | "doors" };
 
 /** Who may see a room: everyone, or the players named. */
 export type Audience = "everyone" | readonly string[];
@@ -22,10 +23,12 @@ export interface RoomView {
 
 /** A game written down, with no links to anything else, so that it can be saved or sent. */
 export interface GameCopy {
-  tokens: { id: number; details: TokenDetails; at: Place }[];
+  tokens: { id: number; details: TokenDetails; at: Place; lastMove?: Moved }[];
   rules: CountingRules;
   usualRanges: Ranges;
   hardGround: Place[];
+  /** The doors that are open, by id. The others are shut. Older games don't say. */
+  openDoors?: string[];
   rooms: Record<string, RoomView>;
 }
 
@@ -36,6 +39,8 @@ export interface GameCopy {
  */
 export class Game {
   readonly squares: SquareMap;
+  readonly doors: readonly Door[];
+  private readonly open = new Set<Door>();
   private readonly inPlay: Token[] = [];
   private lastId = 0;
   private readonly hard = new Set<Square>();
@@ -46,8 +51,10 @@ export class Game {
   /** How to take back each thing done, latest last. */
   private readonly done: { what: string; undo: () => void }[] = [];
 
-  constructor(squares: SquareMap) {
+  /** Every door starts shut. */
+  constructor(squares: SquareMap, doors: readonly Door[] = []) {
     this.squares = squares;
+    this.doors = doors;
   }
 
   watch(watcher: (change: Change) => void): void {
@@ -91,6 +98,22 @@ export class Game {
       this.tell({ kind: "ground" });
     };
     this.done.push({ what: "mark", undo: toggle });
+    toggle();
+  }
+
+  // ---- Doors ----
+
+  isOpen(door: Door): boolean {
+    return this.open.has(door);
+  }
+
+  /** Opens a door, or shuts it. What can be seen is another matter: that is up to the GM. */
+  toggleDoor(door: Door): void {
+    const toggle = () => {
+      if (!this.open.delete(door)) this.open.add(door);
+      this.tell({ kind: "doors" });
+    };
+    this.done.push({ what: "door", undo: toggle });
     toggle();
   }
 
@@ -148,15 +171,20 @@ export class Game {
   }
 
   optionsFor(token: Token): Options {
-    return new Options(token, this.rangesOf(token), this.currentRules, this.hard);
+    return new Options(token, this.rangesOf(token), this.currentRules, this.hard, Door.barred(this.doors.filter((door) => !this.open.has(door))));
   }
 
   /** Moves a token anywhere on the board. Never refused, however far, or even with no way there. */
   move(token: Token, to: Square): void {
     if (to === token.square) return;
-    const way = this.optionsFor(token).chosen(to).pathTo(to);
+    const routes = this.optionsFor(token).chosen(to), way = routes.pathTo(to);
     const path = way.length > 0 ? way : [token.square, to];
-    this.done.push({ what: "move", undo: () => this.follow(token, path.toReversed()) });
+    const before = token.lastMove;
+    this.done.push({ what: "move", undo: () => {
+      token.lastMove = before;
+      this.follow(token, path.toReversed());
+    } });
+    token.lastMove = way.length > 0 ? { squares: routes.distanceTo(to)!, used: routes.costTo(to) } : undefined;
     this.follow(token, path);
   }
 
@@ -213,7 +241,7 @@ export class Game {
 
   // ---- Undo ----
 
-  /** What undo would take back: a move, add, remove or mark. */
+  /** What undo would take back: a move, add, remove, mark or door. */
   get lastDone(): string | undefined {
     return this.done.at(-1)?.what;
   }
@@ -226,10 +254,11 @@ export class Game {
 
   copy(): GameCopy {
     return {
-      tokens: this.inPlay.map(({ id, details, square }) => ({ id, details, at: square.place })),
+      tokens: this.inPlay.map(({ id, details, square, lastMove }) => ({ id, details, at: square.place, lastMove })),
       rules: this.currentRules,
       usualRanges: this.currentRanges,
       hardGround: [...this.hard].map((square) => square.place),
+      openDoors: [...this.open].map(({ id }) => id),
       rooms: Object.fromEntries(this.roomViews),
     };
   }
@@ -245,6 +274,7 @@ export class Game {
         return { id, details: isPlayer ? { name, color, isPlayer, move, run } : { name, color, isPlayer }, at: square.place };
       }),
       hardGround: [...this.hard].filter(({ rooms }) => this.playersSeeAny(rooms)).map((square) => square.place),
+      openDoors: [...this.open].filter(({ rooms }) => this.playersSeeAny(rooms)).map(({ id }) => id),
       rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone", tokens: true }])),
     };
   }
@@ -259,6 +289,8 @@ export class Game {
     this.currentRanges = copy.usualRanges;
     this.hard.clear();
     for (const place of copy.hardGround) this.hard.add(this.squares.nearest(place));
+    this.open.clear();
+    for (const door of this.doors) if (copy.openDoors?.includes(door.id)) this.open.add(door);
     this.roomViews.clear();
     for (const [name, view] of Object.entries(copy.rooms)) this.roomViews.set(name, view);
     const displaced: Token[] = [];
@@ -266,17 +298,19 @@ export class Game {
       const same = copy.tokens.find(({ id }) => id === token.id);
       if (same ? this.squares.nearest(same.at) !== token.square : !keep.has(token.id)) this.take(token);
     }
-    copy.tokens.forEach(({ id, details, at }, place) => {
+    copy.tokens.forEach(({ id, details, at, lastMove }, place) => {
       const known = this.inPlay.find((token) => token.id === id);
       if (known) {
+        known.lastMove = lastMove;
         if (JSON.stringify(known.details) !== JSON.stringify(details)) this.edit(known, details);
         return;
       }
       const token = new Token(id, details, this.squares.nearest(at));
+      token.lastMove = lastMove;
       if (Math.hypot(...token.square.place.map((v, i) => v - at[i])) > 0.3) displaced.push(token);
       this.put(token, Math.min(place, this.inPlay.length));
     });
-    for (const kind of ["rules", "ground", "visibility"] as const) this.tell({ kind });
+    for (const kind of ["rules", "ground", "visibility", "doors"] as const) this.tell({ kind });
     return displaced;
   }
 

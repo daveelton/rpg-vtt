@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Vector3, type Mesh, type Object3D } from "three";
+import { Box3, Group, Matrix4, Vector3, type Mesh, type Object3D } from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { SquareFinder } from "../squares/SquareFinder.ts";
 import type { SquareMap } from "../squares/SquareMap.ts";
@@ -28,20 +28,31 @@ export class RoomModel {
   private readonly axes: Object3D;
   /** The space each door leaf fills when shut, in the scene's axes. */
   private readonly leaves = new Map<string, Box3>();
+  /** Every part by name, those of detached doors too. */
+  private readonly byName = new Map<string, Object3D>();
+  /** Where each door leaf is when shut, once it has been moved. */
+  private readonly shut = new Map<string, Matrix4>();
 
   private constructor(info: RoomInfo, model: Object3D, placement: Vector3, hide: readonly string[]) {
-    this.info = info;
+    // A door that is left out isn't a door any more.
+    this.info = { ...info, doors: info.doors.filter(({ part }) => !hide.includes(part)) };
     this.model = model;
     this.placement = placement;
     const axes = model.getObjectByName("room");
     if (!axes) throw new Error(`${info.room}: the model has no "room" node`);
     this.axes = axes;
     // The names in the file. three.js changes some, so as not to have two the same among the pieces of parts.
-    for (const part of axes.children) part.name = part.userData.name ?? part.name;
-    for (const name of hide) this.part(name).removeFromParent();
-    for (const door of info.doors) this.leaves.set(door.joint, this.extentOf(door.part));
+    for (const part of axes.children) {
+      part.name = part.userData.name ?? part.name;
+      this.byName.set(part.name, part);
+    }
+    for (const name of hide) {
+      this.part(name).removeFromParent();
+      this.byName.delete(name);
+    }
+    for (const door of this.info.doors) this.leaves.set(door.joint, this.extentOf(door.part));
     model.position.set(placement.x, placement.z, -placement.y); // models are Y up
-    this.surfaces = RoomSurfaces.fromModel(axes, new Set(info.doors.map((door) => door.part)), placement);
+    this.surfaces = RoomSurfaces.fromModel(axes, new Set(this.info.doors.map((door) => door.part)), placement);
     const { corner, isMarked } = this.surfaces.gridCorner(info.squareSize, placement);
     this.grid = corner;
     this.isGridMarked = isMarked;
@@ -66,26 +77,73 @@ export class RoomModel {
     return this.leavesOf(joint).reduce((space, leaf) => space.union(this.leaves.get(leaf.joint)!), new Box3());
   }
 
-  /** Stands a door open as far as it goes, or to a right angle. */
-  openDoor(joint: string): void {
+  /** Whether a door has more than one leaf. */
+  isDouble(joint: string): boolean {
+    return this.leavesOf(joint).length > 1;
+  }
+
+  /**
+   * Takes a door out of the room's model, so that it can be shown without the room. Gives
+   * what to draw in its place, which has the door just where it was.
+   */
+  detachDoor(joint: string): Object3D {
+    this.axes.updateWorldMatrix(true, false);
+    const apart = new Group();
+    apart.matrixAutoUpdate = false;
+    apart.matrix.copy(this.axes.matrixWorld);
+    for (const { part } of this.leavesOf(joint)) {
+      const leaf = this.part(part);
+      apart.add(leaf);
+      // Its own materials, as the room may be drawn darker than the door, or not at all.
+      leaf.traverse((node) => {
+        const mesh = node as Mesh;
+        if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => m.clone()) : mesh.material.clone();
+      });
+    }
+    return apart;
+  }
+
+  /** Draws a door part of the way open: 0 is shut, and 1 as far as it goes, or a right angle. */
+  swingDoor(joint: string, amount: number): void {
     const leaves = this.leavesOf(joint);
     const [low, high] = leaves.find((leaf) => leaf.joint === joint)?.limits ?? [0, 90];
     const furthest = Math.abs(low) > Math.abs(high) ? low : high;
     for (const leaf of leaves) {
-      const amount = furthest * (leaf.follows ? leaf.ratio ?? 1 : 1);
+      const far = amount * furthest * (leaf.follows ? leaf.ratio ?? 1 : 1);
       const axis = new Vector3(...leaf.axis), origin = new Vector3(...leaf.origin);
       const move = leaf.kind === "slide"
-        ? new Matrix4().makeTranslation(axis.multiplyScalar(amount))
+        ? new Matrix4().makeTranslation(axis.multiplyScalar(far))
         : new Matrix4().makeTranslation(origin)
-          .multiply(new Matrix4().makeRotationAxis(axis, (Math.max(-90, Math.min(90, amount)) * Math.PI) / 180))
+          .multiply(new Matrix4().makeRotationAxis(axis, (Math.max(-90, Math.min(90, far)) * Math.PI) / 180))
           .multiply(new Matrix4().makeTranslation(origin.clone().negate()));
-      this.part(leaf.part).applyMatrix4(move);
+      const part = this.part(leaf.part);
+      if (!this.shut.has(leaf.part)) {
+        part.updateMatrix();
+        this.shut.set(leaf.part, part.matrix.clone());
+        part.matrixAutoUpdate = false;
+      }
+      part.matrix.copy(this.shut.get(leaf.part)!).premultiply(move);
+      part.matrixWorldNeedsUpdate = true;
     }
+  }
+
+  /** Each leaf of a door as a line along its middle, wherever it has swung to. In the scene's axes. */
+  leafLines(joint: string): [Vector3, Vector3][] {
+    return this.leavesOf(joint).map(({ joint: own, part }) => {
+      const { min, max } = this.leaves.get(own)!.clone().translate(this.placement.clone().negate());
+      const [x, y] = [(min.x + max.x) / 2, (min.y + max.y) / 2];
+      const ends: [Vector3, Vector3] = max.x - min.x > max.y - min.y
+        ? [new Vector3(min.x, y, max.z), new Vector3(max.x, y, max.z)] : [new Vector3(x, min.y, max.z), new Vector3(x, max.y, max.z)];
+      const shut = this.shut.get(part);
+      const move = shut ? this.part(part).matrix.clone().multiply(shut.clone().invert()) : new Matrix4();
+      for (const end of ends) end.applyMatrix4(move).add(this.placement);
+      return ends;
+    });
   }
 
   /** Every part: its name, what it is made of, and the space it fills. In the scene's axes. */
   get parts(): { name: string; material: string; extent: Box3 }[] {
-    return this.axes.children.map(({ name, userData }) => ({ name, material: userData.material ?? "", extent: this.extentOf(name) }));
+    return [...this.byName].map(([name, { userData }]) => ({ name, material: userData.material ?? "", extent: this.extentOf(name) }));
   }
 
   /** Whether a part is a solid with an inside, and not a sheet or a shell with a side missing. */
@@ -108,7 +166,7 @@ export class RoomModel {
   }
 
   private part(name: string): Object3D {
-    const node = this.axes.children.find((part) => part.name === name);
+    const node = this.byName.get(name);
     if (!node) throw new Error(`${this.info.room}: no part called ${name}`);
     return node;
   }
@@ -116,6 +174,7 @@ export class RoomModel {
   private extentOf(name: string): Box3 {
     const node = this.part(name);
     this.axes.updateWorldMatrix(true, true);
+    node.updateWorldMatrix(true, true); // it may be a door that has been detached
     const toScene = new Matrix4().copy(this.axes.matrixWorld).invert().premultiply(new Matrix4().makeTranslation(this.placement));
     return new Box3().setFromObject(node, true).applyMatrix4(toScene);
   }

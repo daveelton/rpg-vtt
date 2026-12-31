@@ -39,7 +39,7 @@ Each move is counted afresh, so two short diagonals cost one each. Whether that 
 - any parts to leave out, such as a stair that two rooms both have;
 - which doors meet, and whether floor is missing between them. A room can also be joined at an opening that has no door, or to whatever a door opens onto.
 
-All of this is read when the page loads, so adding a scene needs no change to the code. `SceneModel` loads the rooms, lets each find its own squares on its own grid, and then links them at the doors, wherever a figure can walk across. The doors that meet stand open.
+All of this is read when the page loads, so adding a scene needs no change to the code. `SceneModel` loads the rooms, lets each find its own squares on its own grid, and then links them at the doors, wherever a figure can walk across.
 
 Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
@@ -48,6 +48,8 @@ Where floor is missing between two doors, a plain strip is added. It belongs to 
 **Adding a map** is done by dropping its file on the GM's window (`AddMap`), or with `tools/add-map.ts`. The page does the reading and checking, and sends the server the result to keep. The server takes that only from its own page, on the same computer, and keeps the last map replaced or removed under each name in `my-maps/.removed`. `RoomPlacer` works out where each room sits: it moves the rooms, without turning them, so that the doors that meet lie against each other. A map with faults can still be added, because it may be good enough to play.
 
 **Checking a map** happens whenever one is added. Whoever makes it, person or LLM, can do the same without opening the app (`tools/check-map.ts`). `RoomChecker` looks at each room alone, and `SceneChecker` at how they meet. Both use the squares that the app itself finds, so they can't disagree with it. The report keeps what gets in the way of play apart from what the app copes with, because makers without that second list set about rebuilding rooms that were already fine. Between the two is what only the maker can judge. A cave cut off by a high step was once listed as fine, and went unnoticed.
+
+**Doors** start shut, and the GM opens and shuts them with a click. A shut door stops the squares a token can reach at the doorway, and `Door` says which moves it stands in the way of. The GM can still put a token on the other side, as nothing is refused. Which doors are open is part of the game. It has nothing to do with which rooms are shown: opening a door reveals nothing by itself, and a room can be shown with its door shut. A door belongs to the room it opens into, but is drawn whenever either of its rooms is, or there would be a hole in the wall. A door made in both rooms is taken as one (`DoorModel`), unless there is floor between the two. Only a door in plain sight can be clicked, so that one under a gallery isn't opened by accident. From above, where the wall hides them, doors are drawn as on a floor plan (`DoorsView`).
 
 A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 
@@ -70,7 +72,8 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 
 - Finding squares takes a few seconds each time a map is opened, in each window. Left alone while there is no server to keep the results.
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
-- Tokens fill one square. Doors where rooms join always stand open. Others, such as the lifts and the passages' fire doors, are drawn shut but stop nobody. None can be worked.
+- Tokens fill one square.
+- Moves aren't added up. The selected token's form says how far it last moved, for working out what is left when a move is split.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
 - Which doors meet is written by hand, by whoever makes the map. Rooms can't be turned, only moved.
 - Maps can be added only while the app is served by Vite, as with `npm run dev`. Something has to keep the files.

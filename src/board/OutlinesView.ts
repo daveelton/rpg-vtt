@@ -16,7 +16,7 @@ export class OutlinesView {
   private readonly unseen = OutlinesView.dashes("#7d8a91");
 
   constructor(place: SceneModel) {
-    for (const { rooms } of place.solids) {
+    for (const rooms of new Map(place.solids.map((solid) => [solid.rooms.join(), solid.rooms])).values()) {
       const squares = place.squares.squares.filter((square) => square.rooms.join() === rooms.join());
       for (const loop of new Footprint(squares, place.squares.squareSize).loops) {
         const line = new Line2(new LineGeometry().setPositions([...loop, loop[0]].flatMap((p) => p.toArray())), this.unseen);

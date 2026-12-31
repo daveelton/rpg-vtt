@@ -51,9 +51,9 @@ export class SceneChecker {
       }
       if (aside > 0.6) this.add("ask", `${what}: ${aside.toFixed(1)} m out of line, though there is still a way through. Where two rooms meet more than once, one wrong place puts all of them out.`);
       else if (aside > 0.05) this.add("fine", `${what}: ${aside.toFixed(1)} m out of line, but there is still a way through.`);
-      if (typeof from[1] === "string" && typeof to[1] === "string") twice.push(`${from[0]} to ${to[0]}`);
+      if (gapSquares === 0 && typeof from[1] === "string" && typeof to[1] === "string") twice.push(`${from[0]} to ${to[0]}`);
     });
-    if (twice.length > 0) this.add("fine", `Doors are made in both rooms at ${twice.length} of the ${this.scene.joins.length} joins (${[...new Set(twice)].join(", ")}). Both stand open.`);
+if (twice.length > 0) this.add("fine", `Doors are made in both rooms at ${twice.length} of the ${this.scene.joins.length} joins (${[...new Set(twice)].join(", ")}). The app takes each pair as one door, but it only needs to be made in the room it opens into.`);
   }
 
   /** Two rooms with floor in the same place at the same height. The tops of things that can be climbed don't count: they may come near a floor above. */
