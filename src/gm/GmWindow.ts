@@ -56,6 +56,8 @@ export class GmWindow {
   /** The map's suggestions for tokens. */
   private markersView?: MarkersView;
   /** What the token in hand could do. Nothing, when none is picked up. */
+  /** The token moved last, to say how far it went. */
+  private lastMover?: Token;
   private inHand?: Options;
   /** Whether the next square clicked gets a new token. */
   private placing = false;
@@ -302,6 +304,7 @@ export class GmWindow {
 
   private follow(change: Change): void {
     this.saveSoon();
+    if (change.kind === "moved") this.lastMover = change.token;
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
     if (change.kind === "visibility") this.roomsPanel!.refresh();
@@ -380,6 +383,8 @@ export class GmWindow {
           ? "The players can’t see anything yet. Tick a room’s “Player view”."
         : this.asPlayers.checked ? "This is what the players see. Untick “See as players” to go back to your own view."
         : "Click a token to pick it up, or a door to open it. Drag to turn, right-drag to move, scroll to zoom.";
+      const mover = this.lastMover;
+      if (mover?.lastMoved && this.game?.tokens.includes(mover)) this.status.prepend(WaysView.line(undefined, `${mover.details.name} last moved ${mover.lastMoved}.`));
       if (this.showChallenges.checked && this.game) {
         this.status.append(WaysView.line(ChallengesView.COLOR, "a climb or a squeeze between two squares"));
       }
@@ -389,7 +394,8 @@ export class GmWindow {
     if (!to) {
       this.status.replaceChildren(
         WaysView.line(undefined, `${name}: click a square to go there, or press Escape to let go.`),
-        WaysView.line("#35d07f", `move ${move}`), WaysView.line("#4d9dff", `run ${run}`));
+        WaysView.line("#35d07f", `move ${move}`), WaysView.line("#4d9dff", `run ${run}`),
+        ...(options.token.lastMoved ? [WaysView.line(undefined, `Last moved: ${options.token.lastMoved}`)] : []));
       return;
     }
     const range = options.rangeOf(to);

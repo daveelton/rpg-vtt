@@ -25,6 +25,13 @@ export class Token {
   /** How far it went the last time it was moved. None if it hasn't been, or was put somewhere there was no way to. */
   lastMove?: Moved;
 
+  /** How far it last went, in words, if it has been moved. */
+  get lastMoved(): string | undefined {
+    if (!this.lastMove) return undefined;
+    const { squares, used } = this.lastMove;
+    return `${squares} square${squares === 1 ? "" : "s"}${used === squares ? "" : `, using ${used}`}`;
+  }
+
   constructor(id: number, details: TokenDetails, square: Square) {
     this.id = id;
     this.details = details;

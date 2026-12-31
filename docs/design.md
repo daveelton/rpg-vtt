@@ -73,7 +73,7 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Finding squares takes a few seconds each time a map is opened, in each window. Left alone while there is no server to keep the results.
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square.
-- Moves aren't added up. The selected token's form says how far it last moved, for working out what is left when a move is split.
+- Moves aren't added up. The box at the bottom left says how far a token last moved, for working out what is left when a move is split.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
 - Which doors meet is written by hand, by whoever makes the map. Rooms can't be turned, only moved.
 - Maps can be added only while the app is served by Vite, as with `npm run dev`. Something has to keep the files.

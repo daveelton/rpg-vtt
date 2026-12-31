@@ -1,5 +1,5 @@
 import type { Game } from "../../game/Game.ts";
-import type { Moved, Token } from "../../game/Token.ts";
+import type { Token } from "../../game/Token.ts";
 import type { Marker } from "../../scene/Marker.ts";
 import { Html } from "../../page/Html.ts";
 
@@ -100,15 +100,12 @@ export class TokensPanel {
       this.editing = undefined;
       this.form.hidden = true;
     }
-    this.lastMove.hidden = !this.editing?.lastMove;
-    if (this.editing?.lastMove) this.lastMove.textContent = `Last moved: ${TokensPanel.distance(this.editing.lastMove)}`;
+    const moved = this.editing?.lastMoved;
+    this.lastMove.hidden = !moved;
+    this.lastMove.textContent = `Last moved: ${moved}`;
     this.move.input.placeholder = String(this.game.usualRanges.move);
     this.run.input.placeholder = String(this.game.usualRanges.run);
     this.list.replaceChildren(...this.game.tokens.map((token) => this.row(token)));
-  }
-
-  private static distance({ squares, used }: Moved): string {
-    return `${squares} square${squares === 1 ? "" : "s"}${used === squares ? "" : `, using ${used}`}`;
   }
 
   private row(token: Token): HTMLElement {
