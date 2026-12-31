@@ -23,9 +23,11 @@ export class TokensView {
   /** Told when a token has finished gliding. */
   onStill?: (token: Token) => void;
   private readonly labelHeight: number;
+  private readonly finish: (paint: MeshStandardMaterial) => void;
 
-  /** labelHeight: of the names, as a share of the window's height, near enough. */
-  constructor(game: Game, board: BoardView, labelHeight = 0.015) {
+  /** labelHeight: of the names, as a share of the window's height, near enough. finish: a last touch to each figure's paint. */
+  constructor(game: Game, board: BoardView, labelHeight = 0.015, finish: (paint: MeshStandardMaterial) => void = () => {}) {
+    this.finish = finish;
     this.game = game;
     this.board = board;
     this.labelHeight = labelHeight;
@@ -90,7 +92,7 @@ export class TokensView {
   }
 
   private add(token: Token): void {
-    const figure = TokensView.makeFigure(token, this.labelHeight);
+    const figure = this.makeFigure(token);
     this.figures.set(token, figure);
     figure.visible = this.isShown(token);
     this.group.add(figure);
@@ -160,8 +162,9 @@ export class TokensView {
   }
 
   /** As wide as the counters used in the playtest: 1.1 m, and 1.8 m tall. */
-  private static makeFigure(token: Token, labelHeight: number): Group {
+  private makeFigure(token: Token): Group {
     const paint = new MeshStandardMaterial({ color: token.details.color, roughness: 0.5 });
+    this.finish(paint);
     const disc = new Mesh(new CylinderGeometry(0.55, 0.55, 0.15, 40), paint);
     disc.position.y = 0.075;
     const base = new Group().add(disc);
@@ -169,7 +172,7 @@ export class TokensView {
     const body = new Mesh(new CapsuleGeometry(0.28, 1.05, 8, 20), paint);
     body.position.z = 0.98;
     body.rotation.x = Math.PI / 2; // three.js shapes stand along Y; the scene's up is Z
-    const label = new NameLabel(token.details.name, labelHeight, { paper: "#1d2b33e0", ink: "#ffffff" });
+    const label = new NameLabel(token.details.name, this.labelHeight, { paper: "#1d2b33e0", ink: "#ffffff" });
     label.position.z = 2;
     const figure = new Group().add(base, body, label);
     figure.userData.token = token;

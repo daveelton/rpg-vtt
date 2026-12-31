@@ -261,7 +261,13 @@ export class BoardView {
     return this.rayTo(e).intersectObjects(things, true)[0]?.object;
   }
 
-  /** The same, but only if no part of a room is in front of it, leaving aside the wall it is set in. */
+  /** The same, with the point that is hit, in the scene's axes. */
+  hit(e: MouseEvent, things: Object3D[]): { object: Object3D; place: Vector3 } | undefined {
+    const hit = this.rayTo(e).intersectObjects(things, true)[0];
+    return hit && { object: hit.object, place: this.place!.axes.worldToLocal(hit.point) };
+  }
+
+  /** What is under the pointer, but only if no part of a room is in front of it, leaving aside the wall it is set in. */
   inSight(e: MouseEvent, things: Object3D[]): Object3D | undefined {
     const ray = this.rayTo(e), hit = ray.intersectObjects(things, true)[0];
     if (!hit) return undefined;

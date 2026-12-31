@@ -22,6 +22,7 @@ import { TokensView } from "../board/TokensView.ts";
 import { ChallengesView } from "../board/ChallengesView.ts";
 import { WaysView } from "../board/WaysView.ts";
 import { PlayersFeed } from "./PlayersFeed.ts";
+import { RegionTool } from "./RegionTool.ts";
 
 /** The GM's page. Turns clicks into moves in the game, and shows what they would do. */
 export class GmWindow {
@@ -51,6 +52,7 @@ export class GmWindow {
   private doors?: DoorsView;
   /** Shows where the rooms out of the GM's view are, and which of them the players can see. */
   private outlines?: OutlinesView;
+  private regions?: RegionTool;
   private tokensPanel?: TokensPanel;
   private roomsPanel?: RoomsPanel;
   /** The map's suggestions for tokens. */
@@ -59,6 +61,8 @@ export class GmWindow {
   /** The token moved last, to say how far it went. */
   private lastMover?: Token;
   private inHand?: Options;
+  /** Which squares are in view just now. */
+  private isSquareShown: (square: Square) => boolean = () => true;
   /** Whether the next square clicked gets a new token. */
   private placing = false;
 
@@ -117,11 +121,13 @@ export class GmWindow {
       this.board.show(place);
       this.squares = new SquaresView(place.squares);
       this.squares.rebuild(false);
-      this.tokens = new TokensView(game, this.board);
+      this.regions = new RegionTool(place.squares.squareSize, () => place.squares.squares.filter(this.isSquareShown),
+        () => { this.placing = this.marking.checked = false; this.pickUp(undefined); }, () => this.describe());
+      this.tokens = new TokensView(game, this.board, undefined, (paint) => this.regions!.view.shading.mark(paint));
       this.doors = new DoorsView(game, place.doors, this.board);
       this.markersView = new MarkersView(markers, this.board);
       this.outlines = new OutlinesView(place);
-      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group, this.doors.group);
+      place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group, this.doors.group, this.regions.view.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
       if (!saved) {
@@ -141,7 +147,7 @@ export class GmWindow {
       this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh());
       const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
       this.roomsPanel = new RoomsPanel(game, place.titles);
-      this.panels.replaceChildren(this.tokensPanel.element, this.roomsPanel.element, rules.element, this.gamePanel.element);
+      this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element, rules.element, this.gamePanel.element);
       game.watch((change) => this.follow(change));
       this.setCutRange(place.squares.squares);
       if (saved) this.lookAs(saved.pose);
@@ -228,13 +234,24 @@ export class GmWindow {
     document.querySelector("#snap")!.addEventListener("click", () => this.players.snap());
     document.querySelector("#open-players")!.addEventListener("click", () => open("/players.html", "rpg-vtt players"));
     this.undoButton.addEventListener("click", () => this.undo());
-    this.marking.addEventListener("change", () => { this.placing = false; this.pickUp(undefined); });
+    this.marking.addEventListener("change", () => { this.regions?.letGo(); this.placing = false; this.pickUp(undefined); });
     this.showChallenges.addEventListener("change", () => this.refresh());
     this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
     this.cut.addEventListener("input", () => { this.board.cutAbove(this.cutHeight); this.refresh(); });
   }
 
+  /** Lets a region follow the pointer, or fixes it there. */
+  private aimRegion(e: MouseEvent, isClick: boolean): void {
+    const hit = this.board.hit(e, this.squares!.targets);
+    this.board.canvas.style.cursor = hit ? "pointer" : "";
+    if (!hit) return;
+    const square: Square = hit.object.userData.square;
+    if (isClick) this.regions!.click(square, hit.place);
+    else this.regions!.point(square, hit.place);
+  }
+
   private click(e: MouseEvent): void {
+    if (this.regions?.isAiming) return this.aimRegion(e, true);
     const { token, square, marker, door } = this.under(e);
     if (marker) this.useMarker(marker);
     else if (door) this.game!.toggleDoor(door);
@@ -253,6 +270,7 @@ export class GmWindow {
   }
 
   private startPlacing(): void {
+    this.regions?.letGo();
     this.marking.checked = false;
     this.placing = true;
     this.pickUp(undefined);
@@ -277,6 +295,7 @@ export class GmWindow {
 
   /** Puts down whatever is going on: a token in hand, placing, or marking. */
   private letGo(): void {
+    this.regions?.letGo();
     this.placing = false;
     this.marking.checked = false;
     this.pickUp(undefined);
@@ -323,9 +342,10 @@ export class GmWindow {
     if (game) {
       const inView = (rooms: readonly string[]) => (asPlayers ? game.playersSeeAny(rooms) : game.gmSeesAny(rooms));
       const isShown = (token: Token) => token.square.spot.z < height && (asPlayers ? game.playersSee(token) : inView(token.square.rooms));
-      const isSquareShown = (square: Square) => square.spot.z < height && inView(square.rooms);
-      this.squares!.filter(isSquareShown);
-      this.challenges.show(this.showChallenges.checked ? game.squares.squares.filter(isSquareShown) : [], game.rules, game.squares.squareSize);
+      this.isSquareShown = (square) => square.spot.z < height && inView(square.rooms);
+      this.squares!.filter(this.isSquareShown);
+      this.regions!.draw();
+      this.challenges.show(this.showChallenges.checked ? game.squares.squares.filter(this.isSquareShown) : [], game.rules, game.squares.squareSize);
       this.tokens!.filter(isShown);
       this.doors!.filter((door, z) => z < height && inView(door.rooms));
       // Names show on the board while they are in view in the list. Each gives way to a token standing on it.
@@ -364,6 +384,7 @@ export class GmWindow {
   }
 
   private pointAt(e: MouseEvent): void {
+    if (this.regions?.isAiming) return this.aimRegion(e, false);
     const { token, square, marker, door } = this.under(e);
     this.doors?.point(door);
     this.board.canvas.style.cursor = token || marker || door || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
@@ -380,6 +401,7 @@ export class GmWindow {
     this.board.draw();
     if (!options) {
       this.status.textContent = !this.game ? ""
+        : this.regions?.isAiming ? this.regions.advice
         : this.placing ? "Click a square for the new token, or press Escape."
         : this.marking.checked ? "Click squares that are hard going, such as mud or rubble, to mark them or clear them. Press Escape when done."
         : (this.asPlayers.checked || this.players.isWatched) && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))
