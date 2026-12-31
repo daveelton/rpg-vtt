@@ -1,9 +1,12 @@
 import {
   AmbientLight, Box3, Color, DirectionalLight, DoubleSide, HemisphereLight, MOUSE, OrthographicCamera, PerspectiveCamera, Plane,
-  Raycaster, Scene, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side,
+  Raycaster, Scene, TOUCH, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
+
+/** A point in the window, such as where the pointer is. */
+export type Spot = Pick<MouseEvent, "clientX" | "clientY">;
 
 /** Where a board is being looked at from, so that another window can look the same way. */
 export interface BoardPose {
@@ -220,6 +223,14 @@ export class BoardView {
     this.topOrbit.update();
   }
 
+  /** Leaves dragging with the left button, or one finger, to something else. The view can still be moved with the right one, or two. */
+  leaveDrag(isLeft: boolean): void {
+    this.orbit.mouseButtons.LEFT = isLeft ? null : MOUSE.ROTATE;
+    this.orbit.touches.ONE = isLeft ? null : TOUCH.ROTATE;
+    this.topOrbit.mouseButtons.LEFT = isLeft ? null : MOUSE.PAN;
+    this.topOrbit.touches.ONE = isLeft ? null : TOUCH.ROTATE;
+  }
+
   /** Cuts away the rooms above a height in metres. Infinity shows everything. */
   cutAbove(height: number): void {
     this.cut.constant = height;
@@ -262,7 +273,7 @@ export class BoardView {
   }
 
   /** The same, with the point that is hit, in the scene's axes. */
-  hit(e: MouseEvent, things: Object3D[]): { object: Object3D; place: Vector3 } | undefined {
+  hit(e: Spot, things: Object3D[]): { object: Object3D; place: Vector3 } | undefined {
     const hit = this.rayTo(e).intersectObjects(things, true)[0];
     return hit && { object: hit.object, place: this.place!.axes.worldToLocal(hit.point) };
   }
@@ -278,7 +289,7 @@ export class BoardView {
     return isHidden ? undefined : hit.object;
   }
 
-  private rayTo(e: MouseEvent): Raycaster {
+  private rayTo(e: Spot): Raycaster {
     const pointer = new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
     const ray = new Raycaster();
     ray.setFromCamera(pointer, this.fromAbove ? this.topCamera : this.camera);

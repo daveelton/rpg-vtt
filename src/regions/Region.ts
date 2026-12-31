@@ -1,96 +1,167 @@
-import { Vector3 } from "three";
+import { Vector2, Vector3 } from "three";
 import type { Square } from "../squares/SquareMap.ts";
-import type { RuleSet, Template } from "./RuleSet.ts";
-import { Cone, Cube, Sphere, type Volume } from "./Volume.ts";
+import { Anchor, type Snap } from "./Anchor.ts";
+import { Outline } from "./Outline.ts";
+import type { Measure, RegionKind, RuleSet, Sizes, Template } from "./RuleSet.ts";
+import { Beam, Cone, Prism, Sphere, SUNK, Volume, type Piece } from "./Volume.ts";
 
-export type RegionKind = "sphere" | "cone" | "cube";
-
-/** Where a region is held: the middle of a square, or one of its corners. */
-export class Anchor {
-  readonly square: Square;
-  /** The point on the ground. */
-  readonly foot: Vector3;
-
-  private constructor(square: Square, x: number, y: number) {
-    this.square = square;
-    // A corner may lie past the ground there is, as beside a wall or on the edge of a stage.
-    const { minX, maxX, minY, maxY, base, slopeX, slopeY } = square.shape;
-    const within = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-    this.foot = new Vector3(x, y, base + slopeX * within(x, minX, maxX) + slopeY * within(y, minY, maxY));
-  }
-
-  static middleOf(square: Square): Anchor {
-    return new Anchor(square, square.centre.x, square.centre.y);
-  }
-
-  /** The middle or the corner of a square that is nearest to a place in it. */
-  static nearest(square: Square, place: Vector3, squareSize: number): Anchor {
-    const { x, y } = square.centre, half = squareSize / 2;
-    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => new Anchor(square, x + i * half, y + j * half));
-    const far = ({ foot }: Anchor) => Math.hypot(foot.x - place.x, foot.y - place.y);
-    return corners.reduce((best, corner) => (far(corner) < far(best) ? corner : best), Anchor.middleOf(square));
-  }
+/** Where a region is. Which of these matter depends on its kind. */
+export interface Whereabouts {
+  /** Under the middle of a round shape or a cube, or where a cone or a line starts. */
+  anchor?: Anchor;
+  /** The place on the ground that a cone or a line points at. */
+  aim?: Vector3;
+  /** The points that a wall goes through. */
+  path: readonly Vector3[];
+  isClosed: boolean;
+  squares: ReadonlySet<Square>;
 }
 
 /**
- * A template laid on the board, such as a blast or a breath of fire. It hangs on its
- * anchor, which is under the middle of a sphere or a cube, or under the tip of a cone.
+ * A template laid on the board, such as a blast, a breath of fire or a wall. All but
+ * spheres, cones and lines are an outline on the floor with a height.
  */
 export class Region {
   readonly kind: RegionKind;
-  readonly name: string;
   /** The rules it was made for. It keeps to them if the setting is changed later. */
   readonly rules: RuleSet;
   readonly template: Template;
+  readonly sizes: Sizes;
+  name: string;
   color: string;
-  /** In squares: a sphere's radius, a cone's length or a cube's side. */
-  size: number;
-  /** In squares, across a cone's far end. Left out, it is always as wide as it is long. */
-  width?: number;
-  /** In metres above the ground of the anchor: a sphere's centre, a cone's tip or the underside of a cube. */
-  height: number;
-  /** Of a cube, about the upright, in degrees. */
-  turn = 0;
-  anchor?: Anchor;
-  /** The place on the ground that a cone points at. */
-  aim?: Vector3;
+  /** Of a wall: a circle about its anchor, and not along a path. */
+  isRing = false;
+  where: Whereabouts = { path: [], isClosed: false, squares: new Set() };
   private readonly squareSize: number;
 
-  /** kind: one that the rules have. */
+  private static readonly MEASURES: Record<RegionKind, readonly Measure[]> = {
+    sphere: ["radius", "lift"], cone: ["length", "width", "lift"], cube: ["side", "turn", "lift"], cylinder: ["radius", "up", "down"],
+    line: ["length", "width", "up", "lift"], wall: ["radius", "width", "up", "down"], painted: ["up", "down"],
+  };
+
   constructor(kind: RegionKind, rules: RuleSet, name: string, color: string, squareSize: number) {
     this.kind = kind;
     this.rules = rules;
-    this.template = rules.templates[kind]!;
+    this.template = rules.templates[kind];
+    this.sizes = { ...this.template.sizes };
     this.name = name;
     this.color = color;
     this.squareSize = squareSize;
-    this.size = this.template.size;
-    this.width = this.template.width;
-    this.height = this.template.height ?? 0;
   }
 
-  /** The ground at the anchor. */
-  get foot(): Vector3 | undefined {
-    return this.anchor?.foot;
+  /** What can be set, in the order to show it. */
+  get measures(): readonly Measure[] {
+    return Region.MEASURES[this.kind].filter((measure) => this.kind !== "wall" || measure !== "radius" || this.isRing);
   }
 
-  /** Puts the anchor on the nearest middle or corner. A cone goes on pointing the same way. */
+  /** In squares, or degrees. */
+  sizeOf(measure: Measure): number {
+    return this.sizes[measure] ?? (measure === "width" && this.kind === "cone" ? this.sizeOf("length") : 0);
+  }
+
+  private metres(measure: Measure): number {
+    return this.sizeOf(measure) * this.squareSize;
+  }
+
+  /** How it is put on the board. spot: at one place. aim: at a place, and then pointed. path: from point to point. paint: square by square. */
+  get placing(): "spot" | "aim" | "path" | "paint" {
+    if (this.kind === "cone" || this.kind === "line") return "aim";
+    if (this.kind === "wall" && !this.isRing) return "path";
+    return this.kind === "painted" ? "paint" : "spot";
+  }
+
+  /** Where it can be held. A cube goes where it fits the squares, unless it is turned or a part of a square wide. */
+  get snap(): Snap {
+    const side = this.sizeOf("side");
+    if (this.kind !== "cube" || this.sizeOf("turn") !== 0 || !Number.isInteger(side)) return "either";
+    return side % 2 === 1 ? "middle" : "corner";
+  }
+
+  /** Takes it to the nearest place where it can be held. What it points at, or passes through, goes with it. */
   moveTo(square: Square, place: Vector3): void {
-    const from = this.foot;
-    this.anchor = Anchor.nearest(square, place, this.squareSize);
-    if (from && this.aim) this.aim = this.aim.clone().add(this.anchor.foot).sub(from);
+    const { anchor, aim, path } = this.where, from = anchor?.foot ?? path[0];
+    const to = Anchor.nearest(square, place, this.squareSize, this.snap);
+    const moved = (point: Vector3) => (from ? point.clone().add(to.foot).sub(from) : point);
+    this.where = { ...this.where, anchor: this.placing === "path" ? undefined : to, aim: aim && moved(aim), path: path.map(moved) };
   }
 
+  /** Points a cone or a line at a place. One that is nearly straight along the squares, or across them corner to corner, is made so. */
+  pointAt(place: Vector3): void {
+    const foot = this.where.anchor?.foot;
+    if (!foot) return;
+    const to = place.clone().sub(foot), turn = Math.atan2(to.y, to.x), eighth = Math.PI / 4, nearest = Math.round(turn / eighth) * eighth;
+    if (Math.abs(turn - nearest) < (3 * Math.PI) / 180) to.applyAxisAngle(new Vector3(0, 0, 1), nearest - turn);
+    this.where = { ...this.where, aim: to.add(foot) };
+  }
+
+  /** After a change of size, moves it if it has stopped fitting the squares where it is. */
+  refit(): void {
+    const { anchor } = this.where;
+    if (anchor) this.moveTo(anchor.square, anchor.foot);
+  }
+
+  /** Of a wall that follows a path, in squares. */
+  get pathLength(): number {
+    const { path, isClosed } = this.where, points = isClosed ? [...path, path[0]] : path;
+    return points.slice(1).reduce((sum, point, i) => sum + point.distanceTo(points[i]), 0) / this.squareSize;
+  }
+
+  /** Places on the ground to mark, and the point above each that the shape is held by. */
+  get pins(): { foot: Vector3; at: Vector3 }[] {
+    const { anchor, path } = this.where;
+    if (this.placing === "path") return path.map((foot) => ({ foot, at: foot }));
+    return anchor ? [{ foot: anchor.foot, at: anchor.foot.clone().setZ(anchor.foot.z + this.metres("lift")) }] : [];
+  }
+
+  /** Nothing until it has been put somewhere. */
   get volume(): Volume | undefined {
-    const { foot } = this;
-    if (!foot) return undefined;
-    const from = foot.clone().setZ(foot.z + this.height), size = this.size * this.squareSize;
-    if (this.kind === "sphere") return new Sphere(from, size);
-    // A cube is let into the ground a little, or it would only rest on the squares and not cross them.
-    if (this.kind === "cube") return new Cube(from.setZ(from.z + size / 2 - 0.1), size, (this.turn * Math.PI) / 180);
-    // Level with the ground it points along, and up or down to another storey.
-    const direction = this.aim?.clone().sub(foot) ?? new Vector3(0, 1, 0);
-    if (direction.length() < 0.2) direction.set(0, 1, 0);
-    return new Cone(from, direction, size, (this.width ?? this.size) * this.squareSize, this.template.end ?? "arc");
+    const pieces = this.pieces();
+    return pieces.length > 0 ? new Volume(pieces) : undefined;
+  }
+
+  private pieces(): Piece[] {
+    const { anchor, path, isClosed } = this.where;
+    if (this.kind === "painted") return this.painted();
+    if (this.placing === "path") {
+      if (path.length < 2) return [];
+      const flat = path.map(({ x, y }) => new Vector2(x, y)), heights = path.map(({ z }) => z);
+      return [this.standing(Outline.path(flat, this.metres("width"), isClosed), Math.min(...heights), Math.max(...heights))];
+    }
+    if (!anchor) return [];
+    const { foot } = anchor, middle = new Vector2(foot.x, foot.y), from = foot.clone().setZ(foot.z + this.metres("lift"));
+    switch (this.kind) {
+      case "sphere": return [new Sphere(from, this.metres("radius"))];
+      case "cone": return [new Cone(from, this.direction(foot), this.metres("length"), this.metres("width"), this.template.end ?? "arc")];
+      case "line": return [new Beam(from, this.direction(foot), this.metres("length"), this.metres("width"), this.metres("up"))];
+      case "cylinder": return [this.standing(Outline.circle(middle, this.metres("radius")), foot.z, foot.z)];
+      case "wall": return [this.standing(Outline.ring(middle, this.metres("radius"), this.metres("width")), foot.z, foot.z)];
+      case "cube": {
+        const side = this.metres("side");
+        return [new Prism(Outline.square(middle, side, (this.sizeOf("turn") * Math.PI) / 180), from.z - SUNK, from.z + side - SUNK)];
+      }
+    }
+  }
+
+  /** Level with the ground it points along, and up or down to another storey. */
+  private direction(foot: Vector3): Vector3 {
+    const way = this.where.aim?.clone().sub(foot);
+    return way && way.length() > 0.2 ? way : new Vector3(0, 1, 0);
+  }
+
+  /** Goes up and down from the ground, whose lowest and highest places are given. */
+  private standing(outline: Outline, lowest: number, highest: number): Prism {
+    return new Prism(outline, lowest - this.metres("down") - SUNK, highest + this.metres("up"));
+  }
+
+  /** Each square goes up and down from its own ground. Those at one height make one piece. */
+  private painted(): Piece[] {
+    const half = this.squareSize / 2;
+    return [...Map.groupBy(this.where.squares, ({ shape: { base, slopeX, slopeY }, centre: { x, y } }) =>
+      `${(base + slopeX * x + slopeY * y).toFixed(2)} ${slopeX.toFixed(2)} ${slopeY.toFixed(2)}`).values()].map((level) => {
+      const { shape: { slopeX, slopeY, base }, centre: { x, y } } = level[0];
+      const ground = base + slopeX * x + slopeY * y, fall = (Math.abs(slopeX) + Math.abs(slopeY)) * half;
+      const outline = Outline.cells(level.map(({ centre }) => ({ minX: centre.x - half, maxX: centre.x + half, minY: centre.y - half, maxY: centre.y + half })));
+      return this.standing(outline, ground - fall, ground + fall);
+    });
   }
 }

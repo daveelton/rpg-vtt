@@ -5,7 +5,7 @@ import type { Token } from "../game/Token.ts";
 import { MapList, type MapChoice } from "../scene/MapList.ts";
 import type { Marker } from "../scene/Marker.ts";
 import type { Square } from "../squares/SquareMap.ts";
-import { BoardView, type BoardPose } from "../board/BoardView.ts";
+import { BoardView, type BoardPose, type Spot } from "../board/BoardView.ts";
 import { AddMap } from "./AddMap.ts";
 import { Html } from "../page/Html.ts";
 import { GamePanel } from "./panels/GamePanel.ts";
@@ -64,6 +64,8 @@ export class GmWindow {
   /** The token moved last, to say how far it went. */
   private lastMover?: Token;
   private inHand?: Options;
+  /** Where the pointer was last, while painting. */
+  private strokeAt = { x: 0, y: 0 };
   /** Which squares are in view just now. */
   private isSquareShown: (square: Square) => boolean = () => true;
   /** Whether the next square clicked gets a new token. */
@@ -222,15 +224,23 @@ export class GmWindow {
     addEventListener("pagehide", () => this.save());
     const { canvas } = this.board;
     let down = { x: 0, y: 0 };
-    canvas.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+    canvas.addEventListener("pointerdown", (e) => {
+      down = { x: e.clientX, y: e.clientY };
+      if (this.regions?.isPainting && e.button === 0) this.placeRegion(e, "press");
+    });
+    addEventListener("pointerup", () => this.regions?.endStroke());
     canvas.addEventListener("click", (e) => {
       if (Math.hypot(e.clientX - down.x, e.clientY - down.y) <= 4) this.click(e); // else the end of a drag
     });
-    canvas.addEventListener("pointermove", (e) => { if (e.buttons === 0) this.pointAt(e); });
+    canvas.addEventListener("pointermove", (e) => {
+      if (this.regions?.isPainting) this.placeRegion(e, "move");
+      else if (e.buttons === 0) this.pointAt(e);
+    });
     canvas.addEventListener("pointerleave", () => { this.doors?.point(undefined); this.describe(); });
     addEventListener("keydown", (e) => {
       if (e.target instanceof HTMLInputElement && e.target.type !== "checkbox" && e.target.type !== "range") return; // typing
       if (e.key === "Escape") this.letGo();
+      if (e.key === "Enter" && this.regions?.isPlacing) { e.preventDefault(); this.regions.finish(); } // and not whatever button was last clicked
       if (e.key.toLowerCase() === "z" && (e.metaKey || e.ctrlKey) && !e.shiftKey) { e.preventDefault(); this.undo(); }
     });
     this.asPlayers.addEventListener("change", () => { this.pickUp(undefined); this.refresh(); });
@@ -244,18 +254,35 @@ export class GmWindow {
     this.cut.addEventListener("input", () => { this.board.cutAbove(this.cutHeight); this.refresh(); });
   }
 
-  /** Lets a region follow the pointer, or fixes it there. */
-  private aimRegion(e: MouseEvent, isClick: boolean): void {
+  private squareAt(spot: Spot): Square | undefined {
+    return this.board.hit(spot, this.squares!.targets)?.object.userData.square;
+  }
+
+  /** Lets the region in hand follow the pointer, or fixes it there. */
+  private placeRegion(e: MouseEvent, what: "move" | "press" | "click"): void {
+    if (this.regions!.isStroking && what === "move") {
+      // The pointer may have come a long way since it was last heard of, so paint all along the line.
+      const { x, y } = this.strokeAt, steps = Math.ceil(Math.hypot(e.clientX - x, e.clientY - y) / 10);
+      for (let i = 1; i < steps; i++) {
+        const passed = this.squareAt({ clientX: x + ((e.clientX - x) * i) / steps, clientY: y + ((e.clientY - y) * i) / steps });
+        if (passed) this.regions!.stroke(passed);
+      }
+    }
+    this.strokeAt = { x: e.clientX, y: e.clientY };
     const hit = this.board.hit(e, this.squares!.targets);
     this.board.canvas.style.cursor = hit ? "pointer" : "";
     if (!hit) return;
     const square: Square = hit.object.userData.square;
-    if (isClick) this.regions!.click(square, hit.place);
-    else this.regions!.point(square, hit.place);
+    const regions = this.regions!;
+    if (regions.isPainting) {
+      if (what === "press") regions.startStroke(square);
+      if (what === "move") regions.stroke(square);
+    } else if (what === "click") regions.click(square, hit.place);
+    else regions.point(square, hit.place);
   }
 
   private click(e: MouseEvent): void {
-    if (this.regions?.isAiming) return this.aimRegion(e, true);
+    if (this.regions?.isPlacing) return this.placeRegion(e, "click");
     const { token, square, marker, door } = this.under(e);
     if (marker) this.useMarker(marker);
     else if (door) this.game!.toggleDoor(door);
@@ -388,7 +415,7 @@ export class GmWindow {
   }
 
   private pointAt(e: MouseEvent): void {
-    if (this.regions?.isAiming) return this.aimRegion(e, false);
+    if (this.regions?.isPlacing) return this.placeRegion(e, "move");
     const { token, square, marker, door } = this.under(e);
     this.doors?.point(door);
     this.board.canvas.style.cursor = token || marker || door || (square && (this.inHand || this.placing || this.marking.checked)) ? "pointer" : "";
@@ -402,10 +429,11 @@ export class GmWindow {
     const to = options && over !== options.token.square ? over : undefined;
     const lines = this.ways.show(options, to);
     this.players.hold(options?.token, to);
+    this.board.leaveDrag(this.regions?.isPainting ?? false);
     this.board.draw();
     if (!options) {
       this.status.textContent = !this.game ? ""
-        : this.regions?.isAiming ? this.regions.advice
+        : this.regions?.isPlacing ? this.regions.advice
         : this.placing ? "Click a square for the new token, or press Escape."
         : this.marking.checked ? "Click squares that are hard going, such as mud or rubble, to mark them or clear them. Press Escape when done."
         : (this.asPlayers.checked || this.players.isWatched) && !this.game.squares.squares.some((s) => this.game!.playersSeeAny(s.rooms))

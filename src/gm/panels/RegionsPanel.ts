@@ -1,50 +1,80 @@
 import { Html } from "../../page/Html.ts";
-import type { Region, RegionKind } from "../../regions/Region.ts";
-import type { RuleSet } from "../../regions/RuleSet.ts";
+import type { Region } from "../../regions/Region.ts";
+import type { Measure, RegionKind, RuleSet } from "../../regions/RuleSet.ts";
+import { ShapeIcon } from "./ShapeIcon.ts";
 
 /** What the panel asks for. */
 export interface RegionActions {
   start(kind: RegionKind): void;
-  /** Takes a region up again, to put it somewhere else. */
+  /** Takes a region up again, to put it somewhere else or change its squares. */
   move(region: Region): void;
   remove(region: Region): void;
   choose(region: Region | undefined): void;
   /** Something about a region has been changed here. */
   changed(): void;
+  /** A path or a painting is finished. */
+  done(): void;
+  setRing(region: Region, isRing: boolean): void;
 }
 
 /**
- * A prototype: the regions on the board, and a form for the one being changed. The form
- * shows what its rule set leaves to choose, with the rest folded away under "Advanced".
+ * A prototype: buttons for the shapes, the regions on the board, and a form for the one
+ * being changed. The likeliest shapes for the rule set come first, with the others behind
+ * "More". The form shows what the rules leave to choose, with the rest under "Advanced".
  */
 export class RegionsPanel {
   readonly element: HTMLElement;
   private readonly actions: RegionActions;
-  private readonly kinds = Html.make("div", { className: "row" });
+  private readonly most: number;
+  private readonly shapes = Html.make("div", { className: "shapes" });
   private readonly list = Html.make("ul");
   private readonly form = Html.make("fieldset", { hidden: true });
+  private readonly full: HTMLElement;
   private regions: readonly Region[] = [];
   private chosen?: Region;
-  /** Stays as the GM left it from one region to the next. */
+  private isDrawing = false;
+  /** These stay as the GM left them. */
   private isAdvancedOpen = false;
+  private isMoreOpen = false;
 
-  constructor(actions: RegionActions) {
+  /** How many shapes are always on show. */
+  private static readonly FIRST = 4;
+
+  /** most: the number of regions there can be. */
+  constructor(actions: RegionActions, most: number) {
     this.actions = actions;
-    this.element = Html.make("details", { open: true }, Html.make("summary", {}, "Regions (trial)"), this.kinds, this.list, this.form);
+    this.most = most;
+    this.full = Html.make("small", { hidden: true }, `There can be ${most} regions at once. Remove one to add another.`);
+    this.element = Html.make("details", { open: true },
+      Html.make("summary", {}, "Regions (trial)"), this.shapes, this.full, this.list, this.form);
   }
 
-  /** Offers the shapes that a rule set uses. */
+  /** Offers the shapes in the order that suits a rule set. */
   offer(rules: RuleSet): void {
-    this.kinds.replaceChildren(...(["sphere", "cone", "cube"] as const).filter((kind) => rules.templates[kind]).map((kind) => {
-      const button = Html.button(kind[0].toUpperCase() + kind.slice(1), () => this.actions.start(kind));
-      button.title = `Place a ${kind}`;
+    const { order, templates } = rules, first = order.slice(0, RegionsPanel.FIRST), others = order.slice(RegionsPanel.FIRST);
+    const shape = (kind: RegionKind) => {
+      const { label } = templates[kind];
+      const button = RegionsPanel.tile(kind, label, () => this.actions.start(kind));
+      button.title = kind === "painted" ? "Any other shape: paint its squares" : `Place a ${label.toLowerCase()}`;
       return button;
-    }));
+    };
+    const more = RegionsPanel.tile("more", this.isMoreOpen ? "Less" : "More", () => { this.isMoreOpen = !this.isMoreOpen; this.offer(rules); });
+    more.setAttribute("aria-expanded", String(this.isMoreOpen));
+    this.shapes.replaceChildren(...first.map(shape), more, ...(this.isMoreOpen ? others.map(shape) : []));
   }
 
-  show(regions: readonly Region[], chosen: Region | undefined): void {
+  private static tile(icon: RegionKind | "more", label: string, onclick: () => void): HTMLButtonElement {
+    const button = Html.button("", onclick);
+    button.append(ShapeIcon.make(icon), label);
+    return button;
+  }
+
+  /** isDrawing: the chosen one is having its path or its squares put in. */
+  show(regions: readonly Region[], chosen: Region | undefined, isDrawing: boolean): void {
     this.regions = regions;
     this.chosen = chosen;
+    this.isDrawing = isDrawing;
+    this.full.hidden = regions.length < this.most;
     this.list.replaceChildren(...regions.map((region) => this.row(region)));
     this.form.hidden = !chosen;
     this.form.replaceChildren(...(chosen ? this.controls(chosen) : []));
@@ -57,82 +87,104 @@ export class RegionsPanel {
     pick.className = "token";
     pick.setAttribute("aria-pressed", String(region === this.chosen));
     pick.append(swatch, Html.make("span", { className: "name" }, region.name));
-    const move = Html.button("Move", () => this.actions.move(region)), remove = Html.button("Remove", () => this.actions.remove(region));
+    const move = Html.button(region.kind === "painted" ? "Repaint" : "Move", () => this.actions.move(region));
+    const remove = Html.button("×", () => this.actions.remove(region));
+    remove.title = remove.ariaLabel = `Remove ${region.name}`;
     move.className = remove.className = "hide";
     return Html.make("li", {}, pick, move, remove);
   }
 
   private controls(region: Region): HTMLElement[] {
-    const { choice } = region.template;
-    const color = Html.make("input", { type: "color", value: region.color, ariaLabel: "Colour" });
-    color.oninput = () => { region.color = color.value; this.actions.changed(); };
-    color.onchange = () => this.showAgain(); // the list has its colour too
-    const first = Html.make("label", {}, "Colour ", color);
-    if (choice === "everything") return [first, this.size(region), ...this.fine(region)];
-    if (choice === "size") return [first, this.size(region), this.advanced(this.fine(region))];
-    const usual = choice === "fixed" ? this.fixed(region) : this.sizes(region, choice);
-    return [first, usual, this.advanced([this.size(region), ...this.fine(region)])];
+    const { main, presets } = region.template;
+    const shown = region.measures.filter((measure) => main.includes(measure)), others = region.measures.filter((measure) => !main.includes(measure));
+    const done = Html.button("Done", () => this.actions.done());
+    done.className = "done";
+    return [
+      this.who(region),
+      ...(this.isDrawing ? [done] : []),
+      ...(region.kind === "wall" ? [RegionsPanel.choices([
+        { text: "Path", isOn: !region.isRing, title: "Goes from point to point", choose: () => this.actions.setRing(region, false) },
+        { text: "Ring", isOn: region.isRing, title: "A circle", choose: () => this.actions.setRing(region, true) },
+      ])] : []),
+      ...(presets ? [RegionsPanel.choices(presets.map(({ name, sizes }) => ({
+        text: name, title: `${region.rules.inWords(sizes.radius ?? 0)} in radius`,
+        isOn: Object.entries(sizes).every(([measure, size]) => region.sizeOf(measure as Measure) === size),
+        choose: () => this.set(() => Object.assign(region.sizes, sizes)),
+      })))] : []),
+      // Nothing to choose, as the rules settle it: say what it is.
+      ...(shown.length === 0 && !presets ? [Html.make("div", {}, `${region.rules.inWords(region.sizeOf("length"))} long, ${region.sizeOf("width")} wide`)] : []),
+      ...shown.map((measure) => this.slider(region, measure)),
+      ...(others.length > 0 ? [this.advanced(region, others)] : []),
+    ];
   }
 
-  private advanced(controls: HTMLElement[]): HTMLElement {
+  private who(region: Region): HTMLElement {
+    const name = Html.make("input", { type: "text", maxLength: 24, value: region.name, ariaLabel: "Name" });
+    name.onchange = () => this.set(() => { region.name = name.value.trim() || "Unnamed"; });
+    const color = Html.make("input", { type: "color", value: region.color, ariaLabel: "Colour", title: "Colour" });
+    color.oninput = () => { region.color = color.value; this.actions.changed(); };
+    color.onchange = () => this.showAgain(); // the list has its colour too
+    return Html.make("div", { className: "who" }, name, color);
+  }
+
+  private static choices(choices: { text: string; title: string; isOn: boolean; choose: () => void }[]): HTMLElement {
+    return Html.make("div", { className: "choices" }, ...choices.map(({ text, title, isOn, choose }) => {
+      const button = Html.button(text, choose);
+      button.title = title;
+      button.setAttribute("aria-pressed", String(isOn));
+      return button;
+    }));
+  }
+
+  private advanced(region: Region, measures: readonly Measure[]): HTMLElement {
+    const controls = measures.map((measure) => this.slider(region, measure));
+    if (region.kind === "cone" && region.template.sizes.width === undefined) {
+      const same = Html.tick("As wide as it is long", (on) => this.set(() => { region.sizes.width = on ? undefined : region.sizeOf("length"); }));
+      same.input.checked = region.sizes.width === undefined;
+      controls.splice(0, same.input.checked ? 1 : 0, same.row); // no slider for a width that isn't its own
+    }
     const fold = Html.make("details", { open: this.isAdvancedOpen, className: "stacked" }, Html.make("summary", {}, "Advanced"), ...controls);
     fold.ontoggle = () => { this.isAdvancedOpen = fold.open; };
     return fold;
   }
 
-  /** For a shape whose size the rules settle. */
-  private fixed({ size, width, rules }: Region): HTMLElement {
-    return Html.make("div", {}, `${rules.inWords(size)} long, ${width ?? size} wide`);
-  }
-
-  private sizes(region: Region, sizes: { name: string; size: number }[]): HTMLElement {
-    return Html.make("div", { className: "choices" }, ...sizes.map(({ name, size }) => {
-      const button = Html.button(name, () => this.set(() => { region.size = size; }));
-      button.title = `${region.rules.inWords(size)} in radius`;
-      button.setAttribute("aria-pressed", String(region.size === size));
-      return button;
-    }));
-  }
-
-  private size(region: Region): HTMLElement {
-    const { template: { most, step }, rules } = region;
-    return this.slider({ sphere: "Radius", cone: "Length", cube: "Side" }[region.kind], region.size, [step, most, step],
-      (value) => rules.inWords(value), (value) => { region.size = value; });
-  }
-
-  /** What is seldom changed. */
-  private fine(region: Region): HTMLElement[] {
-    const { kind, rules, template } = region, controls: HTMLElement[] = [];
-    if (kind === "cone") {
-      if (template.width === undefined) {
-        const same = Html.tick("As wide as it is long", (on) => this.set(() => { region.width = on ? undefined : region.size; }));
-        same.input.checked = region.width === undefined;
-        controls.push(same.row);
-      }
-      if (region.width !== undefined) {
-        controls.push(this.slider("Width at the end", region.width, [template.step, template.most, template.step],
-          (value) => rules.inWords(value), (value) => { region.width = value; }));
-      }
+  private static label(kind: RegionKind, measure: Measure): string {
+    switch (measure) {
+      case "width": return kind === "cone" ? "Width at the end" : kind === "wall" ? "Thickness" : "Width";
+      case "up": return "Height";
+      case "down": return "Down below the ground";
+      case "lift": return kind === "sphere" ? "Middle above the ground" : "Above the ground";
+      case "turn": return "Turned";
+      default: return measure[0].toUpperCase() + measure.slice(1);
     }
-    if (kind === "cube") controls.push(this.slider("Turned", region.turn, [0, 85, 5], (value) => `${value}°`, (value) => { region.turn = value; }));
-    controls.push(this.slider({ sphere: "Centre above the ground", cone: "Tip above the ground", cube: "Above the ground" }[kind],
-      region.height, [0, 8, 0.25], (value) => `${value} m`, (value) => { region.height = value; }));
-    return controls;
   }
 
-  private slider(
-    text: string, value: number, [min, max, step]: [number, number, number], inWords: (value: number) => string, set: (value: number) => void,
-  ): HTMLElement {
+  /** The least, the most and the step. */
+  private static limits({ kind, rules: { step } }: Region, measure: Measure): [number, number, number] {
+    switch (measure) {
+      case "turn": return [0, 85, 5];
+      case "lift": return [0, 10, 0.5];
+      case "down": return [0, 20, step];
+      case "length": return [step, 30, step];
+      case "width": return kind === "wall" ? [0.1, 2, 0.1] : [step, 20, step];
+      default: return [step, 20, step];
+    }
+  }
+
+  private slider(region: Region, measure: Measure): HTMLElement {
+    const inWords = (value: number) => (measure === "turn" ? `${value}°` : region.rules.inWords(value));
+    const [min, max, step] = RegionsPanel.limits(region, measure), value = region.sizeOf(measure);
     const input = Html.make("input", { type: "range", min: String(min), max: String(max), step: String(step) });
     input.value = String(value);
     const said = Html.make("strong", {}, inWords(value));
     input.oninput = () => {
-      set(input.valueAsNumber);
+      region.sizes[measure] = input.valueAsNumber;
+      region.refit();
       said.textContent = inWords(input.valueAsNumber);
       this.actions.changed();
     };
     input.onchange = () => this.showAgain(); // other controls may say the same thing in another way
-    return Html.make("label", {}, `${text}: `, said, input);
+    return Html.make("label", {}, `${RegionsPanel.label(region.kind, measure)}: `, said, input);
   }
 
   private set(change: () => void): void {
@@ -142,6 +194,6 @@ export class RegionsPanel {
   }
 
   private showAgain(): void {
-    this.show(this.regions, this.chosen);
+    this.show(this.regions, this.chosen, this.isDrawing);
   }
 }

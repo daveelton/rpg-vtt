@@ -1,46 +1,18 @@
 import { Vector2, Vector3 } from "three";
+import { FIGURE } from "../room/RoomSurfaces.ts";
 import type { Square } from "../squares/SquareMap.ts";
+import type { Outline } from "./Outline.ts";
 
-/** What the graphics card needs to work out the same shape (VolumeShading). */
-export interface Packed {
-  form: "sphere" | "cone" | "flatCone" | "ballCone" | "cube";
-  /** A radius, a cone's length, or half a cube's side. */
-  size: number;
-  /** The way a cone points. For a cube, the way its side faces. */
-  way: Vector3;
-  /** Between a cone's middle line and its side, in radians. */
-  angle: number;
-  /** The radius of the ball at the end of a cone, if it has one. */
-  ball: number;
-}
-
-/** A solid shape in the air, in the scene's axes. */
-export abstract class Volume {
-  /** The centre, or a cone's tip. */
+/** One solid shape in the air, in the scene's axes. */
+export abstract class Piece {
+  /** Nothing further than reach from here, as seen from above, is inside. */
   abstract readonly from: Vector3;
-  /** Nothing further than this from there is inside. */
   abstract readonly reach: number;
-  abstract readonly packed: Packed;
   /** How far a point is outside it, in metres, near enough. Below zero inside. */
   abstract outside(point: Vector3): number;
-
-  /** Whether any of the ground of a square is inside. Meeting along an edge doesn't count. */
-  crosses({ shape }: Square): boolean {
-    const { minX, maxX, minY, maxY, base, slopeX, slopeY } = shape;
-    const point = new Vector3(), steps = 8;
-    const middle = point.set((minX + maxX) / 2, (minY + maxY) / 2, 0);
-    if (Math.hypot(middle.x - this.from.x, middle.y - this.from.y) > this.reach + Math.hypot(maxX - minX, maxY - minY) / 2) return false;
-    for (let i = 0; i <= steps; i++) {
-      for (let j = 0; j <= steps; j++) {
-        const x = minX + ((maxX - minX) * i) / steps, y = minY + ((maxY - minY) * j) / steps;
-        if (this.outside(point.set(x, y, base + slopeX * x + slopeY * y)) < -0.001) return true;
-      }
-    }
-    return false;
-  }
 }
 
-export class Sphere extends Volume {
+export class Sphere extends Piece {
   readonly from: Vector3;
   readonly reach: number;
 
@@ -48,10 +20,6 @@ export class Sphere extends Volume {
     super();
     this.from = centre;
     this.reach = radius;
-  }
-
-  get packed(): Packed {
-    return { form: "sphere", size: this.reach, way: new Vector3(), angle: 0, ball: 0 };
   }
 
   outside(point: Vector3): number {
@@ -66,14 +34,17 @@ export class Sphere extends Volume {
  */
 export type ConeEnd = "arc" | "flat" | "ball";
 
-export class Cone extends Volume {
+export class Cone extends Piece {
+  /** The tip. */
   readonly from: Vector3;
   readonly reach: number;
   readonly direction: Vector3;
   readonly end: ConeEnd;
-  private readonly length: number;
-  private readonly angle: number;
-  private readonly ball: number;
+  readonly length: number;
+  /** Between its middle line and its side, in radians. */
+  readonly angle: number;
+  /** The radius of the ball at its end, if it has one. */
+  readonly ball: number;
 
   /** width: across the far end, or at the widest place if that is a ball. */
   constructor(tip: Vector3, direction: Vector3, length: number, width: number, end: ConeEnd) {
@@ -85,11 +56,6 @@ export class Cone extends Volume {
     this.ball = end === "ball" ? Math.min(width / 2, length * 0.45) : 0; // any wider, and it would swallow the tip
     this.angle = end === "ball" ? Math.asin(this.ball / (length - this.ball)) : Math.atan(width / 2 / length);
     this.reach = end === "flat" ? length / Math.cos(this.angle) : length;
-  }
-
-  get packed(): Packed {
-    const form = { arc: "cone", flat: "flatCone", ball: "ballCone" } as const;
-    return { form: form[this.end], size: this.length, way: this.direction, angle: this.angle, ball: this.ball };
   }
 
   outside(point: Vector3): number {
@@ -113,27 +79,95 @@ export class Cone extends Volume {
   }
 }
 
-export class Cube extends Volume {
+/** Let into the ground by this much, or a shape would only rest on the squares and not cross them. */
+export const SUNK = 0.1;
+
+/** A straight beam, which may slope. */
+export class Beam extends Piece {
+  /** The middle of its near end, on the ground. */
   readonly from: Vector3;
   readonly reach: number;
-  readonly side: number;
-  /** About the upright, in radians. None is in line with the scene's axes. */
-  readonly turn: number;
+  readonly direction: Vector3;
+  /** Level, and to the right of the direction. */
+  readonly side: Vector3;
+  readonly up: Vector3;
+  readonly length: number;
+  readonly width: number;
+  readonly height: number;
+  readonly sunk = SUNK;
 
-  constructor(centre: Vector3, side: number, turn: number) {
+  constructor(from: Vector3, direction: Vector3, length: number, width: number, height: number) {
     super();
-    this.from = centre;
-    this.side = side;
-    this.turn = turn;
-    this.reach = (side / 2) * Math.sqrt(3);
-  }
-
-  get packed(): Packed {
-    return { form: "cube", size: this.side / 2, way: new Vector3(Math.cos(this.turn), Math.sin(this.turn), 0), angle: 0, ball: 0 };
+    this.from = from;
+    this.direction = direction.clone().normalize();
+    this.side = Math.hypot(direction.x, direction.y) < 1e-6 ? new Vector3(1, 0, 0) : new Vector3(this.direction.y, -this.direction.x, 0).normalize();
+    this.up = this.side.clone().cross(this.direction);
+    this.length = length;
+    this.width = width;
+    this.height = height;
+    this.reach = Math.hypot(length, width / 2, height);
   }
 
   outside(point: Vector3): number {
-    const { x, y, z } = point.clone().sub(this.from), [c, s] = [Math.cos(this.turn), Math.sin(this.turn)];
-    return Math.max(Math.abs(c * x + s * y), Math.abs(c * y - s * x), Math.abs(z)) - this.side / 2;
+    const to = point.clone().sub(this.from), along = to.dot(this.direction), rise = to.dot(this.up);
+    return Math.max(-along, along - this.length, Math.abs(to.dot(this.side)) - this.width / 2, rise - this.height, -this.sunk - rise);
+  }
+}
+
+/** An outline on the floor that goes straight up, from one height to another. */
+export class Prism extends Piece {
+  readonly from: Vector3;
+  readonly reach: number;
+  readonly outline: Outline;
+  readonly bottom: number;
+  readonly top: number;
+
+  constructor(outline: Outline, bottom: number, top: number) {
+    super();
+    this.outline = outline;
+    this.bottom = bottom;
+    this.top = top;
+    this.from = new Vector3(outline.middle.x, outline.middle.y, (bottom + top) / 2);
+    this.reach = outline.reach;
+  }
+
+  outside({ x, y, z }: Vector3): number {
+    const upright = Math.max(z - this.top, this.bottom - z);
+    return upright > 0 ? upright : Math.max(upright, this.outline.outside(x, y));
+  }
+}
+
+/** All the space a region takes up, which may be in several pieces. */
+export class Volume {
+  readonly pieces: readonly Piece[];
+
+  constructor(pieces: readonly Piece[]) {
+    this.pieces = pieces;
+  }
+
+  outside(point: Vector3): number {
+    return Math.min(...this.pieces.map((piece) => piece.outside(point)));
+  }
+
+  /**
+   * Whether any of the space that a figure on a square takes up is inside, from its feet to its
+   * head. So a line that slopes up to a stage still crosses the floor in front. Meeting along an
+   * edge doesn't count.
+   */
+  crosses({ shape }: Square): boolean {
+    const { minX, maxX, minY, maxY, base, slopeX, slopeY } = shape;
+    const point = new Vector3(), steps = 8, half = Math.hypot(maxX - minX, maxY - minY) / 2;
+    const near = this.pieces.filter(({ from, reach }) => Math.hypot((minX + maxX) / 2 - from.x, (minY + maxY) / 2 - from.y) <= reach + half);
+    if (near.length === 0) return false;
+    for (let i = 0; i <= steps; i++) {
+      for (let j = 0; j <= steps; j++) {
+        const x = minX + ((maxX - minX) * i) / steps, y = minY + ((maxY - minY) * j) / steps;
+        for (let k = 0; k <= 3; k++) {
+          point.set(x, y, base + slopeX * x + slopeY * y + (FIGURE.headroom * k) / 3);
+          if (near.some((piece) => piece.outside(point) < -0.001)) return true;
+        }
+      }
+    }
+    return false;
   }
 }
