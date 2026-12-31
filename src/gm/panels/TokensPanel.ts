@@ -40,8 +40,8 @@ export class TokensPanel {
     this.form = Html.make("fieldset", { hidden: true },
       Html.make("div", { className: "who" }, this.name, this.color), this.player.row,
       Html.make("div", { className: "last-move" }, this.lastMove, this.undoMove),
-      Html.make("details", {}, this.settings, this.move.row, this.run.row,
-        Html.button("Remove token", () => { if (this.editing) this.game.remove(this.editing); })));
+      Html.make("details", {}, this.settings, this.move.row, this.run.row),
+      Html.button("Remove token", () => { if (this.editing) this.game.remove(this.editing); }));
     // The button lies over the heading, not in it, so that clicking it doesn't fold the list away.
     const tokens = Html.make("details", { open: true }, Html.make("summary", {}, "Tokens"), this.list, this.form);
     if (markers.length > 0) tokens.append(this.mapTokens(tokens, markers, titles, onUse));
