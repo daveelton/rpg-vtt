@@ -15,6 +15,11 @@ export class RegionsView {
   strength = 0.25;
   private readonly ground = new Mesh(new BufferGeometry(), this.shading.ground());
   private readonly shells = new Group();
+  private stale: Object3D[] = [];
+  private squares: readonly Square[] = [];
+  private shown: { region: Region; reached: Square[]; isFaint: boolean }[] = [];
+  /** Where the token with a number is on its way, if it is moving. What it carries is drawn there. */
+  whereIs?: (carrier: number) => { square: Square; at: Vector3 } | undefined;
 
   constructor() {
     this.ground.frustumCulled = false;
@@ -23,19 +28,32 @@ export class RegionsView {
 
   /** squares: those in view. A region that neither is held there nor reaches there isn't drawn. isFaint: which are drawn fainter. */
   show(regions: readonly Region[], squares: readonly Square[], isFaint: (region: Region) => boolean = () => false): void {
-    RegionsView.empty(this.shells);
-    const placed = regions.flatMap((region) => {
-      const { volume, color } = region;
-      if (!volume) return [];
-      const reached = squares.filter((square) => region.reaches(square));
-      return reached.length > 0 || region.isHeldOn(squares) ? [{ region, volume, color, reached }] : [];
-    }).slice(0, VolumeShading.MOST);
-    this.shading.set(placed);
+    this.squares = squares;
+    this.shown = regions.filter(({ volume }) => volume).map((region) => ({ region, reached: region.reachedOf(squares), isFaint: isFaint(region) }))
+      .filter(({ region, reached }) => reached.length > 0 || region.isHeldOn(squares)).slice(0, VolumeShading.MOST);
+    this.draw();
+  }
+
+  /** Draws the same regions again. Only those that are carried can be somewhere else by now. */
+  draw(): void {
+    // The last ones are thrown away only when the next have been drawn, or their shaders would be made afresh each time.
+    RegionsView.discard(this.stale);
+    this.stale = [...this.shells.children];
+    this.shells.clear();
+    const now = this.shown.map(({ region, reached, isFaint }) => {
+      const carrier = region.carrier === undefined ? undefined : this.whereIs?.(region.carrier);
+      if (!carrier) return { region, reached, isFaint, volume: region.volume! };
+      const passing = region.clone();
+      passing.carryTo(carrier.square, carrier.at);
+      return { region: passing, reached: passing.reachedOf(this.squares), isFaint, volume: passing.volume! };
+    });
+    this.shading.set(now.map(({ region: { color, carrier }, volume }) => ({ volume, color, carrier })));
     const corners: number[] = [], whose: number[] = [], whole: number[] = [];
-    placed.forEach(({ region, volume, color, reached }, i) => {
-      const [strength, line] = isFaint(region) ? [this.strength / 2, 0.4] : [this.strength];
-      for (const piece of volume.pieces) this.shells.add(...VolumeShell.draw(piece, color, strength, line));
-      for (const { foot, at } of region.pins) this.shells.add(...RegionsView.pin(at, foot, color));
+    now.forEach(({ region, volume, reached, isFaint }, i) => {
+      const [strength, line] = isFaint ? [this.strength / 2, 0.4] : [this.strength];
+      for (const piece of volume.pieces) this.shells.add(...VolumeShell.draw(piece, region.color, strength, line));
+      // What carries a region shows where it is held.
+      if (region.carrier === undefined) for (const { foot, at } of region.pins) this.shells.add(...RegionsView.pin(at, foot, region.color));
       for (const square of reached) {
         const isPainted = region.where.squares.has(square);
         const { minX, maxX, minY, maxY, base, slopeX, slopeY } = square.shape;
@@ -65,11 +83,10 @@ export class RegionsView {
     return parts;
   }
 
-  private static empty(group: Group): void {
-    for (const part of group.children as (Mesh | LineSegments)[]) {
+  private static discard(parts: readonly Object3D[]): void {
+    for (const part of parts as (Mesh | LineSegments)[]) {
       part.geometry.dispose();
       (part.material as MeshBasicMaterial).dispose();
     }
-    group.clear();
   }
 }

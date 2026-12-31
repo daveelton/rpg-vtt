@@ -72,9 +72,8 @@ export class PlayersFeed {
       const { token } = change;
       const path = game.seenByPlayers(token, change.path);
       if (path.length > 0) {
-        const { name, color, isPlayer } = token.details;
         this.link.send({
-          kind: "moved", token: { id: token.id, details: { name, color, isPlayer } },
+          kind: "moved", token: { id: token.id, details: token.detailsForPlayers },
           path: path.map((square) => square.place), leaves: !game.playersSee(token),
         });
       }

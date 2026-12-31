@@ -1,5 +1,6 @@
 import { Html } from "../../page/Html.ts";
 import type { Region } from "../../regions/Region.ts";
+import type { Token } from "../../game/Token.ts";
 import type { Measure, RegionKind, RuleSet } from "../../regions/RuleSet.ts";
 import { ShapeIcon } from "./ShapeIcon.ts";
 
@@ -19,6 +20,8 @@ export interface RegionActions {
   /** A path or a painting is finished. */
   done(): void;
   setRing(region: Region, isRing: boolean): void;
+  /** Gives a region to the token with a number to carry, or to none. */
+  carry(region: Region, carrier: number | undefined): void;
 }
 
 /**
@@ -34,6 +37,7 @@ export class RegionsPanel {
   private readonly list = Html.make("ul");
   private readonly form = Html.make("fieldset", { hidden: true });
   private readonly full: HTMLElement;
+  private tokens: readonly Token[] = [];
   private chosen?: Region;
   private isDrawing = false;
   /** These stay as the GM left them. */
@@ -72,8 +76,15 @@ export class RegionsPanel {
     return button;
   }
 
-  /** isDrawing: the chosen one is having its path or its squares put in. */
-  show(regions: readonly Region[], chosen: Region | undefined, isDrawing: boolean): void {
+  /** Unfolds the list, and scrolls to the form. */
+  reveal(): void {
+    (this.element as HTMLDetailsElement).open = true;
+    (this.form.hidden ? this.full : this.form).scrollIntoView({ block: "nearest" });
+  }
+
+  /** tokens: those that could carry a region. isDrawing: the chosen one is having its path or its squares put in. */
+  show(regions: readonly Region[], chosen: Region | undefined, tokens: readonly Token[], isDrawing: boolean): void {
+    this.tokens = tokens;
     this.chosen = chosen;
     this.isDrawing = isDrawing;
     this.full.hidden = regions.length < this.most;
@@ -89,13 +100,15 @@ export class RegionsPanel {
     pick.className = "token";
     pick.setAttribute("aria-pressed", String(region.id === this.chosen?.id));
     pick.append(swatch, Html.make("span", { className: "name" }, region.name));
+    const carrier = this.tokens.find(({ id }) => id === region.carrier)?.details.name;
+    if (carrier) pick.append(Html.make("small", { className: "name", title: `Goes where ${carrier} goes` }, carrier));
     const move = Html.button(region.kind === "painted" ? "Repaint" : "Move", () => this.actions.move(region));
     const hide = Html.button(region.hidden ? "Show" : "Hide", () => this.actions.hide(region));
     hide.title = `${region.hidden ? "Let the players see" : "Hide from the players"}: ${region.name}`;
     const remove = Html.button("×", () => this.actions.remove(region));
     remove.title = remove.ariaLabel = `Remove ${region.name}`;
     move.className = hide.className = remove.className = "hide";
-    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, move, hide, remove);
+    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, ...(carrier ? [] : [move]), hide, remove);
   }
 
   private controls(region: Region): HTMLElement[] {
@@ -118,8 +131,16 @@ export class RegionsPanel {
       // Nothing to choose, as the rules settle it: say what it is.
       ...(shown.length === 0 && !presets ? [Html.make("div", {}, `${region.rules.inWords(region.sizeOf("length"))} long, ${region.sizeOf("width")} wide`)] : []),
       ...shown.map((measure) => this.slider(region, measure)),
+      ...(region.isCarriable && this.tokens.length > 0 ? [this.carrier(region)] : []),
       ...(others.length > 0 ? [this.advanced(region, others)] : []),
     ];
+  }
+
+  private carrier(region: Region): HTMLElement {
+    const choice = Html.make("select", {}, new Option("no one", ""), ...this.tokens.map(({ id, details }) => new Option(details.name, String(id))));
+    choice.value = String(region.carrier ?? "");
+    choice.onchange = () => this.actions.carry(region, choice.value === "" ? undefined : Number(choice.value));
+    return Html.make("label", { className: "carrier" }, "Carried by ", choice);
   }
 
   private who(region: Region): HTMLElement {
@@ -164,7 +185,8 @@ export class RegionsPanel {
   }
 
   /** The least, the most and the step. */
-  private static limits({ kind, rules: { step } }: Region, measure: Measure): [number, number, number] {
+  private static limits({ kind, carrier, rules }: Region, measure: Measure): [number, number, number] {
+    const step = carrier === undefined ? rules.step : Math.min(0.5, rules.step); // half a square is the token's own
     switch (measure) {
       case "turn": return [0, 85, 5];
       case "lift": return [0, 10, 0.5];
@@ -176,7 +198,9 @@ export class RegionsPanel {
   }
 
   private slider(region: Region, measure: Measure): HTMLElement {
-    const inWords = (value: number) => (measure === "turn" ? `${value}°` : region.rules.inWords(value));
+    const inWords = (value: number) => (measure === "turn" ? `${value}°`
+      : measure === "radius" && region.carrier !== undefined ? `${value} squares, ${region.rules.inWords(value - 0.5)} past its space`
+      : region.rules.inWords(value));
     const [min, max, step] = RegionsPanel.limits(region, measure), value = region.sizeOf(measure);
     const input = Html.make("input", { type: "range", min: String(min), max: String(max), step: String(step) });
     input.value = String(value);

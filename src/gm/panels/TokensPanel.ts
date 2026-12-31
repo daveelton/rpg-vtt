@@ -12,6 +12,7 @@ export class TokensPanel {
   private readonly name = Html.make("input", { type: "text", maxLength: 24 });
   private readonly color = Html.make("input", { type: "color" });
   private readonly player = Html.tick("Player controlled", (isPlayer) => this.edit({ isPlayer }));
+  private readonly ball = Html.tick("Looks like a ball", (isBall) => this.edit({ isBall }));
   private readonly move = Html.squares("Move", (move) => this.edit({ move }));
   private readonly run = Html.squares("Run", (run) => this.edit({ run }));
   /** How far the token went last time, for working out what is left when a move is split. */
@@ -23,9 +24,10 @@ export class TokensPanel {
   /** The folding sections each room's map tokens are in, outermost first. */
   private readonly mapSections = new Map<string, HTMLDetailsElement[]>();
 
-  /** titles: what the rooms are called. onNew: starts placing a new token. onUse: makes a token from a marker. onFold: told when map tokens are folded away or opened. */
+  /** titles: what the rooms are called. onNew: starts placing a new token. onUse: makes a token from a marker. onFold: told when map tokens are folded away or opened. onArea: gives a token an area round it. */
   constructor(
     game: Game, titles: ReadonlyMap<string, string>, onNew: () => void, markers: readonly Marker[], onUse: (marker: Marker) => void, onFold: () => void,
+    onArea: (token: Token) => void,
   ) {
     this.game = game;
     const add = Html.button("+", onNew);
@@ -38,9 +40,10 @@ export class TokensPanel {
     this.color.ariaLabel = this.color.title = "Colour";
     this.undoMove.title = "Take back this token's last move";
     this.form = Html.make("fieldset", { hidden: true },
-      Html.make("div", { className: "who" }, this.name, this.color), this.player.row,
+      Html.make("div", { className: "who" }, this.name, this.color), this.player.row, this.ball.row,
       Html.make("div", { className: "last-move" }, this.lastMove, this.undoMove),
       Html.make("details", {}, this.settings, this.move.row, this.run.row),
+      Html.button("Add an area round it", () => { if (this.editing) onArea(this.editing); }),
       Html.button("Remove token", () => { if (this.editing) this.game.remove(this.editing); }));
     // The button lies over the heading, not in it, so that clicking it doesn't fold the list away.
     const tokens = Html.make("details", { open: true }, Html.make("summary", {}, "Tokens"), this.list, this.form);
@@ -62,10 +65,11 @@ export class TokensPanel {
     this.editing = token;
     this.form.hidden = !token;
     if (token) {
-      const { name, color, isPlayer, move, run } = token.details;
+      const { name, color, isPlayer, isBall = false, move, run } = token.details;
       this.name.value = name;
       this.color.value = color;
       this.player.input.checked = isPlayer;
+      this.ball.input.checked = isBall;
       this.move.input.value = move === undefined ? "" : String(move);
       this.run.input.value = run === undefined ? "" : String(run);
       if (isNew) this.name.select();

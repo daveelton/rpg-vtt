@@ -21,6 +21,8 @@ export class VolumeShading {
     /** Where in the picture each region's pieces begin, and how many it has. */
     regionPieces: { value: Array.from({ length: VolumeShading.MOST }, () => new Vector2()) },
     regionColor: { value: Array.from({ length: VolumeShading.MOST }, () => new Color()) },
+    /** The number of the token that carries each, or 0. */
+    regionCarrier: { value: Array.from({ length: VolumeShading.MOST }, () => 0) },
   };
 
   private static readonly PLACE = /* glsl */ `
@@ -97,12 +99,12 @@ export class VolumeShading {
   }
 
   /** The first MOST of them. */
-  set(regions: readonly { volume: Volume; color: string }[]): void {
+  set(regions: readonly { volume: Volume; color: string; carrier?: number }[]): void {
     let next = 0;
     const most = this.numbers.length / 4;
     const write = (at: number, ...numbers: number[]) => this.numbers.set(numbers, at * 4);
     const shown = regions.slice(0, VolumeShading.MOST);
-    shown.forEach(({ volume: { pieces }, color }, i) => {
+    shown.forEach(({ volume: { pieces }, color, carrier = 0 }, i) => {
       const start = next;
       next += pieces.length * 3;
       let count = 0;
@@ -115,6 +117,7 @@ export class VolumeShading {
       }
       this.uniforms.regionPieces.value[i].set(start, count);
       this.uniforms.regionColor.value[i].set(color);
+      this.uniforms.regionCarrier.value[i] = carrier;
     });
     this.uniforms.regionCount.value = shown.length;
     this.picture.needsUpdate = true;
@@ -130,17 +133,23 @@ export class VolumeShading {
     throw new Error("There is no way to shade this shape");
   }
 
-  /** Makes a token's paint show how much of it is inside, with a bright line where the shell cuts it. */
-  mark(paint: Material): void {
+  /**
+   * Makes a token's paint show how much of it is inside, with a bright line where the shell cuts it.
+   * token: its number. A region that it carries leaves it plain, as it is always in the middle of that.
+   */
+  mark(paint: Material, token: number): void {
     paint.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, this.uniforms);
+      Object.assign(shader.uniforms, this.uniforms, { regionToken: { value: token } });
       shader.vertexShader = shader.vertexShader
         .replace("#include <common>", `#include <common>${VolumeShading.PLACE}`)
         .replace("#include <begin_vertex>", `#include <begin_vertex>${VolumeShading.FIND_PLACE}`);
       shader.fragmentShader = shader.fragmentShader
-        .replace("#include <common>", `#include <common>${VolumeShading.OUTSIDE}`)
+        .replace("#include <common>", `#include <common>${VolumeShading.OUTSIDE}
+          uniform float regionCarrier[${VolumeShading.MOST}];
+          uniform float regionToken;`)
         .replace("#include <opaque_fragment>", /* glsl */ `#include <opaque_fragment>
           for (int i = 0; i < regionCount; i++) {
+            if (abs(regionCarrier[i] - regionToken) < 0.5) continue;
             float outside = regionOutside(i, regionPlace);
             if (outside < 0.0) gl_FragColor.rgb = mix(gl_FragColor.rgb, regionColor[i] * 1.3 + 0.1, 0.65);
             gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 1.0, 0.75), regionLine(outside, 0.035));

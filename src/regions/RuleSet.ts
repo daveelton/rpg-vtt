@@ -35,15 +35,19 @@ export class RuleSet {
   readonly step: number;
   /** What a square stands for, if its rules are written in feet. */
   private readonly feet?: number;
+  /** The radius, from its middle, that an area carried by a token starts with: round a figure, and round a ball. */
+  readonly around: { readonly figure: number; readonly ball: number };
 
   private constructor(
-    name: RuleSetName, title: string, order: readonly RegionKind[], step: number, templates: Record<RegionKind, Template>, feet?: number,
+    name: RuleSetName, title: string, order: readonly RegionKind[], step: number, templates: Record<RegionKind, Template>,
+    around: { figure: number; ball: number }, feet?: number,
   ) {
     this.name = name;
     this.title = title;
     this.order = order;
     this.step = step;
     this.templates = templates;
+    this.around = around;
     this.feet = feet;
   }
 
@@ -64,7 +68,8 @@ export class RuleSet {
       wall: { label: "Wall", sizes: { width: 0.2, up: 4, radius: 2 }, main: ["radius", "up"] },
       line: { label: "Line", sizes: { length: 12, width: 1, up: 1 }, main: ["length"] },
       painted: { label: "Paint", noun: "Shape", sizes: { up: 4 }, main: ["up"] },
-    }, 5),
+      // An area is measured from the edge of a creature's space, half a square out: 10 ft from a figure, and 5 ft from a flaming sphere.
+    }, { figure: 2.5, ball: 1.5 }, 5),
     // The printed templates: round ones 2, 4 and 6 across, one cone and one stream. The rest have no usual size.
     new RuleSet("swade", "Savage Worlds (SWADE)", ["sphere", "cone", "line", "wall", "painted", "cylinder", "cube"], 0.5, {
       sphere: {
@@ -77,7 +82,7 @@ export class RuleSet {
       painted: { label: "Paint", noun: "Shape", sizes: { up: 1 }, main: ["up"] },
       cylinder: { label: "Cylinder", sizes: { radius: 2, up: 2 }, main: ["radius", "up", "down"] },
       cube: { label: "Cube", sizes: { side: 2 }, main: ["side"] },
-    }),
+    }, { figure: 2, ball: 1 }),
     new RuleSet("other", "Other", ["sphere", "cone", "cube", "cylinder", "line", "wall", "painted"], 0.5, {
       sphere: { label: "Sphere", sizes: { radius: 2 }, main: ["radius", "lift"] },
       cone: { label: "Cone", sizes: { length: 4, width: 3, lift: 0.5 }, main: ["length", "width", "lift"], end: "arc" },
@@ -86,7 +91,7 @@ export class RuleSet {
       line: { label: "Line", sizes: { length: 6, width: 1, up: 1 }, main: ["length", "width", "up", "lift"] },
       wall: { label: "Wall", sizes: { width: 0.5, up: 2, radius: 2 }, main: ["radius", "width", "up", "down"] },
       painted: { label: "Paint", noun: "Shape", sizes: { up: 2 }, main: ["up", "down"] },
-    }),
+    }, { figure: 2, ball: 1.5 }),
   ];
 
   static named(name: string | null | undefined): RuleSet {

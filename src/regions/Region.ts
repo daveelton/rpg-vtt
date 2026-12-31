@@ -27,6 +27,8 @@ export interface RegionCopy {
   sizes: Sizes;
   isRing: boolean;
   hidden?: boolean;
+  /** The number of the token that carries it. */
+  carrier?: number;
   /** The square it is held at, and where in it. */
   anchor?: { square: Place; x: number; y: number };
   aim?: Place;
@@ -53,6 +55,8 @@ export class Region {
   isRing = false;
   /** Kept from the players, wherever it is. */
   hidden = false;
+  /** The number of the token that carries it. It is then held to the middle of that token's square. */
+  carrier?: number;
   where: Whereabouts = { path: [], isClosed: false, squares: new Set() };
   private readonly squareSize: number;
 
@@ -74,22 +78,22 @@ export class Region {
 
   /** Another just like it, to be changed without changing this one. */
   clone(): Region {
-    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, where } = this;
-    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, where });
+    const { kind, rules, name, color, squareSize, id, sizes, isRing, hidden, carrier, where } = this;
+    return Object.assign(new Region(kind, rules, name, color, squareSize, id), { sizes: { ...sizes }, isRing, hidden, carrier, where });
   }
 
   copy(): RegionCopy {
-    const { id, kind, rules, name, color, sizes, isRing, hidden, where: { anchor, aim, path, isClosed, squares } } = this;
+    const { id, kind, rules, name, color, sizes, isRing, hidden, carrier, where: { anchor, aim, path, isClosed, squares } } = this;
     return {
-      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden,
+      id, kind, rules: rules.name, name, color, sizes: { ...sizes }, isRing, hidden, carrier,
       anchor: anchor && { square: anchor.square.place, x: anchor.foot.x, y: anchor.foot.y },
       aim: aim?.toArray(), path: path.map((point) => point.toArray()), isClosed, squares: [...squares].map((square) => square.place),
     };
   }
 
-  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
+  static from({ id, kind, rules, name, color, sizes, isRing, hidden = false, carrier, anchor, aim, path, isClosed, squares }: RegionCopy, map: SquareMap): Region {
     return Object.assign(new Region(kind, RuleSet.named(rules), name, color, map.squareSize, id), {
-      sizes: { ...sizes }, isRing, hidden,
+      sizes: { ...sizes }, isRing, hidden, carrier,
       where: {
         anchor: anchor && Anchor.at(map.nearest(anchor.square), anchor.x, anchor.y), aim: aim && new Vector3(...aim),
         path: path.map((point) => new Vector3(...point)), isClosed, squares: new Set(squares.map((place) => map.nearest(place))),
@@ -103,6 +107,7 @@ export class Region {
     return Number.isInteger(copy?.id) && Object.hasOwn(Region.MEASURES, copy!.kind) && typeof copy!.name === "string" && typeof copy!.color === "string"
       && typeof copy!.sizes === "object" && copy!.sizes !== null && Object.values(copy!.sizes).every(Number.isFinite)
       && (copy!.anchor === undefined || (isPlace(copy!.anchor?.square) && Number.isFinite(copy!.anchor.x) && Number.isFinite(copy!.anchor.y)))
+      && (copy!.carrier === undefined || Number.isInteger(copy!.carrier))
       && (copy!.aim === undefined || isPlace(copy!.aim))
       && [copy!.path, copy!.squares].every((places) => Array.isArray(places) && places.every(isPlace));
   }
@@ -152,10 +157,20 @@ export class Region {
     this.where = { ...this.where, aim: to.add(foot) };
   }
 
+  /** Whether a token can carry it: only a shape that is all round one place. */
+  get isCarriable(): boolean {
+    return this.placing === "spot";
+  }
+
+  /** Takes it to the middle of a square, or to the place in it given, as a token that carries it stands or passes there. */
+  carryTo(square: Square, { x, y } = square.centre): void {
+    this.where = { ...this.where, anchor: Anchor.at(square, x, y) };
+  }
+
   /** After a change of size, moves it if it has stopped fitting the squares where it is. */
   refit(): void {
     const { anchor } = this.where;
-    if (anchor) this.moveTo(anchor.square, anchor.foot);
+    if (anchor && this.carrier === undefined) this.moveTo(anchor.square, anchor.foot);
   }
 
   /** Of a wall that follows a path, in squares. */
@@ -177,9 +192,10 @@ export class Region {
     return pieces.length > 0 ? new Volume(pieces) : undefined;
   }
 
-  /** Whether it crosses a square. A square painted always counts. */
-  reaches(square: Square): boolean {
-    return this.where.squares.has(square) || (this.volume?.crosses(square) ?? false);
+  /** Those of some squares that it crosses. A square painted always counts. */
+  reachedOf(squares: readonly Square[]): Square[] {
+    const { volume, where } = this;
+    return squares.filter((square) => where.squares.has(square) || volume?.crosses(square));
   }
 
   /** Whether every place that it is held by is on one of these squares, or at a corner of one. */
@@ -199,7 +215,7 @@ export class Region {
    */
   seenOn(squares: readonly Square[]): Region | undefined {
     if (this.isHeldOn(squares)) return this;
-    const reached = squares.filter((square) => this.reaches(square));
+    const reached = this.reachedOf(squares);
     if (reached.length === 0) return undefined;
     const part = new Region("painted", this.rules, "", this.color, this.squareSize, this.id);
     part.sizes = this.kind === "painted" ? { ...this.sizes } : { up: 0.05 };

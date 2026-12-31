@@ -2,6 +2,7 @@ import type { Vector3 } from "three";
 import { RegionsView } from "../board/RegionsView.ts";
 import { VolumeShading } from "../board/VolumeShading.ts";
 import type { Game } from "../game/Game.ts";
+import type { Token } from "../game/Token.ts";
 import { Anchor } from "../regions/Anchor.ts";
 import type { Region } from "../regions/Region.ts";
 import type { RegionKind } from "../regions/RuleSet.ts";
@@ -60,6 +61,7 @@ export class RegionTool {
       changing: () => this.draw(),
       changed: () => this.keep(),
       done: () => this.finish(),
+      carry: (region, carrier) => this.carry(region, carrier),
       setRing: (region, isRing) => this.setRing(region, isRing),
     }, VolumeShading.MOST);
     this.followSettings();
@@ -129,10 +131,35 @@ export class RegionTool {
   private start(kind: RegionKind): void {
     this.letGo();
     const { regions } = this.game;
-    if (regions.length >= VolumeShading.MOST) return;
+    if (this.isFull) return;
     const rules = this.settings.ruleSet, { label, noun = label } = rules.templates[kind];
     const color = RegionTool.COLORS.find((c) => !regions.some((region) => region.color === c)) ?? RegionTool.COLORS[regions.length % RegionTool.COLORS.length];
     this.begin(this.game.newRegion(kind, rules, noun, color), true);
+  }
+
+  /** Whether there are as many regions as can be drawn. */
+  private get isFull(): boolean {
+    return this.game.regions.length >= VolumeShading.MOST;
+  }
+
+  /** Gives a token an area round it, which goes where it goes. */
+  surround(token: Token): void {
+    this.letGo();
+    if (!this.isFull) {
+      const rules = this.settings.ruleSet, region = this.game.newRegion("sphere", rules, "Area", token.details.color);
+      region.sizes.radius = rules.around[token.details.isBall ? "ball" : "figure"];
+      region.carrier = token.id;
+      this.working = region;
+      this.keep();
+    }
+    this.panel.reveal();
+  }
+
+  /** Gives the region being worked on to a token to carry, or leaves it where it is. */
+  private carry(region: Region, carrier: number | undefined): void {
+    region.carrier = carrier;
+    if (this.inHand && carrier !== undefined) this.putDown();
+    else this.keep();
   }
 
   /** Puts a region on the board from nothing. */
@@ -157,6 +184,7 @@ export class RegionTool {
   private setRing(region: Region, isRing: boolean): void {
     if (region.isRing === isRing) return;
     region.isRing = isRing;
+    region.carrier = undefined;
     region.where = { path: [], isClosed: false, squares: new Set() };
     this.begin(region, this.inHand?.isNew ?? false);
   }
@@ -275,7 +303,7 @@ export class RegionTool {
   }
 
   private show(): void {
-    this.panel.show(this.regions, this.working, this.inHand?.step === "path" || this.isPainting);
+    this.panel.show(this.regions, this.working, this.game.tokens, this.inHand?.step === "path" || this.isPainting);
     this.draw();
   }
 

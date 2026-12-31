@@ -82,7 +82,10 @@ export class PlayersWindow {
       this.board.show(place);
       const regions = new RegionsView();
       this.regions = regions;
-      this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS, (paint) => regions.shading.mark(paint));
+      this.tokens = new TokensView(game, this.board, PlayersWindow.LABELS, (paint, { id }) => regions.shading.mark(paint, id));
+      const { tokens } = this;
+      regions.whereIs = (id) => tokens.glidingAt(id);
+      tokens.onStep = () => regions.draw();
       this.tokens.onStill = ({ id }) => this.goneFromSight(id);
       this.doors = new DoorsView(game, place.doors, this.board);
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.doors.group, regions.group);
@@ -104,7 +107,9 @@ export class PlayersWindow {
   private goneFromSight(id: number): void {
     if (!this.leaving.delete(id)) return;
     const token = this.game?.tokens.find((t) => t.id === id);
-    if (token) this.game!.drop(token);
+    if (!token) return;
+    this.game!.drop(token);
+    this.refresh(); // what it carried goes with it
   }
 
   private lookAs(pose: BoardPose, smoothly: boolean): void {

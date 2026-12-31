@@ -162,13 +162,22 @@ export class Game {
   remove(token: Token): void {
     const place = this.inPlay.indexOf(token);
     if (place < 0) return;
-    this.done.push({ what: "remove", undo: () => this.put(token, place) });
-    this.take(token);
+    const carried = this.carriedBy(token).map((region) => ({ region, at: this.laid.indexOf(region) }));
+    this.done.push({ what: "remove", undo: () => {
+      this.put(token, place);
+      for (const { region, at } of carried) this.lay(region, at);
+    } });
+    this.takeWithCarried(token);
   }
 
   private put(token: Token, place: number): void {
     this.inPlay.splice(place, 0, token);
     this.tell({ kind: "added", token });
+  }
+
+  private takeWithCarried(token: Token): void {
+    for (const region of this.carriedBy(token)) this.lift(region);
+    this.take(token);
   }
 
   private take(token: Token): void {
@@ -206,6 +215,7 @@ export class Game {
 
   private follow(token: Token, path: readonly Square[]): void {
     token.square = path.at(-1)!;
+    for (const region of this.carriedBy(token)) region.carryTo(token.square);
     this.tell({ kind: "moved", token, path });
   }
 
@@ -219,6 +229,11 @@ export class Game {
   /** Makes a region that isn't on the board yet, with the first name that is free. */
   newRegion(kind: RegionKind, rules: RuleSet, name: string, color: string): Region {
     return new Region(kind, rules, Game.firstFree(name, this.laid), color, this.squares.squareSize, ++this.lastRegionId);
+  }
+
+  /** The regions that go where a token goes, and leave the board with it. */
+  carriedBy({ id }: Token): Region[] {
+    return this.laid.filter(({ carrier }) => carrier === id);
   }
 
   /** Puts a region on the board, in place of the one with its number if there is one. */
@@ -238,7 +253,8 @@ export class Game {
   }
 
   private lay(region: Region, place = this.laid.length): void {
-    const known = this.laid.findIndex(({ id }) => id === region.id);
+    const known = this.laid.findIndex(({ id }) => id === region.id), carrier = this.inPlay.find(({ id }) => id === region.carrier);
+    if (carrier) region.carryTo(carrier.square); // it may have moved since
     this.laid.splice(known < 0 ? place : known, known < 0 ? 0 : 1, region);
     this.tell({ kind: "regions" });
   }
@@ -298,8 +314,15 @@ export class Game {
     return [...this.squares.squares, ...this.squares.leftOut].filter(({ rooms }) => this.playersSeeAny(rooms));
   }
 
-  /** What the players may know of a region: all of it, the part in rooms they can see, or nothing. */
+  /**
+   * What the players may know of a region: all of it, the part in rooms they can see, or nothing.
+   * One that a token carries is seen only when the token is, or it would give the token away.
+   */
   seenOfRegion(region: Region, squaresSeen = this.squaresSeen): Region | undefined {
+    if (region.carrier !== undefined) {
+      const carrier = this.inPlay.find(({ id }) => id === region.carrier);
+      return !region.hidden && carrier && this.playersSee(carrier) ? region : undefined;
+    }
     return region.hidden ? undefined : region.seenOn(squaresSeen);
   }
 
@@ -351,10 +374,7 @@ export class Game {
     const shown = [...this.roomViews.keys()].filter((name) => this.isRoomShown(name));
     return {
       rules, usualRanges,
-      tokens: this.inPlay.filter((token) => this.playersSee(token)).map(({ id, details, square }) => {
-        const { name, color, isPlayer, move, run } = details;
-        return { id, details: isPlayer ? { name, color, isPlayer, move, run } : { name, color, isPlayer }, at: square.place };
-      }),
+      tokens: this.inPlay.filter((token) => this.playersSee(token)).map(({ id, detailsForPlayers, square }) => ({ id, details: detailsForPlayers, at: square.place })),
       hardGround: [...this.hard].filter(({ rooms }) => this.playersSeeAny(rooms)).map((square) => square.place),
       openDoors: [...this.open].filter(({ rooms }) => this.playersSeeAny(rooms)).map(({ id }) => id),
       regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "" })), // a name may say too much
@@ -364,7 +384,7 @@ export class Game {
 
   /**
    * Makes this game the same as a copy, telling the watchers of each difference.
-   * keep: tokens to leave alone, though the copy doesn't have them.
+   * keep: tokens to leave alone, with what they carry, though the copy doesn't have them.
    * Gives the tokens whose square is no longer there, now on the nearest one.
    */
   match(copy: GameCopy, keep: ReadonlySet<number> = new Set()): Token[] {
@@ -394,10 +414,13 @@ export class Game {
       this.put(token, Math.min(place, this.inPlay.length));
     });
     // Those that are the same are kept, as finding their squares again takes time.
-    this.laid.splice(0, Infinity, ...(copy.regions ?? []).map((region) => {
+    const regions = (copy.regions ?? []).map((region) => {
       const known = this.laid.find(({ id }) => id === region.id);
       return known && JSON.stringify(known.copy()) === JSON.stringify(region) ? known : Region.from(region, this.squares);
-    }));
+    });
+    const kept = this.laid.filter(({ id, carrier }) => carrier !== undefined && keep.has(carrier) && !regions.some((region) => region.id === id));
+    this.laid.splice(0, Infinity, ...regions, ...kept);
+    for (const token of this.inPlay) for (const region of this.carriedBy(token)) region.carryTo(token.square);
     this.lastRegionId = Math.max(this.lastRegionId, ...this.laid.map(({ id }) => id));
     for (const kind of ["rules", "ground", "visibility", "doors", "regions"] as const) this.tell({ kind });
     return displaced;
@@ -413,7 +436,7 @@ export class Game {
 
   /** Takes a token off the board without a way back. */
   drop(token: Token): void {
-    if (this.inPlay.includes(token)) this.take(token);
+    if (this.inPlay.includes(token)) this.takeWithCarried(token);
   }
 
   /** Makes what has been done so far the starting point, with nothing before it to take back. */

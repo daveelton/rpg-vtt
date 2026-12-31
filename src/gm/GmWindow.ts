@@ -128,7 +128,9 @@ export class GmWindow {
       this.squares.rebuild(false);
       this.regions = new RegionTool(this.settings, game, () => place.squares.squares.filter(this.isSquareShown), () => this.asPlayers.checked,
         () => { this.placing = this.marking.checked = false; this.pickUp(undefined); }, () => this.describe());
-      this.tokens = new TokensView(game, this.board, undefined, (paint) => this.regions!.view.shading.mark(paint));
+      this.tokens = new TokensView(game, this.board, undefined, (paint, { id }) => this.regions!.view.shading.mark(paint, id));
+      this.regions.view.whereIs = (id) => this.tokens!.glidingAt(id);
+      this.tokens.onStep = () => this.regions!.view.draw();
       this.doors = new DoorsView(game, place.doors, this.board);
       this.markersView = new MarkersView(markers, this.board);
       this.outlines = new OutlinesView(place);
@@ -149,7 +151,7 @@ export class GmWindow {
         const names = displaced.map(({ details }) => details.name).join(", ");
         this.gamePanel.tell(`The map has changed since this was saved. Moved to the nearest square: ${names}.`);
       }
-      this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh());
+      this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh(), (token) => this.regions!.surround(token));
       const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
       this.roomsPanel = new RoomsPanel(game, place.titles);
       this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element, rules.element, this.gamePanel.element, new SettingsPanel(this.settings).element);
@@ -362,7 +364,7 @@ export class GmWindow {
     if (change.kind === "moved") this.lastMover = change.token;
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
-    if (change.kind === "regions") this.regions!.followGame();
+    if (change.kind === "regions" || "token" in change) this.regions!.followGame(); // which a token may carry
     if (change.kind === "visibility") this.roomsPanel!.refresh();
     if (!["ground", "doors", "regions"].includes(change.kind)) this.tokensPanel!.refresh();
     this.refresh();
