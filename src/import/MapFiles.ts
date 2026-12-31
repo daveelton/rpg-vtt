@@ -64,6 +64,11 @@ export class MapFiles {
     return file.replace(/\.(zip|glb|json|json\.gz)$/i, "").replace(/[-_]+/g, " ").trim().replace(/^./, (c) => c.toUpperCase());
   }
 
+  /** What to call the folder that this map is kept in. */
+  get folderName(): string {
+    return this.info.scene.normalize("NFD").replace(/[\u0300-\u036f']/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "map";
+  }
+
   /** Without what computers add by themselves, and without a folder that everything is in. */
   private static tidied(files: FileSet): Map<string, Uint8Array> {
     const wanted = [...files].map(([path, data]) => [path.replaceAll("\\", "/"), data] as const)

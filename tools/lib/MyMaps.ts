@@ -18,13 +18,6 @@ export class MyMaps {
   private static readonly PART = /^(scene\.json|markers\.json|rooms\/[^/\\]+\.(glb|json))$/;
   private static readonly BUNDLED = resolve(import.meta.dirname, "../../scenes/maps.json");
 
-  /** A folder name made from a map's title. */
-  static nameFor(title: string): string {
-    const name = title.normalize("NFD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    if (!name) throw new Error(`"${title}" can't be made into a folder name. Give it a --name.`);
-    return name;
-  }
-
   static list(folder = MyMaps.FOLDER): MapChoice[] {
     if (!existsSync(folder)) return [];
     return readdirSync(folder).filter((name) => !name.startsWith(".") && existsSync(resolve(folder, name, "scene.json"))).map((name) => {
@@ -34,7 +27,7 @@ export class MyMaps {
       } catch {
         // Listed all the same, so that opening it says what is wrong.
       }
-      return { title, folder: `my-maps/${name}` };
+      return { title, folder: `my-maps/${name}`, version: Math.round(statSync(resolve(folder, name, "scene.json")).mtimeMs) };
     });
   }
 

@@ -60,7 +60,7 @@ export class PlayersWindow {
 
   private async openBoard(message: Extract<ToPlayers, { kind: "board" }>): Promise<void> {
     const turn = ++this.opening;
-    const key = MapList.key(message.map);
+    const key = `${MapList.key(message.map)} ${message.map.version ?? ""}`; // a map that was replaced is loaded again
     if (key !== this.mapKey) {
       this.game = undefined;
       this.say("Setting the scene…");

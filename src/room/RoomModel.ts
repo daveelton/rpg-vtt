@@ -1,4 +1,4 @@
-import { Box3, Matrix4, Vector3, type Object3D } from "three";
+import { Box3, Matrix4, Vector3, type Mesh, type Object3D } from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { SquareFinder } from "../squares/SquareFinder.ts";
 import type { SquareMap } from "../squares/SquareMap.ts";
@@ -36,6 +36,8 @@ export class RoomModel {
     const axes = model.getObjectByName("room");
     if (!axes) throw new Error(`${info.room}: the model has no "room" node`);
     this.axes = axes;
+    // The names in the file. three.js changes some, so as not to have two the same among the pieces of parts.
+    for (const part of axes.children) part.name = part.userData.name ?? part.name;
     for (const name of hide) this.part(name).removeFromParent();
     for (const door of info.doors) this.leaves.set(door.joint, this.extentOf(door.part));
     model.position.set(placement.x, placement.z, -placement.y); // models are Y up
@@ -86,8 +88,27 @@ export class RoomModel {
     return this.axes.children.map(({ name, userData }) => ({ name, material: userData.material ?? "", extent: this.extentOf(name) }));
   }
 
+  /** Whether a part is a solid with an inside, and not a sheet or a shell with a side missing. */
+  isSolid(name: string): boolean {
+    const [a, b, c, total] = [new Vector3(), new Vector3(), new Vector3(), new Vector3()];
+    let area = 0, volume = 0;
+    this.part(name).traverse((node) => {
+      if (!(node as Mesh).isMesh) return;
+      const { geometry, matrixWorld } = node as Mesh, position = geometry.getAttribute("position"), index = geometry.getIndex();
+      for (let i = 0; i + 2 < (index ? index.count : position.count); i += 3) {
+        [a, b, c].forEach((corner, k) => corner.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrixWorld));
+        volume += a.dot(b.clone().cross(c)) / 6;
+        const face = b.clone().sub(a).cross(c.clone().sub(a)).multiplyScalar(0.5);
+        area += face.length();
+        total.add(face);
+      }
+    });
+    // The faces of a closed solid point every way equally. A sheet with two sides does too, but holds nothing.
+    return area === 0 || (total.length() < 0.02 * area && Math.abs(volume) > 0.001 * area);
+  }
+
   private part(name: string): Object3D {
-    const node = this.axes.getObjectByName(name);
+    const node = this.axes.children.find((part) => part.name === name);
     if (!node) throw new Error(`${this.info.room}: no part called ${name}`);
     return node;
   }

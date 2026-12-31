@@ -7,7 +7,8 @@ import type { MapFiles } from "../import/MapFiles.ts";
 
 /** Everything the checks have to say about a map, as text for a person or a Claude session to read. */
 export class MapReport {
-  private readonly sections: { title: string; intro: string; findings: Finding[] }[] = [];
+  readonly sections: { title: string; intro: string; findings: Finding[] }[] = [];
+  static readonly HEADINGS = { fix: "Put right", ask: "Is this what you meant?", fine: "Fine as it is" } as const;
   /** The map as the app would load it, if its rooms could all be placed. */
   scene?: SceneModel;
 
@@ -62,7 +63,7 @@ export class MapReport {
     return this.scene !== undefined && SquareMap.groups(this.scene.squares.squares).filter((piece) => piece.length >= 8).length === 1;
   }
 
-  private count(level: Finding["level"]): number {
+  count(level: Finding["level"]): number {
     return this.sections.flatMap(({ findings }) => findings).filter((finding) => finding.level === level).length;
   }
 
@@ -73,9 +74,9 @@ export class MapReport {
     for (const { title, intro, findings } of this.sections) {
       lines.push(`## ${title}`, "");
       if (intro) lines.push(intro, "");
-      for (const [level, heading] of [["fix", "Put right"], ["ask", "Is this what you meant?"], ["fine", "Fine as it is"]] as const) {
+      for (const level of ["fix", "ask", "fine"] as const) {
         const some = findings.filter((finding) => finding.level === level);
-        if (some.length > 0) lines.push(`**${heading}**`, "", ...some.map(({ text }) => `- ${text}`), "");
+        if (some.length > 0) lines.push(`**${MapReport.HEADINGS[level]}**`, "", ...some.map(({ text }) => `- ${text}`), "");
       }
       if (findings.length === 0) lines.push("Nothing to report.", "");
     }

@@ -5,6 +5,8 @@ import { MapList, type MapChoice } from "../scene/MapList.ts";
 import type { Marker } from "../scene/Marker.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { BoardView, type BoardPose } from "../board/BoardView.ts";
+import { AddMap } from "./AddMap.ts";
+import { Html } from "../page/Html.ts";
 import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { RulesPanel } from "./panels/RulesPanel.ts";
@@ -27,6 +29,8 @@ export class GmWindow {
   private readonly challenges = new ChallengesView();
   private readonly status = document.querySelector<HTMLOutputElement>("#status")!;
   private readonly mapChoice = document.querySelector<HTMLSelectElement>("#map")!;
+  /** Only for the user's own maps. */
+  private readonly removeButton = document.querySelector<HTMLElement>("#remove")!;
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
   private readonly showChallenges = document.querySelector<HTMLInputElement>("#show-challenges")!;
   private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
@@ -56,10 +60,37 @@ export class GmWindow {
   async start(): Promise<void> {
     document.body.prepend(this.board.canvas);
     this.listen();
-    this.maps = await MapList.fetch();
-    this.mapChoice.append(...this.maps.map((map) => new Option(map.title)));
+    await this.listMaps();
+    const adding = new AddMap({ maps: () => this.maps, added: (folder) => void this.openAdded(folder), openGame: (text) => this.openFile(text) });
+    document.querySelector("#add")!.addEventListener("click", () => adding.choose());
+    this.removeButton.append(Html.askingTwice("Remove this map", "Remove it and its game?", () => void this.removeMap()));
     this.mapChoice.addEventListener("change", () => void this.open(this.maps[this.mapChoice.selectedIndex]));
     await this.open(SavedGames.lastMap(this.maps));
+  }
+
+  private async listMaps(): Promise<void> {
+    this.maps = await MapList.fetch();
+    this.mapChoice.replaceChildren(...this.maps.map((map) => new Option(map.title)));
+  }
+
+  /** Opens a map just added. If it took the place of another, the game goes on with it. */
+  private async openAdded(folder: string): Promise<void> {
+    await this.listMaps();
+    await this.open(this.maps.find((map) => map.folder === folder)!);
+  }
+
+  private async removeMap(): Promise<void> {
+    const map = this.map!;
+    try {
+      await MapList.remove(map);
+    } catch (error) {
+      this.status.textContent = `Couldn’t remove it: ${(error as Error).message}`;
+      return;
+    }
+    this.map = undefined; // so that its game isn't kept again on the way out
+    SavedGames.forget(map);
+    await this.listMaps();
+    await this.open(this.maps[0]);
   }
 
   /** Opens a map with the game given, or the one kept for it, or a new one. */
@@ -68,6 +99,7 @@ export class GmWindow {
     this.map = undefined;
     this.mapChoice.selectedIndex = this.maps.indexOf(map);
     this.mapChoice.disabled = true;
+    this.removeButton.hidden = true;
     this.pickUp(undefined);
     this.status.textContent = "Loading…";
     try {
@@ -108,6 +140,7 @@ export class GmWindow {
       this.describe();
       this.players.open(map, game);
       this.map = map;
+      this.removeButton.hidden = !MapList.isOwn(map);
       this.saveSoon();
     } catch (error) {
       this.status.textContent = `Something went wrong: ${(error as Error).message}`;

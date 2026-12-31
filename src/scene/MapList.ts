@@ -2,13 +2,32 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import type { Marker } from "./Marker.ts";
 import { SceneModel } from "./SceneModel.ts";
 
-/** One line of maps.json: a scene's folder, and which of its rooms to use if not all. */
-export interface MapChoice { title: string; folder: string; rooms?: string[] }
+/** One line of maps.json: a scene's folder, and which of its rooms to use if not all. version: changes when one of the user's own is replaced. */
+export interface MapChoice { title: string; folder: string; rooms?: string[]; version?: number }
 
 /** The maps there are, and how to open one from the web server. */
 export class MapList {
   static async fetch(): Promise<MapChoice[]> {
     return (await fetch("/maps.json")).json();
+  }
+
+  /** Whether a map is the user's own, so that it can be removed. */
+  static isOwn({ folder }: MapChoice): boolean {
+    return folder.startsWith("my-maps/");
+  }
+
+  /** Adds a map to the user's own, in place of any of the same name. files: a zip of them. */
+  static add(name: string, files: Uint8Array<ArrayBuffer>): Promise<void> {
+    return MapList.change(`my-maps/${name}`, { method: "PUT", body: files });
+  }
+
+  static remove({ folder }: MapChoice): Promise<void> {
+    return MapList.change(folder, { method: "DELETE" });
+  }
+
+  private static async change(folder: string, how: RequestInit): Promise<void> {
+    const answer = await fetch(`/${folder}`, how);
+    if (!answer.ok) throw new Error(await answer.text() || "the server turned it down");
   }
 
   /** onRoom: told which room is being loaded, in time for the page to show it. */

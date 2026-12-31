@@ -23,6 +23,7 @@ export class RoomChecker {
       checker.checkGrid();
       checker.checkPieces();
       checker.checkStandIns();
+      checker.checkSolids();
       checker.checkDoors();
       checker.checkHardWays();
       checker.checkLostSquares();
@@ -142,6 +143,14 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
       if (extent.max.z < this.mainLevel - 0.3 && size.z > 1.5 && size.x * size.y > 20 && this.isBuried(extent)) {
         this.fix(`The part "${name}" is a solid mass ${size.z.toFixed(1)} m deep under the floor. If it stands in for the rooms below, leave it out, or name it under "hide" in the scene.`);
       }
+    }
+  }
+
+  /** Walls that are only sheets, which figures would walk through. */
+  private checkSolids(): void {
+    const sheets = this.room.parts.filter(({ name, extent }) => extent.max.z - extent.min.z > 1 && !this.room.isSolid(name));
+    if (sheets.length > 0) {
+      this.ask(`${sheets.length === 1 ? "This part isn't a closed solid" : "These parts aren't closed solids"}: ${RoomChecker.list(sheets.map(({ name }) => name))}. A wall that is only a sheet stops nobody. Give anything that figures shouldn't walk through a thickness, and close it on every side.`);
     }
   }
 

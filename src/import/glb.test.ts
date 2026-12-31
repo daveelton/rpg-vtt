@@ -71,7 +71,7 @@ test("an ordinary GLB becomes a room, with its doors", async () => {
   assert.deepEqual([hatch.kind, hatch.axis, hatch.limits], ["slide", [1, 0, 0], [0, 1]]);
   const [model] = (await map.models()).values();
   assert.equal(model.squares.squares.length, 16);
-  assert.ok(model.parts.some(({ name }) => name === "wall_1") && model.parts.some(({ name }) => name === "wall2" || name === "wall_2"));
+  assert.ok(model.parts.some(({ name }) => name === "wall 1") && model.parts.some(({ name }) => name === "wall.2"));
   model.openDoor("door_left_swing");
 });
 
@@ -89,6 +89,12 @@ test("a zip of GLBs is placed, checked and packed for the app", async () => {
   const again = MapFiles.fromFile("kept.zip", MapFiles.zip(map.converted()));
   assert.deepEqual([again.info.scene, [...again.rooms.keys()]], ["Two halls", ["south", "north"]]);
   assert.deepEqual(again.rooms.get("south")!.info, map.rooms.get("south")!.info);
+});
+
+test("a wall that is only a sheet is asked about", async () => {
+  const sheet = room("back").box("screen", [2, 2.5, 0], [0, 1.25, 0]);
+  const report = await MapReport.of(MapFiles.fromFile("hall.glb", sheet.file));
+  assert.match(report.toString(), /This part isn't a closed solid: screen\./);
 });
 
 test("what can't be read is turned away in plain words", () => {

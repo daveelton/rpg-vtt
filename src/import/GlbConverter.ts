@@ -28,8 +28,8 @@ interface Part { name: string; mesh: number; matrix: Matrix4; material: string; 
  * slides. Shapes, colours and pictures are kept as they are. Such files are in metres, Y up.
  */
 export class GlbConverter {
-  private static readonly SWING = /[_-](left_|right_)?swing(_?\d+)?$/i;
-  private static readonly SLIDE = /[_-](left_|right_)?slide(_?\d+)?$/i;
+  private static readonly SWING = /[ _.-]swing([ _.]?\d+)?$/i;
+  private static readonly SLIDE = /[ _.-]slide([ _.]?\d+)?$/i;
   /** Ways of packing a file that the app can't unpack. */
   private static readonly PACKED = /draco|meshopt|basisu/i;
 
@@ -146,8 +146,7 @@ export class GlbConverter {
 
   private addPart(node: GltfNode, matrix: Matrix4): void {
     const mesh = this.gltf.meshes![node.mesh!];
-    // Names as three.js will read them, and all different.
-    const wanted = (node.name || mesh.name || "part").replace(/[\s.:/[\]]+/g, "_");
+    const wanted = node.name || mesh.name || "part";
     let name = wanted;
     for (let n = 2; name === "room" || this.parts.some((part) => part.name === name); n++) name = `${wanted}_${n}`;
     const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);
@@ -177,10 +176,10 @@ export class GlbConverter {
 
   private doors(): RoomInfo["doors"] {
     const other = (part: Part, side: "left" | "right") =>
-      this.parts.find(({ name }) => name === part.name.replace(side === "left" ? /right_/i : /left_/i, `${side}_`) && name !== part.name);
+      this.parts.find(({ name }) => name === part.name.replace(side === "left" ? /right(?=[ _.-])/i : /left(?=[ _.-])/i, side) && name !== part.name);
     return this.parts.filter(({ name }) => GlbConverter.SWING.test(name) || GlbConverter.SLIDE.test(name)).map((part) => {
       const kind = GlbConverter.SWING.test(part.name) ? "swing" : "slide";
-      const isRight = /right_/i.test(part.name), partner = other(part, isRight ? "left" : "right");
+      const isRight = /right[ _.-]/i.test(part.name), partner = other(part, isRight ? "left" : "right");
       const size = part.max.clone().sub(part.min), k = size.x >= size.y ? "x" : "y";
       const middle = part.min.clone().add(part.max).multiplyScalar(0.5);
       // Away from the other leaf, if there is one.

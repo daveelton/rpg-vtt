@@ -23,7 +23,7 @@ try {
   console.log(report.toString());
   if (!report.scene) throw new Error("the rooms can't be put together until that is put right.");
 
-  const name = MyMaps.nameFor(values.name ?? map.info.scene);
+  const name = values.name ?? map.folderName;
   const folder = join(MyMaps.FOLDER, name);
   const old = join(folder, "scene.json");
   if (!values.name && existsSync(old) && JSON.parse(readFileSync(old, "utf8")).scene !== map.info.scene) {

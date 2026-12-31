@@ -16,25 +16,12 @@ export class GamePanel {
       Html.make("summary", {}, "This game"), this.note,
       Html.make("div", { className: "column" },
         Html.button("Save to a file", actions.save), Html.button("Open a file…", () => file.click()), file,
-        GamePanel.askingTwice("Start again", "Lose this game and start again?", actions.restart)));
+        Html.askingTwice("Start again", "Lose this game and start again?", actions.restart)));
   }
 
   /** Something the GM should know about the game. */
   tell(text: string): void {
     this.note.textContent = text;
     this.element.setAttribute("open", "");
-  }
-
-  /** A button that changes its words at the first click, and acts on a second one soon after. */
-  private static askingTwice(text: string, question: string, act: () => void): HTMLButtonElement {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const button = Html.button(text, () => {
-      const sure = timer !== undefined;
-      clearTimeout(timer);
-      timer = sure ? undefined : setTimeout(() => { timer = undefined; button.textContent = text; }, 4000);
-      button.textContent = sure ? text : question;
-      if (sure) act();
-    });
-    return button;
   }
 }

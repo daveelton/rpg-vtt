@@ -50,11 +50,26 @@
   .token[aria-pressed=true] { background: #d5e3e8; }
   .token small { margin-left: auto; flex: none; }
   .token .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  dialog { width: min(620px, calc(100vw - 60px)); max-height: calc(100vh - 80px); box-sizing: border-box; border: 0; border-radius: 10px; padding: 16px 22px; box-shadow: 0 4px 30px #0005; color: inherit; }
+  dialog[open] { display: flex; flex-direction: column; }
+  dialog::backdrop { background: #1d2b3366; }
+  dialog h2 { margin: 0 0 6px; font-size: 19px; }
+  dialog p { margin: 0 0 8px; }
+  dialog .row { justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  dialog .main { font-weight: 600; }
+  .findings { overflow: auto; }
+  .findings ul { list-style: disc; padding-left: 20px; }
+  .findings li { display: list-item; margin: 4px 0; overflow-wrap: anywhere; }
+  .findings b { min-width: 0; font-weight: 600; }
+  #drop-here { position: fixed; inset: 16px; z-index: 5; border: 3px dashed #d9541e; border-radius: 14px; background: #ffffffd0; display: grid; place-items: center; font-size: 26px; pointer-events: none; }
+  #drop-here[hidden] { display: none; }
 </style>
 </head>
 <body>
 <form id="controls" onsubmit="return false">
   <label>Map <select id="map"></select></label>
+  <button type="button" id="add" title="Or drop its file anywhere on this page">Add a map…</button>
+  <span id="remove" hidden></span>
   <button type="button" id="undo" disabled>Undo</button>
   <label><input type="checkbox" id="top-down"> From above</label>
   <label>Cut away above <input type="range" id="cut" min="2" max="8" step="0.1" value="8"> <b id="cut-height"></b></label>

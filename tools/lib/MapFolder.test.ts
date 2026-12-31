@@ -28,10 +28,11 @@ test("exported rooms are placed by a door they share, saved, and found again", a
   assert.equal(report.toFix, 0, report.toString());
   assert.ok(report.isJoinedUp);
 
-  const name = MyMaps.nameFor(map.info.scene);
+  const name = map.folderName;
   assert.equal(name, "the-falls-again");
-  MapFolder.write(join(mine, name), map.converted());
-  assert.deepEqual(MyMaps.list(mine), [{ title: "The Falls, again", folder: "my-maps/the-falls-again" }]);
+  mkdirSync(mine);
+  MyMaps.keep(name, map.converted(), mine);
+  assert.deepEqual(MyMaps.list(mine).map(({ title, folder }) => [title, folder]), [["The Falls, again", "my-maps/the-falls-again"]]);
   const again = MapFolder.read([join(mine, name)]);
   assert.deepEqual(again.info.rooms.backstage.placement, [0, 17, 0]); // as they were put by hand
   assert.equal(again.markers?.["main-hall"][0].name, "Guard");
@@ -41,4 +42,20 @@ test("exported rooms are placed by a door they share, saved, and found again", a
 test("a map that isn't there is said to be missing", () => {
   assert.throws(() => MapFolder.read(["no/such/room.json"]), /no\/such\/room.json/);
   assert.deepEqual(MyMaps.list("no/such/folder"), []);
+});
+
+test("a map that is replaced or removed is kept to one side, and nothing else can be written", (t) => {
+  const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-"));
+  t.after(() => rmSync(mine, { recursive: true }));
+  const scene = (title: string) => new Map([["scene.json", new TextEncoder().encode(JSON.stringify({ scene: title }))]]);
+  MyMaps.keep("cave", scene("First"), mine);
+  MyMaps.keep("cave", scene("Second"), mine);
+  assert.deepEqual(MyMaps.list(mine).map(({ title }) => title), ["Second"]);
+  assert.match(readFileSync(join(mine, ".removed/cave/scene.json"), "utf8"), /First/);
+  MyMaps.remove("cave", mine);
+  assert.deepEqual(MyMaps.list(mine), []);
+  for (const path of ["../evil.json", "rooms/../../evil.glb", "rooms/run.sh"]) {
+    assert.throws(() => MyMaps.keep("cave", new Map([...scene("x"), [path, new Uint8Array()]]), mine), /isn't part of a map/);
+  }
+  assert.throws(() => MyMaps.keep("../cave", scene("x"), mine), /isn't a name/);
 });
