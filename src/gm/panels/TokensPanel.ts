@@ -11,11 +11,14 @@ export class TokensPanel {
   private readonly form: HTMLElement;
   private readonly name = Html.make("input", { type: "text", maxLength: 24 });
   private readonly color = Html.make("input", { type: "color" });
-  private readonly player = Html.tick("Run by a player", (isPlayer) => this.edit({ isPlayer }));
+  private readonly player = Html.tick("Player controlled", (isPlayer) => this.edit({ isPlayer }));
   private readonly move = Html.squares("Move", (move) => this.edit({ move }));
   private readonly run = Html.squares("Run", (run) => this.edit({ run }));
   /** How far the token went last time, for working out what is left when a move is split. */
-  private readonly lastMove = Html.make("p", { className: "last-move" });
+  private readonly lastMove = Html.make("span");
+  private readonly undoMove = Html.button("Undo", () => { if (this.editing) this.game.undoMove(this.editing); });
+  /** The settings in a few words, so that they needn't be unfolded to be read. */
+  private readonly settings = Html.make("summary");
   private editing?: Token;
   /** The folding sections each room's map tokens are in, outermost first. */
   private readonly mapSections = new Map<string, HTMLDetailsElement[]>();
@@ -31,13 +34,14 @@ export class TokensPanel {
     add.ariaLabel = add.title;
     this.name.oninput = () => this.edit({ name: this.name.value.trim() || "Unnamed" });
     this.color.oninput = () => this.edit({ color: this.color.value });
+    this.name.ariaLabel = "Name";
+    this.color.ariaLabel = this.color.title = "Colour";
+    this.undoMove.title = "Take back this token's last move";
     this.form = Html.make("fieldset", { hidden: true },
-      Html.make("label", {}, "Name ", this.name), Html.make("label", {}, "Colour ", this.color),
-      this.lastMove, this.player.row, this.move.row, this.run.row,
-      Html.make("small", {}, "Leave a range empty to use the usual one."),
-      Html.make("div", { className: "row" },
-        Html.button("Remove", () => { if (this.editing) this.game.remove(this.editing); }),
-        Html.button("Done", () => this.show(undefined))));
+      Html.make("div", { className: "who" }, this.name, this.color), this.player.row,
+      Html.make("div", { className: "last-move" }, this.lastMove, this.undoMove),
+      Html.make("details", {}, this.settings, this.move.row, this.run.row,
+        Html.button("Remove token", () => { if (this.editing) this.game.remove(this.editing); })));
     // The button lies over the heading, not in it, so that clicking it doesn't fold the list away.
     const tokens = Html.make("details", { open: true }, Html.make("summary", {}, "Tokens"), this.list, this.form);
     if (markers.length > 0) tokens.append(this.mapTokens(tokens, markers, titles, onUse));
@@ -100,12 +104,20 @@ export class TokensPanel {
       this.editing = undefined;
       this.form.hidden = true;
     }
-    const moved = this.editing?.lastMoved;
-    this.lastMove.hidden = !moved;
-    this.lastMove.textContent = `Last moved: ${moved}`;
+    if (this.editing) this.describe(this.editing);
     this.move.input.placeholder = String(this.game.usualRanges.move);
     this.run.input.placeholder = String(this.game.usualRanges.run);
     this.list.replaceChildren(...this.game.tokens.map((token) => this.row(token)));
+  }
+
+  /** What the form says of a token, apart from what can be typed in. */
+  private describe(token: Token): void {
+    const canUndo = this.game.hasMoved(token), { move, run } = this.game.rangesOf(token);
+    const far = Html.make("strong", {}, token.lastMoved ?? "");
+    this.lastMove.replaceChildren(...(token.lastMoved ? ["Last moved: ", far] : [canUndo ? "Put there by hand" : "Not moved yet"]));
+    this.undoMove.hidden = !canUndo;
+    const usual = (own: number | undefined) => (own === undefined ? " (usual)" : "");
+    this.settings.textContent = `Move ${move}${usual(token.details.move)}, run ${run}${usual(token.details.run)}`;
   }
 
   private row(token: Token): HTMLElement {

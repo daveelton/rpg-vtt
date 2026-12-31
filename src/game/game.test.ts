@@ -55,6 +55,24 @@ test("any move is allowed, and undo takes moves back in order", () => {
   assert.ok(last.kind === "moved" && place(last.path[0]) === place(at(9, -13)));
 });
 
+test("a token's own last move can be taken back, whatever has been done since", () => {
+  const game = new Game(squares);
+  const [a, b] = [game.add(details, at(-1, 3)), game.add(details, at(1, 3))];
+  assert.ok(!game.hasMoved(a));
+  game.move(a, at(-1, 5));
+  game.move(a, at(-1, 11));
+  game.move(b, at(1, 5));
+  game.undoMove(a);
+  assert.deepEqual([place(a.square), a.lastMoved, place(b.square)], [place(at(-1, 5)), "1 square", place(at(1, 5))]);
+  assert.equal(game.lastDone, "move");
+  game.undo(); // the other token's move, and not one already taken back
+  assert.equal(place(b.square), place(at(1, 3)));
+  game.undoMove(b);
+  assert.equal(place(b.square), place(at(1, 3)), "there is nothing left to take back");
+  game.undoMove(a);
+  assert.deepEqual([place(a.square), a.lastMoved, game.hasMoved(a), game.lastDone], [place(at(-1, 3)), undefined, false, "add"]);
+});
+
 test("two tokens can share a square", () => {
   const game = new Game(squares);
   const [a, b] = [game.add(details, at(-1, 3)), game.add(details, at(1, 3))];

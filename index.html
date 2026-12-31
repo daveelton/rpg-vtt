@@ -34,7 +34,14 @@
   .tree ul { margin: 0; padding-left: 18px; }
   .tree li { padding: 2px 0; }
   .tree .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .last-move { margin: 6px 0; font-weight: 600; }
+  .who { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 8px; margin: 6px 0; }
+  .who input[type=color] { width: 34px; height: 100%; padding: 2px; box-sizing: border-box; cursor: pointer; }
+  .last-move { display: flex; justify-content: space-between; align-items: center; gap: 6px; min-height: 26px; margin: 6px 0; font-size: 14px; }
+  .last-move button { flex: none; padding: 1px 6px; font-size: 13px; font-weight: 400; }
+  fieldset details { border-top: 1px solid #c3ced3; padding: 4px 0 0; }
+  fieldset summary { font-weight: 400; }
+  fieldset details label { display: flex; justify-content: space-between; margin: 6px 0; }
+  fieldset details button { display: block; margin: 8px 0 0 auto; }
   .column { display: grid; gap: 6px; margin-top: 8px; }
   .row { display: flex; justify-content: space-between; margin-top: 8px; }
   .key { display: inline-block; width: 1.6em; height: 0.35em; border-radius: 2px; vertical-align: middle; }

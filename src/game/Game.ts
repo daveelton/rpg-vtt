@@ -49,7 +49,7 @@ export class Game {
   private currentRanges: Ranges = { move: 6, run: 12 };
   private readonly watchers: ((change: Change) => void)[] = [];
   /** How to take back each thing done, latest last. */
-  private readonly done: { what: string; undo: () => void }[] = [];
+  private readonly done: { what: string; undo: () => void; /** Whose move it was. */ mover?: Token }[] = [];
 
   /** Every door starts shut. */
   constructor(squares: SquareMap, doors: readonly Door[] = []) {
@@ -180,7 +180,7 @@ export class Game {
     const routes = this.optionsFor(token).chosen(to), way = routes.pathTo(to);
     const path = way.length > 0 ? way : [token.square, to];
     const before = token.lastMove;
-    this.done.push({ what: "move", undo: () => {
+    this.done.push({ what: "move", mover: token, undo: () => {
       token.lastMove = before;
       this.follow(token, path.toReversed());
     } });
@@ -248,6 +248,17 @@ export class Game {
 
   undo(): void {
     this.done.pop()?.undo();
+  }
+
+  /** Whether there is a move of this token's to take back. */
+  hasMoved(token: Token): boolean {
+    return this.done.some(({ mover }) => mover === token);
+  }
+
+  /** Takes back one token's last move, whatever has been done since. */
+  undoMove(token: Token): void {
+    const last = this.done.findLastIndex(({ mover }) => mover === token);
+    if (last >= 0) this.done.splice(last, 1)[0].undo();
   }
 
   // ---- Copies ----
