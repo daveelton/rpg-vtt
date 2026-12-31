@@ -1,6 +1,6 @@
 # What rpg-vtt has to do
 
-The requirements, at a high level. Everything here is built, except what is under "Next" and "Later". How it works is in [design.md](design.md).
+The requirements, at a high level. Everything here is built, except what is under "Later". How it works is in [design.md](design.md).
 
 ## Who it's for
 
@@ -28,6 +28,9 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - Lay a see-through shape on the board, and show the squares it crosses and where it cuts through tokens. Who is caught is for the people at the table.
 - Offer every shape that the games need: spheres, cones, cubes, cylinders, lines and walls, and any other by painting its squares.
 - Start each one as the rule set in use has it, showing only what a GM is likely to change.
+- Players see them in rooms they can see, and never in a way that gives away a hidden token.
+- Let a token carry one: a flaming sphere that a player moves each turn, or a circle round a character.
+- Save them and undo them like everything else.
 
 **Doors** start shut, and the GM opens and shuts them. A shut door stands in the way of a move.
 
@@ -56,11 +59,6 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - **Fog of war and lines of sight.** Showing whole rooms is enough, and people judge what can be seen by looking round the map.
 - **Turns, and adding up a move made in parts.** The distance last moved is enough to work it out.
 - **Locks on doors.** The GM knows which are locked.
-
-## Next
-
-- **Areas as part of the game:** the players see them in rooms they can see, and they are saved and undone like everything else. So far they are on trial in the GM's window.
-- **Areas that move:** carried by a token, such as a flaming sphere that a player moves each turn, or a circle round a character.
 
 ## Later
 

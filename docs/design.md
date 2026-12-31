@@ -49,7 +49,7 @@ A map can come with **map tokens** (`Marker` in the code): names and places that
 
 ## Regions
 
-A region is a template laid on the board: a blast, a breath of fire, a wall, a patch of web. **It is still on trial:** regions are only in the GM's window, and aren't saved, undone or sent to the players. `RegionTool` holds them for now; they belong in `Game` once they are settled.
+A region is a template laid on the board: a blast, a breath of fire, a wall, a patch of web. Regions are part of the game (`Game`), so they are saved, sent and undone like the rest of it. The one being placed or adjusted is a clone that `RegionTool` works on. It goes into the game when it is in place, or when a slider is let go. So a half-placed region is never saved or seen by the players, and dragging a slider is one thing to undo. While one is in hand, Undo takes back its last point or stroke of paint.
 
 **It shows, and decides nothing.** The shape is drawn as coloured glass. Squares it crosses are shaded, and a token is tinted where it is inside, with a bright line where the shell cuts it. Nothing says who is caught, as rule sets differ on what being partly inside means. A square is shaded strongly where its ground is inside, and faintly if the shape only enters the space of a figure standing there. Regions go through walls, because the app can't tell what a wall would stop: most are cut low to show the room.
 
@@ -59,11 +59,15 @@ The same sums are done twice: in each shape's `outside`, to find the squares, an
 
 **Where it goes.** A region snaps to the middles and corners of squares, as rule sets differ on which. A cube goes only where it fits the squares, unless it is turned. A cone or a line pointed almost straight, or almost corner to corner, is made so.
 
+**What the players see of one.** They see all of it if every place it is held by is in a room they can see. If it is held out of sight but reaches into such a room, they see only the squares it reaches there, as a flat patch. That patch is all that is sent, so it can't be traced back. A blast behind a shut door therefore shows on the players' side of the wall; the GM can hide any region, even before placing it. Its name is never sent. The GM sees fainter those that the players don't see.
+
+**A token can carry a region,** if it is all round one place: a sphere, a cube, a cylinder or a ring. It is held to the middle of the token's square, goes where the token goes, and leaves the board and comes back with it. The players see it only when they see the token. Otherwise it would give a hidden token away, even by the squares it reaches. While the token glides, both windows draw the region where the token is at that moment, though the game has it at the end of the move already. A flaming sphere is a token that looks like a ball and carries an area. "Add an area round it" makes one of a likely size. D20 rules measure such an area from the edge of the creature's space, so its radius is half a square more than they say.
+
 **The rule set** is a setting for the whole app (`Settings`), kept in the browser. `RuleSet` says what each shape starts as, what it is called, which sizes are on show, and which shapes are offered first. The rest is folded under "Advanced", so that a GM sees only what they are likely to need. The D20 sizes and order come from the shapes of the spells and monsters in the free D&D rules. The Savage Worlds ones are the printed templates. A region keeps the rules it was made for when the setting is changed.
 
 ## The game and its windows
 
-`Game` is the state of play: tokens, rules, marked squares, open doors, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
+`Game` is the state of play: tokens, regions, rules, marked squares, open doors, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
 
 - **The GM's window** (`GmWindow`) turns clicks into moves and has the panels. Its Undo takes back the last thing done, of any kind. A token's own takes back its last move, whatever has been done since. Neither outlasts a refresh of the page. On a phone the panels move out of the way of the board, but there is no pointing with a finger, so a move is made without seeing the way first.
 - **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and its own camera, moved with the mouse. It opens on the first rooms shown to the players, and stays put as more are shown. Two buttons in the GM's window move it: one snaps it to the GM's view, cut away in the same place, and the other centres it on all the rooms the players can see. It doesn't follow the GM by itself: that was tried, and it gave away what the GM was up to.
@@ -82,6 +86,8 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square.
 - There can be sixteen regions at once.
+- Cones, lines, walls along a path and paintings can't be carried by a token.
+- A region moved by hand jumps to its new place in the players' window. Only carried ones glide.
 - While squares are being painted, dragging with the left button paints and doesn't turn the view.
 - Moves aren't added up. The box at the bottom left says how far a token last moved, for working out what is left when a move is split. So does the token's form, where that move can be taken back by itself, whatever has been done since.
 - A run that includes a die roll, as in SWADE, has to be typed in as its total.
@@ -90,4 +96,4 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 
 ## Checking that it works
 
-`npm test` checks squares, routes, joins, doors, visibility and saved games, on the real rooms, how maps are read, placed and checked, and the shapes of regions. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.
+`npm test` checks squares, routes, joins, doors, visibility and saved games, on the real rooms, how maps are read, placed and checked, the shapes of regions, and what players may see of them. How it looks and feels has to be judged by eye: run it, open the players' window beside it, and try "Botched foyer" as well as the good maps.
