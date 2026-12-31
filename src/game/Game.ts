@@ -91,6 +91,12 @@ export class Game {
     return this.hard;
   }
 
+  /** Marks what is plainly rough on the map, to start a new game with. The GM can clear any of it. */
+  markRoughGround(): void {
+    for (const square of this.squares.squares) if (square.isRough) this.hard.add(square);
+    this.tell({ kind: "ground" });
+  }
+
   /** Marks a square as challenging, or clears the mark. */
   toggleHardGround(square: Square): void {
     const toggle = () => {

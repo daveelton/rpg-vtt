@@ -21,8 +21,14 @@ export class SquareFinder {
   /** A square with less standing room than this share of itself is not worth having. */
   private static readonly LEAST_ROOM = 0.35;
 
+  /** Unevenness that makes ground rough. Stairs, slopes and tables come to under 0.1, and boulders to 0.14 or more. */
+  private static readonly ROUGH = 0.12;
+
   /** The furthest that a figure in the middle of a square is shifted to give it room. */
   private static readonly SHIFT = 0.4;
+
+  /** Room each way that lets a token stand in the middle of what is left of a square, and not where it was first found to fit. */
+  private static readonly ELBOW = 0.45;
 
   /** Surfaces closer in height than this, in one square, share one square: a planter top and the floor beside it, say. */
   private static readonly STOREY = FIGURE.headroom;
@@ -51,6 +57,7 @@ export class SquareFinder {
     this.link(candidates);
     const wallTops = this.wallTops(candidates, doorways);
     for (const top of wallTops) for (const other of [...top.links.keys()]) top.unlink(other);
+    this.findRoughGround(candidates);
     const groups = SquareMap.groups(candidates.filter((square) => !wallTops.has(square)));
     const floor = this.commonHeight(groups[0] ?? []);
     const kept = groups.filter((group, i) =>
@@ -69,6 +76,31 @@ export class SquareFinder {
     return new Set(areas.filter((area) => !area.some((square) => this.isAtDoorway(square, doorways)) && places.isWallTop(area)).flat());
   }
 
+  /**
+   * Marks the squares on ground too uneven to be a floor, a stair or furniture: boulders, rubble,
+   * a heap of something. The top of one higher than a single climb is out of reach, though it may have footholds
+   * all the way up. Crates are different, as they are climbed one at a time.
+   */
+  private findRoughGround(candidates: readonly Square[]): void {
+    for (const square of candidates) {
+      square.isRough = this.unevenness(square) > SquareFinder.ROUGH;
+      if (!square.isRough) continue;
+      for (const [next, way] of [...square.links]) if (way.climb > 0 && Math.abs(next.spot.z - square.spot.z) > FIGURE.climb) square.unlink(next);
+    }
+  }
+
+  /** How far the ground under a tile strays from being as flat as the tile, in metres, on the whole. */
+  private unevenness({ spot, shape: { minX, maxX, minY, maxY, base, slopeX, slopeY } }: Square): number {
+    const n = SquareFinder.SAMPLES, off: number[] = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const x = minX + ((i + 0.5) / n) * (maxX - minX), y = minY + ((j + 0.5) / n) * (maxY - minY);
+      const z = this.surfaces.walk(spot, x, y);
+      if (z !== undefined && !SquareFinder.isSteep(spot, x, y, z)) off.push(z - base - slopeX * x - slopeY * y);
+    }
+    const mean = off.reduce((sum, v) => sum + v, 0) / off.length;
+    return Math.sqrt(off.reduce((sum, v) => sum + (v - mean) ** 2, 0) / off.length);
+  }
+
   private candidates(bounds: Box3): Square[] {
     const found: Square[] = [];
     const first = (v: number, origin: number) => origin + (Math.floor((v - origin) / this.size + 1e-6) + 0.5) * this.size;
@@ -78,7 +110,8 @@ export class SquareFinder {
         const add = (spot: Vector3) => {
           const centre = new Vector3(x, y, spot.z);
           const shape = this.shapeAround(centre, spot);
-          if (shape) here.push(new Square(centre, spot, shape));
+          const isAside = Math.hypot(spot.x - x, spot.y - y) > SquareFinder.SHIFT;
+          if (shape) here.push(new Square(centre, isAside ? this.middleOf(shape, spot) : spot, shape));
         };
         for (const z of this.surfaces.standingHeights(x, y)) add(this.withRoom(new Vector3(x, y, z)));
         this.addToOneSide(x, y, here, add);
@@ -157,37 +190,61 @@ export class SquareFinder {
     return way !== undefined;
   }
 
-  /** The part of a square that can be reached on foot from where a token stands: a rectangle, laid along the surface. */
+  /** Whether a place is up or down the side of something, steeper than any stair, and so isn't ground to stand on. */
+  private static isSteep(spot: Vector3, x: number, y: number, z: number): boolean {
+    return Math.abs(z - spot.z) > FIGURE.step + Math.hypot(x - spot.x, y - spot.y);
+  }
+
+  /** The part of a square that is clear for a token standing there: a rectangle beside whatever else is in it, laid along the surface. */
   private shapeAround(centre: Vector3, spot: Vector3): SquareShape | undefined {
-    const n = SquareFinder.SAMPLES;
-    const pitch = this.size / n;
-    const points: Vector3[] = [];
-    const inColumn = new Array<number>(n).fill(0);
-    const inRow = new Array<number>(n).fill(0);
+    const n = SquareFinder.SAMPLES, pitch = this.size / n;
+    const [left, front] = [centre.x - this.size / 2, centre.y - this.size / 2];
+    const points: (Vector3 | undefined)[][] = [];
+    let reached = 0;
     for (let i = 0; i < n; i++) {
+      points.push([]);
       for (let j = 0; j < n; j++) {
-        const x = centre.x + (i + 0.5) * pitch - this.size / 2;
-        const y = centre.y + (j + 0.5) * pitch - this.size / 2;
+        const x = left + (i + 0.5) * pitch, y = front + (j + 0.5) * pitch;
         const z = this.surfaces.walk(spot, x, y);
-        if (z === undefined) continue;
-        points.push(new Vector3(x, y, z));
-        inColumn[i]++;
-        inRow[j]++;
+        if (z !== undefined) reached++;
+        points[i].push(z === undefined || SquareFinder.isSteep(spot, x, y, z) ? undefined : new Vector3(x, y, z));
       }
     }
-    if (points.length < SquareFinder.LEAST_ROOM * n * n) return undefined;
+    if (reached < SquareFinder.LEAST_ROOM * n * n) return undefined;
+    const [i0, i1, j0, j1] = SquareFinder.clearest(points, Math.min(n - 1, Math.floor((spot.x - left) / pitch)), Math.min(n - 1, Math.floor((spot.y - front) / pitch)));
+    const inside = points.slice(i0, i1).flatMap((column) => column.slice(j0, j1)).filter((p) => p !== undefined);
+    return { minX: left + i0 * pitch, maxX: left + i1 * pitch, minY: front + j0 * pitch, maxY: front + j1 * pitch, ...this.layAlong(inside) };
+  }
 
-    // Leave out rows and columns that are mostly out of reach. A square shared with a pillar or
-    // wall has odd-shaped ground, so all of what can be reached is drawn.
-    const share = spot.distanceTo(centre) <= SquareFinder.SHIFT ? 0.5 : 0;
-    const extent = (counts: number[], middle: number): [number, number] => {
-      const enough = Math.max(1, Math.max(...counts) * share);
-      const low = middle - this.size / 2;
-      return [low + counts.findIndex((c) => c >= enough) * pitch, low + (counts.findLastIndex((c) => c >= enough) + 1) * pitch];
-    };
-    const [minX, maxX] = extent(inColumn, centre.x);
-    const [minY, maxY] = extent(inRow, centre.y);
-    return { minX, maxX, minY, maxY, ...this.layAlong(points.filter((p) => p.x > minX && p.x < maxX && p.y > minY && p.y < maxY)) };
+  /** The best rectangle round a point: as much ground as can be had with little in the way. Gives its columns and rows, the ends not included. */
+  private static clearest(points: readonly (readonly (Vector3 | undefined)[])[], column: number, row: number): [i0: number, i1: number, j0: number, j1: number] {
+    const n = points.length;
+    // Each place in the way costs as much as this many clear ones are worth.
+    const cost = 1.5;
+    let best: [number, number, number, number] = [column, column + 1, row, row + 1], most = -Infinity;
+    for (let i0 = 0; i0 <= column; i0++) {
+      const worth = new Array<number>(n).fill(0); // of each row, over the columns so far
+      for (let i1 = i0 + 1; i1 <= n; i1++) {
+        for (let j = 0; j < n; j++) worth[j] += points[i1 - 1][j] ? 1 : -cost;
+        if (i1 <= column) continue;
+        for (let j0 = 0; j0 <= row; j0++) {
+          let total = 0;
+          for (let j1 = j0 + 1; j1 <= n; j1++) {
+            total += worth[j1 - 1];
+            if (j1 > row && total > most) [most, best] = [total, [i0, i1, j0, j1]];
+          }
+        }
+      }
+    }
+    return best;
+  }
+
+  /** The middle of a tile that lies to one side of its square, if a figure can stand there. */
+  private middleOf({ minX, maxX, minY, maxY }: SquareShape, spot: Vector3): Vector3 {
+    const x = Math.round(5 * (minX + maxX)) / 10, y = Math.round(5 * (minY + maxY)) / 10;
+    const z = this.surfaces.walk(spot, x, y);
+    const middle = z === undefined ? spot : new Vector3(x, y, z);
+    return this.surfaces.fits(middle, SquareFinder.ELBOW) ? middle : spot;
   }
 
   /** The best-fitting slope through the points, raised to lie on the highest of them. */

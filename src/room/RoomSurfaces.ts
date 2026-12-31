@@ -276,7 +276,7 @@ export class RoomSurfaces {
     const points = [from];
     let highest = 0;
     for (const side of [0, -1, 1]) {
-      let z = from.z;
+      let { z } = from;
       for (let i = 0; i <= paces; i++) {
         const x = from.x + side * sideX + ((to.x - from.x) * i) / paces;
         const y = from.y + side * sideY + ((to.y - from.y) * i) / paces;

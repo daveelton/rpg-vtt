@@ -23,7 +23,7 @@ A map is one or more rooms: full-size 3D models to look at and move figures arou
 
 ## Caves and the open air
 
-- Rough ground and slopes are fine wherever a person could walk.
+- Rough ground and slopes are fine wherever a person could walk. The app marks the tops of boulders and other uneven squares as rough ground, which costs more to enter, and the GM can change that.
 - Natural walls may wander about the grid's lines. Keep to them at openings and in passages one square wide.
 - Figures stand on water. If they should wade, keep it shallow.
 

@@ -124,7 +124,10 @@ export class GmWindow {
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group, this.doors.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
-      if (!saved) new StarterTokens(place.squares, game.rules).addTo(game, markers.length === 0);
+      if (!saved) {
+        game.markRoughGround();
+        new StarterTokens(place.squares, game.rules).addTo(game, markers.length === 0);
+      }
       this.squares.hatch(game.hardGround);
       this.gamePanel = new GamePanel({
         save: () => SavedGames.download(this.saved!),

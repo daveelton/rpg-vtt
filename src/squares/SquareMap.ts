@@ -22,6 +22,8 @@ export class Square {
   readonly shape: SquareShape;
   /** The rooms it belongs to: one, or both sides of a doorway for the floor between. */
   rooms: readonly string[] = [];
+  /** Whether the ground is uneven, as on top of a boulder. A new game starts with these marked as rough ground. */
+  isRough = false;
   /** The squares that can be moved to from here, and how each is walked to. */
   readonly links = new Map<Square, FootPath>();
 

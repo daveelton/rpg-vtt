@@ -15,7 +15,7 @@ A square is a place to stand, with links to the squares that can be reached from
 **Nothing is set by hand.** `SquareFinder` works the squares out from the shape of a model, by asking where a figure could stand and walk:
 
 - A room's grid is read from the squares drawn on its floor, or starts at the room's origin if there are none.
-- In each square of the grid, any surface with headroom can be stood on. The figure stands in the middle, or at the nearest clear spot, so a square can be shared with a column.
+- In each square of the grid, any surface with headroom can be stood on. The figure stands in the middle, or at the nearest clear spot, so a square can be shared with a column. Its tile then covers the clear ground beside the column.
 - Two squares link if a figure can get from one to the other without leaving the two of them. It steps over narrow slots in the floor.
 - Places that can be reached are kept. The tops of walls are not, even where rough rock could be climbed, as most walls are cut away to show the room and really go on up to the ceiling. A model can say so in the names of its parts. If none does, `HighPlaces` guesses: one solid piece, too high to climb to from the ground beside it. A cliff meant to be climbed in stages looks the same, so a map with one has to name its walls. The GM can still put a token anywhere that was left out.
 
@@ -25,7 +25,7 @@ Leaves and grass are pushed through, not stood on. The finder knows them by the 
 
 ## Moves
 
-A move is easy, or challenging. It is challenging if it needs a **climb** (a lip above a step and up to head height) or a **squeeze** (narrower than a set width), or enters **a square the GM has marked**. It is the move that is challenging, not the place: getting onto a table is hard, standing on it isn't. "Show climbs and squeezes" marks those joins in red (`ChallengesView`). "Mark rough ground" is how the GM marks a square, for mud or rubble.
+A move is easy, or challenging. It is challenging if it needs a **climb** (a lip above a step and up to head height) or a **squeeze** (narrower than a set width), or enters **a square the GM has marked**. It is the move that is challenging, not the place: getting onto a table is hard, standing on it isn't. "Show climbs and squeezes" marks those joins in red (`ChallengesView`). "Mark rough ground" is how the GM marks a square, for mud or rubble. A new game starts with the plainly uneven ones marked, such as the tops of boulders. `SquareFinder` tells those from stairs, slopes and tables by how far the ground strays from flat.
 
 `Routes` finds the cheapest way. By default every second diagonal counts as two, and a challenging square uses double. Both are settings, as rule sets differ. An easy way is always offered if there is one, with a challenging one beside it when that is cheaper.
 
