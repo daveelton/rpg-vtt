@@ -1,10 +1,12 @@
 import {
-  BufferGeometry, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineLoop, LineSegments, Mesh, MeshBasicMaterial,
+  BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
 } from "three";
 import type { Options } from "../game/Options.ts";
 import type { Square, SquareMap } from "../squares/SquareMap.ts";
 
 type Look = "plain" | "selected" | "move" | "run" | "leftOut";
+/** Red, green, blue and how solid, each from 0 to 1. */
+type Paint = [r: number, g: number, b: number, a: number];
 
 /** Draws a room's squares as sheets lying on its surfaces. */
 export class SquaresView {
@@ -18,30 +20,36 @@ export class SquaresView {
   /** Hatching on the squares the GM has marked as rough ground. */
   private readonly hatching = new Map<Square, LineSegments>();
   private isShown: (square: Square) => boolean = () => true;
-  private readonly bySquare = new Map<Square, { sheet: Mesh; edge: LineLoop; inner: LineLoop; target: Mesh }>();
+  /** at: its place among those drawn together. */
+  private readonly bySquare = new Map<Square, { at: number; target: Mesh }>();
 
-  private static readonly FILLS: Record<Look, MeshBasicMaterial> = {
-    plain: SquaresView.fill("#ffffff", 0.1),
-    selected: SquaresView.fill("#ffb000", 0.75),
-    move: SquaresView.fill("#35d07f", 0.55),
-    run: SquaresView.fill("#4d9dff", 0.5),
-    leftOut: SquaresView.fill("#e5383b", 0.55),
+  private static readonly FILLS: Record<Look, Paint> = {
+    plain: SquaresView.paint("#ffffff", 0.1),
+    selected: SquaresView.paint("#ffb000", 0.75),
+    move: SquaresView.paint("#35d07f", 0.55),
+    run: SquaresView.paint("#4d9dff", 0.5),
+    leftOut: SquaresView.paint("#e5383b", 0.55),
   };
-  private static readonly EDGES: Record<Look, LineBasicMaterial> = {
-    plain: new LineBasicMaterial({ color: "#f4f1e6", transparent: true, opacity: 0.75 }),
-    selected: new LineBasicMaterial({ color: "#7a4b00" }),
-    move: new LineBasicMaterial({ color: "#0b5c33" }),
-    run: new LineBasicMaterial({ color: "#123f78" }),
-    leftOut: new LineBasicMaterial({ color: "#8c1113" }),
+  private static readonly EDGES: Record<Look, Paint> = {
+    plain: SquaresView.paint("#f4f1e6", 0.75),
+    selected: SquaresView.paint("#7a4b00"),
+    move: SquaresView.paint("#0b5c33"),
+    run: SquaresView.paint("#123f78"),
+    leftOut: SquaresView.paint("#8c1113"),
   };
 
   /** Drawn just inside the pale edge, so that squares show on pale stone as well as dark tiles. */
   private static readonly INNER_EDGE = new LineBasicMaterial({ color: "#23424d", transparent: true, opacity: 0.8 });
 
+  /** All the squares' sheets are drawn as one thing, and so are their edges. One for each square was slow on large maps. */
+  private readonly sheets = new Mesh(new BufferGeometry(), new MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: DoubleSide }));
+  private readonly edges = new LineSegments(new BufferGeometry(), new LineBasicMaterial({ vertexColors: true, transparent: true }));
+  private readonly inners = new LineSegments(new BufferGeometry(), SquaresView.INNER_EDGE);
+
   private static readonly HATCH = new LineBasicMaterial({ color: "#ff6a1f" });
 
-  private static fill(color: string, opacity: number): MeshBasicMaterial {
-    return new MeshBasicMaterial({ color, opacity, transparent: true, depthWrite: false, side: DoubleSide });
+  private static paint(color: string, opacity = 1): Paint {
+    return [...new Color(color).toArray(), opacity] as Paint;
   }
 
   constructor(map: SquareMap) {
@@ -50,15 +58,30 @@ export class SquaresView {
 
   /** Draws every square afresh. */
   rebuild(showLeftOut: boolean): void {
-    for (const { sheet, edge, inner, target } of this.bySquare.values()) {
-      for (const drawn of [sheet, edge, inner, target]) drawn.geometry.dispose();
-    }
+    for (const { target } of this.bySquare.values()) target.geometry.dispose();
+    this.bySquare.clear();
     this.group.clear();
     for (const hatch of this.hatching.values()) this.group.add(hatch);
-    this.bySquare.clear();
-    for (const square of this.map.squares) this.draw(square, "plain");
-    // Nobody can get to these, but a token can still be put there once they show.
-    if (showLeftOut) for (const square of this.map.leftOut) this.draw(square, "leftOut");
+    // Nobody can get to those left out, but a token can still be put there once they show.
+    const all = [...this.map.squares, ...(showLeftOut ? this.map.leftOut : [])];
+    all.forEach((square, at) => {
+      const shape = new BufferGeometry().setAttribute("position", new Float32BufferAttribute(SquaresView.corners(square, 0), 3)).setIndex([0, 1, 2, 0, 2, 3]);
+      const target = new Mesh(shape, this.sheets.material);
+      target.visible = false;
+      target.userData.square = square;
+      this.group.add(target);
+      this.bySquare.set(square, { at, target });
+    });
+    const outlines = (inset: number) => new Float32BufferAttribute(all.flatMap((square) => SquaresView.corners(square, inset)), 3);
+    const outer = outlines(0.05);
+    for (const [drawn, position] of [[this.sheets, outer], [this.edges, outer], [this.inners, outlines(0.1)]] as const) {
+      drawn.geometry.dispose();
+      drawn.geometry = new BufferGeometry().setAttribute("position", position);
+      if (drawn !== this.inners) drawn.geometry.setAttribute("color", new Float32BufferAttribute(new Float32Array(all.length * 16), 4));
+      this.group.add(drawn);
+    }
+    this.shade(undefined);
+    this.filter(this.isShown);
   }
 
   /** Shows only some of the squares. The rest can't be pointed at either. */
@@ -66,11 +89,17 @@ export class SquaresView {
     this.isShown = isShown;
     this.targets = [];
     for (const [square, hatch] of this.hatching) hatch.visible = isShown(square);
-    for (const [square, { sheet, edge, inner, target }] of this.bySquare) {
-      const shown = isShown(square);
-      for (const drawn of [sheet, edge, inner]) drawn.visible = shown;
-      if (shown) this.targets.push(target);
+    const faces: number[] = [], lines: number[] = [];
+    for (const [square, { at, target }] of this.bySquare) {
+      if (!isShown(square)) continue;
+      this.targets.push(target);
+      const first = at * 4;
+      faces.push(...[0, 1, 2, 0, 2, 3].map((corner) => first + corner));
+      lines.push(...[0, 1, 1, 2, 2, 3, 3, 0].map((corner) => first + corner));
     }
+    this.sheets.geometry.setIndex(faces);
+    this.edges.geometry.setIndex(lines);
+    this.inners.geometry.setIndex(lines);
   }
 
   /** Hatches the squares marked as rough ground. */
@@ -104,30 +133,23 @@ export class SquaresView {
   /** Shades how far a token can go. Without one, clears the shading. */
   shade(options: Options | undefined): void {
     const leftOut = new Set(this.map.leftOut);
-    for (const [square, drawn] of this.bySquare) {
+    const fills = this.sheets.geometry.getAttribute("color"), edges = this.edges.geometry.getAttribute("color");
+    for (const [square, { at }] of this.bySquare) {
       const range = options?.rangeOf(square) ?? "beyond";
-      const look: Look = square === options?.token.square ? "selected"
+      const look: Look = options && square === options.token.square ? "selected"
         : range !== "beyond" ? range : leftOut.has(square) ? "leftOut" : "plain";
-      drawn.sheet.material = SquaresView.FILLS[look];
-      drawn.edge.material = SquaresView.EDGES[look];
+      for (let corner = at * 4; corner < at * 4 + 4; corner++) {
+        fills.setXYZW(corner, ...SquaresView.FILLS[look]);
+        edges.setXYZW(corner, ...SquaresView.EDGES[look]);
+      }
     }
+    fills.needsUpdate = edges.needsUpdate = true;
   }
 
-  private draw(square: Square, look: Look): void {
-    const { shape } = square;
-    const { minX: x0, maxX: x1, minY: y0, maxY: y1 } = shape;
-    const lift = 0.03;
-    const outline = (inset: number) => new Float32BufferAttribute([[x0 + inset, y0 + inset], [x1 - inset, y0 + inset], [x1 - inset, y1 - inset], [x0 + inset, y1 - inset]]
-      .flatMap(([x, y]) => [x, y, shape.base + shape.slopeX * x + shape.slopeY * y + lift]), 3);
-    const position = outline(0.05);
-    const sheetOn = (corners: Float32BufferAttribute) =>
-      new Mesh(new BufferGeometry().setAttribute("position", corners).setIndex([0, 1, 2, 0, 2, 3]), SquaresView.FILLS[look]);
-    const sheet = sheetOn(position), target = sheetOn(outline(0));
-    target.visible = false;
-    target.userData.square = square;
-    const edge = new LineLoop(new BufferGeometry().setAttribute("position", position), SquaresView.EDGES[look]);
-    const inner = new LineLoop(new BufferGeometry().setAttribute("position", outline(0.1)), SquaresView.INNER_EDGE);
-    this.group.add(sheet, edge, inner, target);
-    this.bySquare.set(square, { sheet, edge, inner, target });
+  /** The corners of a square's sheet, as x, y and z in turn. */
+  private static corners({ shape }: Square, inset: number): number[] {
+    const { minX: x0, maxX: x1, minY: y0, maxY: y1 } = shape, lift = 0.03;
+    return [[x0 + inset, y0 + inset], [x1 - inset, y0 + inset], [x1 - inset, y1 - inset], [x0 + inset, y1 - inset]]
+      .flatMap(([x, y]) => [x, y, shape.base + shape.slopeX * x + shape.slopeY * y + lift]);
   }
 }
