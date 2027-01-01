@@ -36,7 +36,7 @@ If you use Claude Code, you can point it at this repository and ask it to do thi
 7. **Lay down a blast.** Under "Regions", pick a shape and click where it goes. A cone or a line is then pointed, a wall goes from click to click, and "Paint" makes any other shape from squares. First choose your rule set under "Settings", so that each shape starts at a likely size and movement is counted your way. The players see it too, if it is in a room they can see. Click it to move it. For one that goes with a character, click their token and choose "Add an area round it".
 8. **Add your own characters** with the "+" beside Tokens. "Botched foyer" also suggests some, under "Map tokens". That map is badly made on purpose, to see how the app copes. Tick "Player controlled" for each player's character: those tokens come along to the next map you start, and stand together where that map has the players begin.
 
-The game is kept in your browser as you play. "File" saves it to a file, opens one, or starts again.
+The game is kept in your browser as you play. "Session" saves it to a file, opens one, or starts again.
 
 For a real game the TV has to be a second display, not a mirror of the GM's screen. On Windows, press Windows+P and choose Extend. Double-click the players' window for full screen.
 

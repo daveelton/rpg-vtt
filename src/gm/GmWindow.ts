@@ -54,7 +54,7 @@ export class GmWindow {
   private map?: MapChoice;
   private saving?: ReturnType<typeof setTimeout>;
   private readonly tabs = new TopTabs(document.querySelector<HTMLElement>("#tabs")!);
-  private readonly gamePanel = new GamePanel(TopTabs.page("File"), () => this.tabs.choose("File"), {
+  private readonly gamePanel = new GamePanel(TopTabs.page("Session"), () => this.tabs.choose("Session"), {
     save: () => SavedGames.download(this.saved!),
     open: (text) => this.openFile(text),
     restart: () => this.restart(),
