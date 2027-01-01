@@ -6,4 +6,6 @@ Each of these is one file, just as a map is handed over. All three are in the ap
 - **Hotel Corvane** ([hotel-corvane.zip](hotel-corvane.zip)): a faded 1920s hotel, with a lobby and gallery, a back of house and a cocktail bar. Exported from 3D Builds.
 - **Drowned chasm cavern** ([drowned-chasm-cavern.zip](drowned-chasm-cavern.zip)): caves round a chasm, crossed by a bridge one square wide. Exported from 3D Builds.
 
-All three were made by Claude from [docs/making-rooms.md](../docs/making-rooms.md).
+The treetop village is in the list too, but not here, as its file is 21 MB.
+
+All of them were made by Claude from [docs/making-rooms.md](../docs/making-rooms.md).

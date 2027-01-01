@@ -1,0 +1,12 @@
+{
+  "room": "birds",
+  "model": "birds.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [17.331, 3.809, -7.45],
+    "max": [37.821, 38.608, 5.439]
+  },
+  "doors": []
+}

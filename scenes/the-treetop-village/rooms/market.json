@@ -1,0 +1,12 @@
+{
+  "room": "market",
+  "model": "market.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-18.753, -11.8, -2.759],
+    "max": [20.55, 17.171, 5.392]
+  },
+  "doors": []
+}

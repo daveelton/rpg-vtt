@@ -1,0 +1,12 @@
+{
+  "room": "bells",
+  "model": "bells.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [3.91, -34.403, -14.55],
+    "max": [34.663, -13.533, 5.529]
+  },
+  "doors": []
+}

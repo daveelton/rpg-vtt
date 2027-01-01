@@ -1,0 +1,111 @@
+{
+  "ground": [
+    {
+      "name": "Players",
+      "at": [
+        3,
+        -25,
+        0
+      ],
+      "start": true
+    },
+    {
+      "name": "Forager",
+      "at": [
+        25,
+        11,
+        0
+      ]
+    }
+  ],
+  "gate": [
+    {
+      "name": "Gate guard",
+      "at": [
+        -23,
+        -21,
+        0
+      ]
+    }
+  ],
+  "lift": [
+    {
+      "name": "Porter",
+      "at": [
+        33,
+        -5,
+        0
+      ]
+    }
+  ],
+  "market": [
+    {
+      "name": "Market trader",
+      "at": [
+        5,
+        3,
+        0
+      ]
+    }
+  ],
+  "tavern": [
+    {
+      "name": "Tavern keeper",
+      "at": [
+        1,
+        5,
+        0
+      ]
+    }
+  ],
+  "workshop": [
+    {
+      "name": "Rope maker",
+      "at": [
+        -3,
+        1,
+        0
+      ]
+    }
+  ],
+  "healer": [
+    {
+      "name": "Healer",
+      "at": [
+        -5,
+        33,
+        0
+      ]
+    }
+  ],
+  "council": [
+    {
+      "name": "Village elder",
+      "at": [
+        1,
+        7,
+        0
+      ]
+    }
+  ],
+  "bees": [
+    {
+      "name": "Beekeeper",
+      "at": [
+        23,
+        25,
+        0
+      ]
+    }
+  ],
+  "lookout": [
+    {
+      "name": "Lookout",
+      "at": [
+        5,
+        3,
+        0
+      ]
+    }
+  ]
+}

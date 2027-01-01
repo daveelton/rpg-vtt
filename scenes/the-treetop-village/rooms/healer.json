@@ -1,0 +1,12 @@
+{
+  "room": "healer",
+  "model": "healer.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-13.009, 22.337, -6.55],
+    "max": [20.435, 47.669, 5.284]
+  },
+  "doors": []
+}

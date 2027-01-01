@@ -1,0 +1,12 @@
+{
+  "room": "workshop",
+  "model": "workshop.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-18.55, -15.171, -2.759],
+    "max": [19.185, 20.362, 5.392]
+  },
+  "doors": []
+}

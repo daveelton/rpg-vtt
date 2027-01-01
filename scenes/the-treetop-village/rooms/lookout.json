@@ -1,0 +1,12 @@
+{
+  "room": "lookout",
+  "model": "lookout.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-24.001, -14.228, -2.759],
+    "max": [20.371, 27.447, 7.922]
+  },
+  "doors": []
+}

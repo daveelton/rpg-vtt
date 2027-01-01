@@ -1,0 +1,12 @@
+{
+  "room": "garden",
+  "model": "garden.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-41.424, -4.224, -4.55],
+    "max": [-1.896, 21.729, 3.1]
+  },
+  "doors": []
+}

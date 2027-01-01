@@ -1,0 +1,496 @@
+{
+  "scene": "The treetop village",
+  "rooms": {
+    "ground": {
+      "title": "Forest floor",
+      "placement": [
+        0,
+        0,
+        0
+      ]
+    },
+    "cellar": {
+      "title": "Root cellar",
+      "placement": [
+        0,
+        0,
+        0
+      ]
+    },
+    "market": {
+      "title": "Hollow market",
+      "placement": [
+        0,
+        0,
+        4.5
+      ]
+    },
+    "tavern": {
+      "title": "Heartwood tavern",
+      "placement": [
+        0,
+        0,
+        9
+      ]
+    },
+    "workshop": {
+      "title": "Ropewalk workshop",
+      "placement": [
+        0,
+        0,
+        13.5
+      ]
+    },
+    "council": {
+      "title": "Council hall",
+      "placement": [
+        0,
+        0,
+        18
+      ]
+    },
+    "lookout": {
+      "title": "Lookout",
+      "placement": [
+        0,
+        0,
+        22.5
+      ]
+    },
+    "gate": {
+      "title": "Gate watch",
+      "placement": [
+        0,
+        0,
+        5
+      ]
+    },
+    "lift": {
+      "title": "Lift landing",
+      "placement": [
+        0,
+        0,
+        5.5
+      ]
+    },
+    "garden": {
+      "title": "Kitchen garden",
+      "placement": [
+        0,
+        0,
+        7.5
+      ]
+    },
+    "bees": {
+      "title": "Bee garden",
+      "placement": [
+        0,
+        0,
+        8.5
+      ]
+    },
+    "healer": {
+      "title": "Healer's house",
+      "placement": [
+        0,
+        0,
+        9.5
+      ]
+    },
+    "lofts": {
+      "title": "Sleeping lofts",
+      "placement": [
+        0,
+        0,
+        13
+      ]
+    },
+    "weavers": {
+      "title": "Weavers' house",
+      "placement": [
+        0,
+        0,
+        16.5
+      ]
+    },
+    "bells": {
+      "title": "Bell shrine",
+      "placement": [
+        0,
+        0,
+        17.5
+      ]
+    },
+    "birds": {
+      "title": "Bird loft",
+      "placement": [
+        0,
+        0,
+        19
+      ]
+    }
+  },
+  "joins": [
+    {
+      "from": [
+        "cellar",
+        [
+          1,
+          -16,
+          0
+        ]
+      ],
+      "to": [
+        "ground",
+        [
+          1,
+          -16,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "cellar",
+        [
+          -4,
+          -13,
+          0
+        ]
+      ],
+      "to": [
+        "ground",
+        [
+          -4,
+          -13,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "cellar",
+        [
+          15.13,
+          -2,
+          4.5
+        ]
+      ],
+      "to": [
+        "market",
+        [
+          15.13,
+          -2,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "market",
+        [
+          4,
+          15.13,
+          4.5
+        ]
+      ],
+      "to": [
+        "tavern",
+        [
+          4,
+          15.13,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "tavern",
+        [
+          -13.13,
+          4,
+          4.5
+        ]
+      ],
+      "to": [
+        "workshop",
+        [
+          -13.13,
+          4,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "workshop",
+        [
+          -2,
+          -13.13,
+          4.5
+        ]
+      ],
+      "to": [
+        "council",
+        [
+          -2,
+          -13.13,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "council",
+        [
+          15.13,
+          -2,
+          4.5
+        ]
+      ],
+      "to": [
+        "lookout",
+        [
+          15.13,
+          -2,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "ground",
+        [
+          -20,
+          -21,
+          5
+        ]
+      ],
+      "to": [
+        "gate",
+        [
+          -20,
+          -21,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "lift",
+        [
+          20.55,
+          1,
+          -1
+        ]
+      ],
+      "to": [
+        "market",
+        [
+          20.55,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "healer",
+        [
+          1,
+          22.55,
+          -0.5
+        ]
+      ],
+      "to": [
+        "tavern",
+        [
+          1,
+          22.55,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "lofts",
+        [
+          -18.55,
+          1,
+          0.5
+        ]
+      ],
+      "to": [
+        "workshop",
+        [
+          -18.55,
+          1,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "bells",
+        [
+          4.53,
+          -18.81,
+          0.5
+        ]
+      ],
+      "to": [
+        "council",
+        [
+          4.53,
+          -18.81,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "birds",
+        [
+          18.8,
+          4.51,
+          3.5
+        ]
+      ],
+      "to": [
+        "lookout",
+        [
+          18.8,
+          4.51,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "weavers",
+        [
+          26.53,
+          -18.33,
+          1
+        ]
+      ],
+      "to": [
+        "bells",
+        [
+          26.53,
+          -18.33,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "weavers",
+        [
+          28,
+          19.56,
+          2.5
+        ]
+      ],
+      "to": [
+        "birds",
+        [
+          28,
+          19.56,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "bees",
+        [
+          31.3,
+          5.49,
+          -3
+        ]
+      ],
+      "to": [
+        "lift",
+        [
+          31.3,
+          5.49,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "healer",
+        [
+          19.7,
+          28.9,
+          -1
+        ]
+      ],
+      "to": [
+        "bees",
+        [
+          19.7,
+          28.9,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "lofts",
+        [
+          -8.86,
+          32.26,
+          -3.5
+        ]
+      ],
+      "to": [
+        "healer",
+        [
+          -8.86,
+          32.26,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "garden",
+        [
+          -2.53,
+          20.24,
+          1.5
+        ]
+      ],
+      "to": [
+        "tavern",
+        [
+          -2.53,
+          20.24,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "gate",
+        [
+          -31.06,
+          -2.3,
+          2.5
+        ]
+      ],
+      "to": [
+        "garden",
+        [
+          -31.06,
+          -2.3,
+          0
+        ]
+      ]
+    }
+  ],
+  "markers": "markers.json"
+}

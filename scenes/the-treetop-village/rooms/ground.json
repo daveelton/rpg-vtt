@@ -1,0 +1,12 @@
+{
+  "room": "ground",
+  "model": "ground.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-41.713, -36.214, -1.979],
+    "max": [43.6, 46.407, 5.4]
+  },
+  "doors": []
+}

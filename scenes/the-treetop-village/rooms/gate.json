@@ -1,0 +1,12 @@
+{
+  "room": "gate",
+  "model": "gate.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-37.123, -30.486, -3.554],
+    "max": [-17.924, -1.746, 5.35]
+  },
+  "doors": []
+}

@@ -4,7 +4,11 @@ A 3D tabletop for running a roleplaying game round a TV. The GM moves tokens aro
 
 ![The GM's window, with all six rooms of Callindra Falls](docs/images/gm-window.png)
 
-It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. It comes with four maps to explore, and "Callindra Falls" opens first. You can add maps of your own, made with Claude, Blender or any other 3D tool.
+It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11. It comes with five maps to explore, and "Callindra Falls" opens first. You can add maps of your own, made with Claude, Blender or any other 3D tool.
+
+![The treetop village, with its great tree, platforms and rope walkways](docs/images/treetop-village.jpg)
+
+Choose "The treetop village" to see what a flat map can't show: six floors straight above each other inside a great tree, a stair winding round the outside, and rope walkways that cross at different heights. Untick the top floors under "Rooms" to look into the ones below.
 
 ## Get it running
 
@@ -17,7 +21,7 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5180. The first map takes several seconds to load.
+Then open http://localhost:5180. The first map takes several seconds to load. Each map is slow only the first time, and the treetop village, the largest, takes about 20 seconds.
 
 **On Windows,** if PowerShell says that running scripts is disabled, type `npm.cmd` in place of `npm`.
 

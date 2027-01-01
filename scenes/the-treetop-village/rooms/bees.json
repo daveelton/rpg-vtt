@@ -1,0 +1,12 @@
+{
+  "room": "bees",
+  "model": "bees.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [17.329, 5.241, -5.55],
+    "max": [38.002, 35.604, 5.47]
+  },
+  "doors": []
+}

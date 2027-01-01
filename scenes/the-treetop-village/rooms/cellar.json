@@ -1,0 +1,21 @@
+{
+  "room": "cellar",
+  "model": "cellar.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-11.904, -16, -0.361],
+    "max": [17.171, 13.856, 5.392]
+  },
+  "doors": [
+    {
+      "joint": "cellar_door_swing",
+      "part": "cellar_door_swing",
+      "kind": "swing",
+      "origin": [0.02, -10.15, 0.02],
+      "axis": [0, 0, 1],
+      "limits": [0, 90]
+    }
+  ]
+}

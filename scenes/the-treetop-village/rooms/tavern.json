@@ -1,0 +1,12 @@
+{
+  "room": "tavern",
+  "model": "tavern.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-15.171, -14.299, -2.763],
+    "max": [21.67, 22.55, 5.392]
+  },
+  "doors": []
+}

@@ -1,0 +1,31 @@
+{
+  "room": "council",
+  "model": "council.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-18.143, -20.197, -2.763],
+    "max": [17.171, 25.621, 5.392]
+  },
+  "doors": [
+    {
+      "joint": "council_door_left_swing",
+      "part": "council_door_left_swing",
+      "kind": "swing",
+      "origin": [0.02, -10.15, 0.02],
+      "axis": [0, 0, 1],
+      "limits": [0, 90]
+    },
+    {
+      "joint": "council_door_right_swing",
+      "part": "council_door_right_swing",
+      "kind": "swing",
+      "origin": [1.98, -10.15, 0.02],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "council_door_left_swing",
+      "ratio": -1
+    }
+  ]
+}
