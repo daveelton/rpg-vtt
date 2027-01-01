@@ -34,6 +34,9 @@ export class RoomSurfaces {
   private readonly cuts = new Set<number>();
   /** Answers already worked out, by x and then y, to the millimetre. */
   private readonly known = new Map<number, Map<number, number[]>>();
+  private count = 0;
+  /** How many answers to keep. Work goes from one part of a room to the next, so older ones are hardly asked for again. */
+  private static readonly KEEP = 100_000;
 
   /** Other rooms' surfaces to be taken together with these. */
   private readonly others: readonly RoomSurfaces[];
@@ -204,8 +207,22 @@ export class RoomSurfaces {
     let answers = this.known.get(column);
     if (!answers) this.known.set(column, (answers = new Map()));
     let heights = answers.get(row);
-    if (!heights) answers.set(row, (heights = this.findStandingHeights(x, y)));
+    if (!heights) {
+      answers.set(row, (heights = this.findStandingHeights(x, y)));
+      if (++this.count >= RoomSurfaces.KEEP) this.forget();
+    }
     return heights;
+  }
+
+  /** How many answers are kept at the moment. */
+  get remembered(): number {
+    return this.count;
+  }
+
+  /** Lets go of the answers worked out so far. They are found again if asked for. */
+  forget(): void {
+    this.known.clear();
+    this.count = 0;
   }
 
   private findStandingHeights(x: number, y: number): number[] {

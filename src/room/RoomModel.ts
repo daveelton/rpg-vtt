@@ -58,6 +58,7 @@ export class RoomModel {
     this.isGridMarked = isMarked;
     const bounds = new Box3(new Vector3(...info.bounds.min), new Vector3(...info.bounds.max)).translate(placement);
     this.squares = new SquareFinder(this.surfaces, info.squareSize, this.grid).find(bounds, [...this.leaves.values()]);
+    this.surfaces.forget();
   }
 
   /** hide: parts to leave out altogether, such as one that another room has too. */

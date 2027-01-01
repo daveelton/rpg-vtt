@@ -1,6 +1,6 @@
 import {
   AmbientLight, Box3, Color, DirectionalLight, DoubleSide, HemisphereLight, MOUSE, OrthographicCamera, PerspectiveCamera, Plane,
-  Raycaster, Scene, TOUCH, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side,
+  Raycaster, Scene, TOUCH, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side, type Texture,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
@@ -74,13 +74,26 @@ export class BoardView {
   /** Puts a scene on show in place of the last one, with all of it in view. Call it before adding views of the scene. */
   show(place: SceneModel): void {
     this.zoomWatchers.length = 0; // they belonged to the last scene
-    if (this.place) this.scene.remove(this.place.model);
+    if (this.place) this.clear(this.place);
     this.place = place;
     this.sides.clear();
     this.colors.clear();
     this.scene.add(place.model);
     this.frame(() => true);
     this.cutAbove(this.cut.constant);
+  }
+
+  /** Takes a scene off the board, and its shapes and pictures off the graphics card. */
+  private clear({ model }: SceneModel): void {
+    this.scene.remove(model);
+    model.traverse((node) => {
+      const { geometry, material } = node as Mesh;
+      geometry?.dispose();
+      for (const one of material ? [material].flat() : []) {
+        for (const value of Object.values(one)) if (value?.isTexture) (value as Texture).dispose();
+        one.dispose();
+      }
+    });
   }
 
   /** Looks at some of the rooms, with all of them in view, getting there smoothly or at once. */

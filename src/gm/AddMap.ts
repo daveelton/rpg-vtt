@@ -28,6 +28,8 @@ export class AddMap {
       this.picker.value = ""; // so that the same file can be chosen again, once mended
       if (files.length > 0) void this.read(Promise.resolve(files.map((file) => ({ path: file.name, file }))));
     });
+    // The buttons hold the whole map. It may have been opened again by the time this is heard.
+    this.dialog.addEventListener("close", () => { if (!this.dialog.open) this.dialog.replaceChildren(); });
     this.dialog.addEventListener("cancel", (e) => { if (this.isBusy) e.preventDefault(); });
     this.listen();
   }

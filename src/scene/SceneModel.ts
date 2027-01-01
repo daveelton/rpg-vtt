@@ -71,6 +71,7 @@ export class SceneModel {
       .filter((join) => rooms.has(join.from[0]) && rooms.has(join.to[0]))
       .map((join) => this.join(join));
     this.squares = SquareMap.together([...[...rooms.values()].map((room) => room.squares), ...strips.filter((s) => s !== undefined)]);
+    for (const { surfaces } of rooms.values()) surfaces.forget();
     this.doors = this.findDoors(info);
     for (const { door, models } of this.doors) for (const model of models) {
       this.solids.push({ model, rooms: door.rooms });
