@@ -18,7 +18,8 @@
   #tabs button:hover { background: #e8eef0; }
   #tabs button[aria-selected=true] { background: #d5e3e8; font-weight: 600; }
   #tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
-  #undo { margin-left: 14px; }
+  #tabs { margin-right: 10px; }
+  #undo { margin-left: auto; }
   #status { bottom: 12px; left: 12px; padding: 8px 14px; max-width: min(560px, calc(100vw - 340px)); }
   #panels { top: 12px; right: 12px; width: 252px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px 12px; box-sizing: border-box; }
   #panels:empty { display: none; }
@@ -114,7 +115,6 @@
     <div id="tabs"></div>
     <button type="button" id="undo" disabled>Undo</button>
   </div>
-  <div id="session-page" class="controls" hidden></div>
   <div id="map-page" class="controls">
     <label>Map <select id="map"></select></label>
     <button type="button" id="add" title="Or drop its file anywhere on this page">Add a map…</button>
@@ -136,6 +136,7 @@
     </div>
   </div>
   <div id="settings-page" hidden></div>
+  <div id="session-page" class="controls" hidden></div>
 </form>
 <aside id="panels"></aside>
 <output id="status">Loading…</output>
