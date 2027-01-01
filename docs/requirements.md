@@ -64,7 +64,7 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 
 ## Later
 
-- **A server,** so that players can use their own computers, each with their own camera, and a room can be shown to only some of them.
+- **A server,** so that players can use their own computers, each with their own camera, and a room can be shown to only some of them. This is the likely route once playtesting in person, round one screen, is done. Until then nothing is built for it, but a choice that would stand in its way is worth avoiding.
 - **How a run is decided:** a set distance, a die roll, or asked for each time. In SWADE it is partly a roll.
 - **"Peeking":** a brief look through a door into a room that stays hidden.
 - **Hiding tokens more simply.** A token can be hidden by itself or along with its whole room, and the two are odd side by side. Wait for play to show what is wanted.
