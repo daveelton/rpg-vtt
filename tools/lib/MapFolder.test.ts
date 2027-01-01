@@ -85,7 +85,7 @@ test("every map that comes with the app can be opened, and gives way to one of t
   const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-"));
   t.after(() => rmSync(mine, { recursive: true }));
   const bundled = MyMaps.offered(mine);
-  assert.equal(bundled[0].title, "Callindra Falls"); // the first is what opens on the first visit
+  assert.equal(bundled[0].title, "The treetop village"); // the first is what opens on the first visit
   for (const { title, folder } of bundled) {
     const { scene, rooms } = JSON.parse(readFileSync(join(import.meta.dirname, "../../scenes", folder, "scene.json"), "utf8"));
     assert.equal(scene, title);
