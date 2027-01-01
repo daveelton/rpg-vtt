@@ -4,6 +4,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
+import { LedgesView } from "./LedgesView.ts";
 
 /** A point in the window, such as where the pointer is. */
 export type Spot = Pick<MouseEvent, "clientX" | "clientY">;
@@ -33,6 +34,7 @@ export class BoardView {
   /** Looks straight down, with no perspective, so the board reads as a flat map. */
   private readonly topCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 400);
   private readonly topOrbit: OrbitControls;
+  private readonly ledges = new LedgesView();
   private fromAbove = false;
   private place?: SceneModel;
   /** Hides whatever part of the rooms is above it. */
@@ -52,7 +54,7 @@ export class BoardView {
     this.scene.background = new Color("#dde6e9");
     const sun = new DirectionalLight("#fff6e6", 2);
     sun.position.set(-20, 40, 25);
-    this.scene.add(new AmbientLight("#ffffff", 0.7), new HemisphereLight("#ffffff", "#8899a0", 1.2), sun);
+    this.scene.add(new AmbientLight("#ffffff", 0.7), new HemisphereLight("#ffffff", "#8899a0", 1.2), sun, this.ledges.mesh);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.localClippingEnabled = true;
     this.canvas = this.renderer.domElement;
@@ -79,6 +81,8 @@ export class BoardView {
     this.sides.clear();
     this.colors.clear();
     this.scene.add(place.model);
+    for (const { model } of place.solids) LedgesView.include(model);
+    this.ledges.follow(place.squares);
     this.frame(() => true);
     this.cutAbove(this.cut.constant);
   }
@@ -342,6 +346,8 @@ export class BoardView {
     requestAnimationFrame((now) => {
       this.drawPending = false;
       for (const step of this.animations) if (!step(now)) this.animations.delete(step);
+      this.ledges.mesh.visible = this.fromAbove;
+      if (this.fromAbove) this.ledges.measure(this.renderer, this.scene, this.topCamera, this.cut, this.roomsShown.map(({ id }) => id).join());
       this.renderer.render(this.scene, this.fromAbove ? this.topCamera : this.camera);
       if (this.poseChanged) {
         this.poseChanged = false;
