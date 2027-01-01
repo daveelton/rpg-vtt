@@ -20,7 +20,7 @@ export class MyMaps {
   private static readonly PART = /^(scene\.json|markers\.json|rooms\/[^/\\]+\.(glb|json)|squares\/(rooms|joins)\/[^/\\]+\.json)$/;
   /** A file of squares kept for a map, which may be one that comes with the app. */
   private static readonly SQUARES = /^\/((?:my-maps\/)?[^/]+)\/(squares\/(?:rooms|joins)\/[^/\\]+\.json)$/;
-  private static readonly SCENES = resolve(import.meta.dirname, "../../scenes");
+  static readonly SCENES = resolve(import.meta.dirname, "../../scenes");
   private static readonly BUNDLED = resolve(MyMaps.SCENES, "maps.json");
 
   static list(folder = MyMaps.FOLDER): MapChoice[] {
@@ -94,7 +94,8 @@ export class MyMaps {
     return [...MyMaps.bundled().filter((map) => !names.has(map.folder)), ...own];
   }
 
-  private static bundled(): MapChoice[] {
+  /** Those that come with the app, with the first to open at the top. */
+  static bundled(): MapChoice[] {
     return JSON.parse(readFileSync(MyMaps.BUNDLED, "utf8"));
   }
 
