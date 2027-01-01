@@ -11,6 +11,9 @@ interface Column {
 export class RoomsPanel {
   readonly element: HTMLElement;
   private readonly game: Game;
+  /** Called with the room whose row the pointer is on, and with nothing when it leaves. */
+  private readonly point: (room: string | undefined) => void;
+  private readonly rows = new Map<string, HTMLElement>();
   private readonly ticks: { input: HTMLInputElement; rooms: readonly string[]; column: Column }[] = [];
 
   private static readonly COLUMNS: Column[] = [
@@ -20,9 +23,16 @@ export class RoomsPanel {
   ];
 
   /** titles: each room's name, and what to call it. */
-  constructor(game: Game, titles: ReadonlyMap<string, string>) {
+  constructor(game: Game, titles: ReadonlyMap<string, string>, point: (room: string | undefined) => void) {
     this.game = game;
-    const rows = [...titles].map(([name, title]) => this.row(title, [name]));
+    this.point = point;
+    const rows = [...titles].map(([name, title]) => {
+      const row = this.row(title, [name]);
+      row.onpointerenter = () => this.point(name);
+      row.onpointerleave = () => this.point(undefined);
+      this.rows.set(name, row);
+      return row;
+    });
     if (titles.size > 1) rows.unshift(this.row("All rooms", [...titles.keys()]));
     this.element = Html.make("details", { open: true },
       Html.make("summary", {}, "Rooms"),
@@ -37,11 +47,19 @@ export class RoomsPanel {
   private row(title: string, rooms: readonly string[]): HTMLElement {
     const cells = RoomsPanel.COLUMNS.map((column) => {
       const input = Html.make("input", { type: "checkbox", ariaLabel: `${title}: ${column.heading}` });
-      input.onchange = () => this.game.setRoomViews(rooms, column.set(input.checked));
+      input.onchange = () => {
+        this.point(undefined); // so that the room is seen as it now is
+        this.game.setRoomViews(rooms, column.set(input.checked));
+      };
       this.ticks.push({ input, rooms, column });
       return Html.make("td", {}, input);
     });
     return Html.make("tr", {}, Html.make("th", { scope: "row" }, title), ...cells);
+  }
+
+  /** Marks the rows of the rooms that are pointed at on the map. */
+  mark(rooms: readonly string[]): void {
+    for (const [name, row] of this.rows) row.classList.toggle("marked", rooms.includes(name));
   }
 
   refresh(): void {

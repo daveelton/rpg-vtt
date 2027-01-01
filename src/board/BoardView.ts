@@ -1,6 +1,6 @@
 import {
   AmbientLight, Box3, Color, DirectionalLight, DoubleSide, HemisphereLight, MOUSE, OrthographicCamera, PerspectiveCamera, Plane,
-  Raycaster, Scene, TOUCH, Vector2, Vector3, WebGLRenderer, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side, type Texture,
+  Raycaster, Scene, TOUCH, Vector2, Vector3, WebGLRenderer, type Intersection, type Material, type Mesh, type MeshStandardMaterial, type Object3D, type Side, type Texture,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
@@ -40,6 +40,10 @@ export class BoardView {
   /** Whether the pointer is on a room that is on show. */
   isPointedAt = false;
   private pointerWatcher?: { squares: () => Object3D[]; tell: () => void };
+  private roomWatcher?: (rooms: readonly string[]) => void;
+  private roomsPointedAt: readonly string[] = [];
+  private pointer?: Spot;
+  private roomSearch?: ReturnType<typeof setTimeout>;
   private fromAbove = false;
   private place?: SceneModel;
   /** Hides whatever part of the rooms is above it. */
@@ -90,7 +94,26 @@ export class BoardView {
     this.pointerWatcher = { squares, tell };
   }
 
+  /** Tells which rooms the pointer is on: none, one, or both for something that joins two, such as a door. */
+  watchRooms(tell: (rooms: readonly string[]) => void): void {
+    this.roomWatcher = tell;
+  }
+
+  /** Not at every move of the pointer, as looking through all of every room is slow on a large map. */
+  private findRooms(): void {
+    if (!this.roomWatcher) return;
+    this.roomSearch ??= setTimeout(() => {
+      this.roomSearch = undefined;
+      const rooms = this.pointer ? this.roomsAt(this.pointer) : [];
+      if (rooms.join() === this.roomsPointedAt.join()) return;
+      this.roomsPointedAt = rooms;
+      this.roomWatcher!(rooms);
+    }, 80);
+  }
+
   private follow(pointer: Spot | undefined): void {
+    this.pointer = pointer && { clientX: pointer.clientX, clientY: pointer.clientY };
+    this.findRooms();
     const { pointerWatcher: watcher } = this;
     if (!watcher) return;
     const isOn = !!pointer && !!this.place && (!!this.hit(pointer, watcher.squares()) || !!this.roomAt(pointer));
@@ -339,7 +362,20 @@ export class BoardView {
 
   /** The same, in three.js's axes. */
   private seenAt(e: Spot): Vector3 | undefined {
-    return this.rayTo(e).intersectObjects(this.roomsShown, true).find(({ point }) => point.y < this.cut.constant)?.point;
+    return this.seen(e)?.point;
+  }
+
+  /** The rooms that what is under the pointer belongs to. */
+  private roomsAt(e: Spot): readonly string[] {
+    for (let part = this.seen(e)?.object ?? null; part; part = part.parent) {
+      const solid = this.place!.solids.find(({ model }) => model === part);
+      if (solid) return solid.rooms;
+    }
+    return [];
+  }
+
+  private seen(e: Spot): Intersection | undefined {
+    return this.rayTo(e).intersectObjects(this.roomsShown, true).find(({ point }) => point.y < this.cut.constant);
   }
 
   /** Where the pointer meets a height, in the scene's axes. */

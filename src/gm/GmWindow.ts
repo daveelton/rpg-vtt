@@ -79,6 +79,10 @@ export class GmWindow {
   private strokeAt = { x: 0, y: 0 };
   /** Which squares are in view just now. */
   private isSquareShown: (square: Square) => boolean = () => true;
+  /** The room pointed at in the list, which the board then picks out. */
+  private listedRoom?: string;
+  /** What the rooms under the pointer are called. */
+  private pointedRooms = "";
   /** Whether the next square clicked gets a new token. */
   private placing = false;
 
@@ -167,7 +171,15 @@ export class GmWindow {
         this.gamePanel.tell(`The map has changed since this was saved. Moved to the nearest square: ${names}.`);
       }
       this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh(), (token) => this.regions!.surround(token));
-      this.roomsPanel = new RoomsPanel(game, place.titles);
+      this.listedRoom = undefined;
+      this.pointedRooms = "";
+      const roomsPanel = new RoomsPanel(game, place.titles, (room) => { this.listedRoom = room; this.lightRooms(); });
+      this.roomsPanel = roomsPanel;
+      this.board.watchRooms((rooms) => {
+        roomsPanel.mark(rooms);
+        this.pointedRooms = place.titles.size > 1 ? rooms.map((room) => place.titles.get(room)).join(" and ") : "";
+        this.nameRooms();
+      });
       this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element);
       game.watch((change) => this.follow(change));
       this.regions.followGame();
@@ -435,11 +447,23 @@ export class GmWindow {
           && game.tokensOn(square).length === 0;
       });
       this.tokens!.fade((token) => !game.playersSee(token));
-      this.outlines!.show((rooms) => (asPlayers || inView(rooms) ? "none" : game.playersSeeAny(rooms) ? "seen" : "unseen"));
-      this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : game.playersSeeAny(rooms) ? "plain" : "dark"));
+      this.lightRooms();
       if (this.inHand && !isShown(this.inHand.token)) this.inHand = undefined; // out of sight, so not in hand
     }
     this.pickUp(this.inHand?.token);
+  }
+
+  /**
+   * Draws the rooms the players can see bright, and the rest dark. Out of the GM's view, their outlines are red or grey.
+   * A room pointed at in the list is drawn the other way, so that it can be found.
+   */
+  private lightRooms(): void {
+    const { game } = this, asPlayers = this.asPlayers.checked;
+    if (!game) return;
+    const inView = (rooms: readonly string[]) => (asPlayers ? game.playersSeeAny(rooms) : game.gmSeesAny(rooms));
+    const isBright = (rooms: readonly string[]) => rooms.some((room) => game.playersSeeAny([room]) !== (room === this.listedRoom));
+    this.outlines!.show((rooms) => (asPlayers || inView(rooms) ? "none" : isBright(rooms) ? "seen" : "unseen"));
+    this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : isBright(rooms) ? "plain" : "dark"));
   }
 
   private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker; door?: Door; region?: Region } {
@@ -471,6 +495,13 @@ export class GmWindow {
     this.describe(token ? undefined : square);
     if (region) this.status.textContent = this.regions!.adviceOn(region);
     if (door) this.status.textContent = `${door.title}: ${this.game!.isOpen(door) ? "open. Click to shut it." : "shut. Click to open it."}`;
+    if (region || door) this.nameRooms();
+  }
+
+  /** Says above the advice which room the pointer is on, as its row in the list may be out of sight. Not while a move or a region is being chosen. */
+  private nameRooms(): void {
+    this.status.querySelector(".room")?.remove();
+    if (this.pointedRooms && !this.inHand && !this.regions?.isPlacing) this.status.prepend(Html.make("div", { className: "room" }, this.pointedRooms));
   }
 
   /** Draws the squares while the pointer is on the map or one is to be chosen, and otherwise leaves the map clear. */
@@ -508,6 +539,7 @@ export class GmWindow {
       if (this.showChallenges.checked && this.game) {
         this.status.append(WaysView.line(ChallengesView.COLOR, "a climb or a squeeze between two squares"));
       }
+      this.nameRooms();
       return;
     }
     const { name } = options.token.details, { move, run } = options.ranges;

@@ -25,6 +25,7 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - Several rooms can be on show at once, joined where they meet. Changing from one model to another broke the flow of the game.
 - Each window has its own camera. The GM can bring the players' view to their own, for a glimpse through a doorway, but it never follows by itself, as that gives away what the GM is up to.
 - The GM can clear a room out of their own view, and is still reminded that it is there.
+- The GM can tell which room on the map is which in the list, from either one.
 
 **Areas for spells and blasts**
 - Lay a see-through shape on the board, and show the squares it crosses and where it cuts through tokens. Who is caught is for the people at the table.
