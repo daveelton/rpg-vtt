@@ -2,12 +2,13 @@ import type { BoardPose, BoardView } from "../board/BoardView.ts";
 import type { Change, Game } from "../game/Game.ts";
 import type { Token } from "../game/Token.ts";
 import { PlayersLink, type FromPlayers, type HeldToken, type ToPlayers } from "../players/PlayersLink.ts";
-import type { MapChoice } from "../scene/MapList.ts";
+import { MapList, type MapChoice } from "../scene/MapList.ts";
 import type { Square } from "../squares/SquareMap.ts";
 
 /** Keeps the players' window up to date with the game. It looks where it likes, until the GM snaps it to their own view. */
 export class PlayersFeed {
-  private readonly link = new PlayersLink<ToPlayers, FromPlayers>(() => {
+  private readonly link = new PlayersLink<ToPlayers, FromPlayers>("GM", ({ map }) => {
+    if (map && (!this.map || MapList.key(map) !== MapList.key(this.map))) return; // it is showing another GM's window's map
     this.isWatched = true;
     this.sendBoard();
     this.onWatched?.();
@@ -79,6 +80,10 @@ export class PlayersFeed {
       }
     }
     this.link.send({ kind: "game", game: game.copyForPlayers() });
+  }
+
+  close(): void {
+    this.link.close();
   }
 
   private sendBoard(): void {

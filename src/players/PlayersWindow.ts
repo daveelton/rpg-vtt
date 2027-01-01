@@ -17,7 +17,7 @@ import { PlayersLink, type FromPlayers, type HeldToken, type ToPlayers } from ".
  */
 export class PlayersWindow {
   private readonly board = new BoardView();
-  private readonly link = new PlayersLink<FromPlayers, ToPlayers>((message) => void this.hear(message));
+  private readonly link = new PlayersLink<FromPlayers, ToPlayers>("players", (message) => void this.hear(message));
   private readonly notice = document.querySelector<HTMLElement>("#notice")!;
   private readonly caption = document.querySelector<HTMLElement>("#caption")!;
   private readonly ways = new WaysView();
@@ -91,7 +91,7 @@ export class PlayersWindow {
       this.doors = new DoorsView(game, place.doors, this.board);
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.doors.group, regions.group);
       this.game = game;
-      this.link.send({ kind: "hello" }); // things may have changed while this was loading
+      this.link.send({ kind: "hello", map: message.map }); // things may have changed while this was loading
       this.isViewUnset = true;
       this.cut = Infinity;
       this.board.cutAbove(Infinity);

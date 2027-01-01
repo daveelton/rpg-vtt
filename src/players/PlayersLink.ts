@@ -19,21 +19,32 @@ export type ToPlayers =
   /** Look at all the rooms that are shown. */
   | { kind: "centre" };
 
-/** What the players' window says: only that it is there, and would like to catch up. */
-export type FromPlayers = { kind: "hello" };
+/** What the players' window says: only that it is there, and would like to catch up. map: the one it has loaded, if any. */
+export type FromPlayers = { kind: "hello"; map?: MapChoice };
 
 /**
  * The line between the GM's window and the players', in one browser and without a
  * server. A server could carry the same messages over the network.
+ * Each side hears only the other. There may be several of either, and GM's windows that heard
+ * each other would answer without end.
  */
 export class PlayersLink<Out, In> {
-  private readonly channel = new BroadcastChannel("rpg-vtt players");
+  private readonly mouth: BroadcastChannel;
+  private readonly ear: BroadcastChannel;
 
-  constructor(onMessage: (message: In) => void) {
-    this.channel.onmessage = ({ data }) => onMessage(data);
+  /** side: whose window this is. */
+  constructor(side: "GM" | "players", onMessage: (message: In) => void) {
+    this.mouth = new BroadcastChannel(`rpg-vtt from ${side}`);
+    this.ear = new BroadcastChannel(`rpg-vtt from ${side === "GM" ? "players" : "GM"}`);
+    this.ear.onmessage = ({ data }) => onMessage(data);
   }
 
   send(message: Out): void {
-    this.channel.postMessage(message);
+    this.mouth.postMessage(message);
+  }
+
+  close(): void {
+    this.mouth.close();
+    this.ear.close();
   }
 }

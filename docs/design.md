@@ -94,7 +94,7 @@ The GM can take a room out of their own view and leave it in the players'. A das
 
 A room starts hidden from the players. Showing it does not show the tokens in it, so an ambush isn't given away. What the players may not know about the game is left out of what is sent, not only of what is drawn. The exception is the 3D models: the players' window loads every room and doesn't draw the hidden ones, so that a room can appear at once.
 
-The windows talk through the browser's `BroadcastChannel`. A server could carry the same messages, one set for each player; `Game` already records which players may see a room, though the page only offers everyone.
+The windows talk through the browser's `BroadcastChannel`. The GM's and the players' each have one to speak on, and hear only the other's. When they shared one, GM's windows answered each other without end: three, left open for three quarters of an hour, used up a Mac's memory and froze it. A server could carry the same messages, one set for each player; `Game` already records which players may see a room, though the page only offers everyone.
 
 Games are kept in the browser, one for each map, and can be saved to files. Squares are written down by where they are, so a saved game survives changes to how squares are found.
 
