@@ -41,6 +41,7 @@ export class PlayersWindow {
     document.body.prepend(this.board.canvas);
     addEventListener("dblclick", () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
     this.settings.watch(() => this.refresh());
+    this.board.watchPointer(() => this.squares?.targets ?? [], () => this.showHeld());
     this.link.send({ kind: "hello" });
   }
 
@@ -147,6 +148,7 @@ export class PlayersWindow {
     const token = held && game?.tokens.find(({ id }) => id === held.id);
     const options = token && game!.optionsFor(token);
     this.squares?.shade(options);
+    if (this.squares) this.squares.isDrawn = this.board.isPointedAt || !!options;
     const lines = this.ways.show(options, held?.to && game!.squares.nearest(held.to));
     this.caption.replaceChildren(...lines);
     this.caption.hidden = lines.length === 0;

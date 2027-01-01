@@ -11,6 +11,8 @@ type Paint = [r: number, g: number, b: number, a: number];
 /** Draws a room's squares as sheets lying on its surfaces. */
 export class SquaresView {
   readonly group = new Group();
+  /** All of it that can be seen. */
+  private readonly drawn = new Group();
   /**
    * Unseen sheets to point at, with no gaps between neighbours: a gap in a gallery
    * would let the pointer through to the floor below. userData.square is each one's square.
@@ -56,12 +58,17 @@ export class SquaresView {
     this.map = map;
   }
 
+  /** Whether the squares are drawn. They can be pointed at either way. */
+  set isDrawn(on: boolean) {
+    this.drawn.visible = on;
+  }
+
   /** Draws every square afresh. */
   rebuild(showLeftOut: boolean): void {
     for (const { target } of this.bySquare.values()) target.geometry.dispose();
     this.bySquare.clear();
     this.group.clear();
-    for (const hatch of this.hatching.values()) this.group.add(hatch);
+    this.group.add(this.drawn);
     // Nobody can get to those left out, but a token can still be put there once they show.
     const all = [...this.map.squares, ...(showLeftOut ? this.map.leftOut : [])];
     all.forEach((square, at) => {
@@ -78,7 +85,7 @@ export class SquaresView {
       drawn.geometry.dispose();
       drawn.geometry = new BufferGeometry().setAttribute("position", position);
       if (drawn !== this.inners) drawn.geometry.setAttribute("color", new Float32BufferAttribute(new Float32Array(all.length * 16), 4));
-      this.group.add(drawn);
+      this.drawn.add(drawn);
     }
     this.shade(undefined);
     this.filter(this.isShown);
@@ -126,7 +133,7 @@ export class SquaresView {
       const hatch = new LineSegments(new BufferGeometry().setAttribute("position", new Float32BufferAttribute(lines, 3)), SquaresView.HATCH);
       hatch.visible = this.isShown(square);
       this.hatching.set(square, hatch);
-      this.group.add(hatch);
+      this.drawn.add(hatch);
     }
   }
 

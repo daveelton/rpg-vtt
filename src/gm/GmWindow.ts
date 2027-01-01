@@ -236,6 +236,7 @@ export class GmWindow {
 
   private listen(): void {
     this.players.onWatched = () => this.describe();
+    this.board.watchPointer(() => this.squares?.targets ?? [], () => this.drawSquares());
     this.settings.watch(() => {
       this.regions?.followSettings();
       this.game?.setRules(this.settings.rules);
@@ -470,6 +471,15 @@ export class GmWindow {
     if (door) this.status.textContent = `${door.title}: ${this.game!.isOpen(door) ? "open. Click to shut it." : "shut. Click to open it."}`;
   }
 
+  /** Draws the squares while the pointer is on the map or one is to be chosen, and otherwise leaves the map clear. */
+  private drawSquares(): void {
+    if (this.squares) {
+      this.squares.isDrawn = this.board.isPointedAt || !!this.inHand || this.placing || this.marking.checked || this.showLost.checked
+        || !!this.regions?.isPlacing;
+    }
+    this.board.draw();
+  }
+
   /** Shows the ways to a square and what they cost, or else what to do next. */
   private describe(over?: Square): void {
     const last = this.regions?.lastStep ?? this.game?.lastDone;
@@ -480,7 +490,7 @@ export class GmWindow {
     const lines = this.ways.show(options, to);
     this.players.hold(options?.token, to);
     this.board.leaveDrag(this.regions?.isPainting ?? false);
-    this.board.draw();
+    this.drawSquares();
     if (!options) {
       this.status.textContent = !this.game ? ""
         : this.regions?.isPlacing ? this.regions.advice

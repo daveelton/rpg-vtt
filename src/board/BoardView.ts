@@ -35,6 +35,9 @@ export class BoardView {
   private readonly topCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 400);
   private readonly topOrbit: OrbitControls;
   private readonly ledges = new LedgesView();
+  /** Whether the pointer is on a room that is on show. */
+  isPointedAt = false;
+  private pointerWatcher?: { squares: () => Object3D[]; tell: () => void };
   private fromAbove = false;
   private place?: SceneModel;
   /** Hides whatever part of the rooms is above it. */
@@ -69,8 +72,29 @@ export class BoardView {
       orbit.addEventListener("change", () => { this.tellZoom(); this.tellPose(); });
       orbit.addEventListener("start", () => { this.goal = undefined; }); // whoever takes the mouse has the camera
     }
+    // While the view is being dragged, it stays as it was when the button went down.
+    this.canvas.addEventListener("pointermove", (e) => { if (e.buttons === 0) this.follow(e); });
+    this.canvas.addEventListener("pointerdown", (e) => this.follow(e));
+    this.canvas.addEventListener("pointerleave", () => this.follow(undefined));
     addEventListener("resize", () => this.fit());
     this.fit();
+  }
+
+  /**
+   * Tells when the pointer comes onto a room, and when it leaves for the background or for something over the board.
+   * squares: what can be pointed at on the floor. They are tried first, as trying all of every room is slow on a large map.
+   */
+  watchPointer(squares: () => Object3D[], tell: () => void): void {
+    this.pointerWatcher = { squares, tell };
+  }
+
+  private follow(pointer: Spot | undefined): void {
+    const { pointerWatcher: watcher } = this;
+    if (!watcher) return;
+    const isOn = !!pointer && !!this.place && (!!this.hit(pointer, watcher.squares()) || !!this.roomAt(pointer));
+    if (isOn === this.isPointedAt) return;
+    this.isPointedAt = isOn;
+    watcher.tell();
   }
 
   /** Puts a scene on show in place of the last one, with all of it in view. Call it before adding views of the scene. */
