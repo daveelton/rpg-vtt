@@ -17,7 +17,7 @@ This is the treetop village, the map it opens with. It has six floors straight a
 | **Lay down a blast** in three dimensions. Spheres, cones, walls and more show what they cover, and how high they reach. | **Open a building floor by floor.** Hide the floors above to look into a room. Point at a hidden one in the list and it appears as a ghost. |
 
 - **Any game.** It measures and shows, and leaves the rules to the people at the table. It knows the usual blast sizes for Savage Worlds and D&D, and every size can be changed.
-- **Any place.** Six maps come with it: a treetop village, a grand hall, a roadside inn, a 1920s hotel, a cavern, and one that is badly made on purpose. Make your own with Claude, Blender or any other 3D tool. Claude made the village from a written description.
+- **Any place.** Six maps come with it: a treetop village, a grand hall, a roadside inn, a 1920s hotel, a cavern, and one that is badly made on purpose. Make your own with Claude, Blender or any other 3D tool. Claude made the village from a written description, and an AI can turn a flat map you already have into a 3D one.
 - **Your secrets are safe.** The players have a window of their own for the TV. Rooms stay hidden until you show them, and showing a room doesn't show who is lurking in it.
 - **Yours to keep.** It is free, runs on your own computer, and needs no account.
 
@@ -25,7 +25,7 @@ It is early days: made for one computer with a TV as a second screen, and tried 
 
 ## Get it running
 
-You need [Node.js](https://nodejs.org) 22.18 or newer, and nothing else. Blender is only one way to make maps of your own: neither the app nor its scripts use it.
+You need [Node.js](https://nodejs.org) 22.18 or newer, and nothing else. You can make maps of your own in Blender, but you don't need it: neither the app nor its scripts use it. There are also [instructions](docs/making-rooms.md) that let an AI agent make a map from your description, or from a flat map of yours, such as a PDF or one drawn by hand.
 
 In the project's folder:
 
@@ -63,7 +63,7 @@ For a real game the TV has to be a second display, not a mirror of the GM's scre
 
 **If someone gives you a map,** drop its file anywhere on the GM's window. The app says what doesn't fit, if anything, and adds it to your list. To try it, use one of the files in [examples/](examples/).
 
-**To make one,** give an AI your idea and a link to [docs/making-rooms.md](docs/making-rooms.md), or follow that page yourself. Claude can use 3D Builds; anything else that can save a `.glb` file works too. If the app finds something to put right, copy its report back to whoever made the map, and drop the mended file on the window again.
+**To make one,** give an AI your idea, or a flat map you already have, and a link to [docs/making-rooms.md](docs/making-rooms.md), or follow that page yourself. Claude can use 3D Builds; anything else that can save a `.glb` file works too. If the app finds something to put right, copy its report back to whoever made the map, and drop the mended file on the window again.
 
 Your maps are kept in `my-maps/`, which updates never touch. `node tools/add-map.ts` does the same from the command line.
 

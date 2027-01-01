@@ -2,6 +2,13 @@
 
 A map is one or more rooms: full-size 3D models to look at and move figures around in, like a battle map. Anyone can make one, with any 3D tool or AI that can save a `.glb` file, or with Claude in 3D Builds.
 
+## Starting from a flat map
+
+- **Make each square of the drawing one 2 m square,** whatever it stands for in the drawing's own scale. If its walls are drawn inside the outer squares, move them out to the grid lines.
+- **List what is on it before building,** with the square each thing is in, and go through the list again at the end. Say what you left out or changed.
+- **Decide the heights,** as the drawing doesn't give them, and say what you chose. 3 m is right for a platform that people walk under.
+- **Only hand on what you may.** A map from a book or a shop belongs to its maker, and so does a model made from it. Keep it for your own games unless they allow more.
+
 ## What a room needs
 
 - **One grid.** The room is played on 2 m squares, with grid lines at every multiple of 2 from the room's own 0, 0. Mark them on the floor as tiles, lines or a picture, all on that single grid. Put the inside faces of walls and the ends of stairs on its lines. A doorway is one square wide, or narrower in the middle of a square. If two parts of a room don't connect, make them two rooms.
