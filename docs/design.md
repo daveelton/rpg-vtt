@@ -21,7 +21,7 @@ Leaves and grass are pushed through, not stood on. The finder knows them by the 
 
 A move is easy, or challenging. It is challenging if it needs a **climb** (a lip above a step and up to head height) or a **squeeze** (narrower than a set width), or enters **a square the GM has marked**. It is the move that is challenging, not the place: getting onto a table is hard, standing on it isn't. "Show climbs and squeezes" marks those joins in red (`ChallengesView`). "Mark rough ground" is how the GM marks a square, for mud or rubble. A new game starts with the plainly uneven ones marked, such as the tops of boulders. `SquareFinder` tells those from stairs, slopes and tables by how far the ground strays from flat.
 
-`Routes` finds the cheapest way. By default every second diagonal counts as two, and a challenging square uses double. Both are settings, as rule sets differ. An easy way is always offered if there is one, with a challenging one beside it when that is cheaper.
+`Routes` finds the cheapest way. By default every second diagonal counts as two, and a challenging square uses double. How movement is counted is a setting for the whole app, filled in by the rule set. An easy way is always offered if there is one, with a challenging one beside it when that is cheaper.
 
 Each move is counted afresh, so two short diagonals cost one each. Whether that matters is for play to show.
 
@@ -77,11 +77,13 @@ The same sums are done twice: in each shape's `outside`, to find the squares, an
 
 **The rule set** is a setting for the whole app (`Settings`), kept in the browser. `RuleSet` says what each shape starts as, what it is called, which sizes are on show, and which shapes are offered first. The rest is folded under "Advanced", so that a GM sees only what they are likely to need. The D20 sizes and order come from the shapes of the spells and monsters in the free D&D rules. The Savage Worlds ones are the printed templates. A region keeps the rules it was made for when the setting is changed.
 
+Choosing a rule set also fills in how movement is counted (`RuleSet.rules` and `ranges`), and each of those can then be changed. They hold for every map, so the map that is open follows at once, and any other when it is next opened. A saved game still writes them down, as the players' window needs them. For D&D 5e every diagonal is one square, as counting every second one as two is optional there. Nothing official was found for Savage Worlds, so it keeps the usual count.
+
 ## The game and its windows
 
 `Game` is the state of play: tokens, regions, rules, marked squares, open doors, and what is on show. Every change goes through it, and the views watch it. It knows nothing of the page, which is what lets it be copied, saved and sent.
 
-- **The GM's window** (`GmWindow`) turns clicks into moves and has the panels. Its Undo takes back the last thing done, of any kind. A token's own takes back its last move, whatever has been done since. Neither outlasts a refresh of the page. On a phone the panels move out of the way of the board, but there is no pointing with a finger, so a move is made without seeing the way first.
+- **The GM's window** (`GmWindow`) turns clicks into moves and has the panels. The top one has four tabs (`TopTabs`): File for the game, Map, View for what shows and where from, and Settings for what holds on every map. The side one has what is used in play: tokens, regions and rooms. Marking rough ground goes on while another tab is open, so that the view can be cut away meanwhile. Its Undo takes back the last thing done, of any kind. A token's own takes back its last move, whatever has been done since. Neither outlasts a refresh of the page. On a phone the panels move out of the way of the board, but there is no pointing with a finger, so a move is made without seeing the way first.
 - **The players' window** (`PlayersWindow`) is for the TV. It has a small game of its own, holding only what it is sent, and its own camera, moved with the mouse. It opens on the first rooms shown to the players, and stays put as more are shown. Two buttons in the GM's window move it: one snaps it to the GM's view, cut away in the same place, and the other centres it on all the rooms the players can see. It doesn't follow the GM by itself: that was tried, and it gave away what the GM was up to.
 
 The GM can take a room out of their own view and leave it in the players'. A dashed outline takes its place in the GM's window, red if the players can see the room and grey if not. The players never see the outlines.

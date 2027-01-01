@@ -13,8 +13,8 @@ import { AddMap } from "./AddMap.ts";
 import { Html } from "../page/Html.ts";
 import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
-import { RulesPanel } from "./panels/RulesPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
+import { TopTabs } from "./panels/TopTabs.ts";
 import { DoorsView } from "../board/DoorsView.ts";
 import { MarkersView } from "../board/MarkersView.ts";
 import { OutlinesView } from "../board/OutlinesView.ts";
@@ -43,6 +43,7 @@ export class GmWindow {
   private readonly removeButton = document.querySelector<HTMLElement>("#remove")!;
   private readonly undoButton = document.querySelector<HTMLButtonElement>("#undo")!;
   private readonly showChallenges = document.querySelector<HTMLInputElement>("#show-challenges")!;
+  private readonly showLost = document.querySelector<HTMLInputElement>("#show-lost")!;
   private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
   private readonly asPlayers = document.querySelector<HTMLInputElement>("#as-players")!;
   private readonly panels = document.querySelector<HTMLElement>("#panels")!;
@@ -52,7 +53,12 @@ export class GmWindow {
   /** The map whose game is being kept. None while one is being opened. */
   private map?: MapChoice;
   private saving?: ReturnType<typeof setTimeout>;
-  private gamePanel?: GamePanel;
+  private readonly tabs = new TopTabs(document.querySelector<HTMLElement>("#tabs")!);
+  private readonly gamePanel = new GamePanel(TopTabs.page("File"), () => this.tabs.choose("File"), {
+    save: () => SavedGames.download(this.saved!),
+    open: (text) => this.openFile(text),
+    restart: () => this.restart(),
+  });
   private game?: Game;
   private squares?: SquaresView;
   private tokens?: TokensView;
@@ -78,6 +84,7 @@ export class GmWindow {
 
   async start(): Promise<void> {
     document.body.prepend(this.board.canvas);
+    new SettingsPanel(TopTabs.page("Settings"), this.settings);
     this.listen();
     await this.listMaps();
     const adding = new AddMap({ maps: () => this.maps, added: (folder) => void this.openAdded(folder), openGame: (text) => this.openFile(text) });
@@ -119,6 +126,7 @@ export class GmWindow {
     this.mapChoice.selectedIndex = this.maps.indexOf(map);
     this.mapChoice.disabled = true;
     this.removeButton.hidden = true;
+    this.gamePanel.follow(undefined);
     this.pickUp(undefined);
     this.status.textContent = "Loading…";
     try {
@@ -132,7 +140,7 @@ export class GmWindow {
       this.game = game;
       this.board.show(place);
       this.squares = new SquaresView(place.squares);
-      this.squares.rebuild(false);
+      this.squares.rebuild(this.showLost.checked);
       this.regions = new RegionTool(this.settings, game, () => place.squares.squares.filter(this.isSquareShown), () => this.asPlayers.checked,
         () => { this.placing = this.marking.checked = false; this.pickUp(undefined); }, () => this.describe());
       this.tokens = new TokensView(game, this.board, undefined, (paint, { id }) => this.regions!.view.shading.mark(paint, id));
@@ -145,24 +153,22 @@ export class GmWindow {
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
       if (saved && !Party.isKnown) Party.keep(game.tokens);
+      if (saved) this.settings.takeOver(game.rules, game.usualRanges);
+      game.setRules(this.settings.rules);
+      game.setUsualRanges(this.settings.ranges);
       if (!saved) {
         game.markRoughGround();
         new StarterTokens(place.squares, game.rules).addTo(game, Party.members, markers.find(({ isStart }) => isStart)?.square, markers.every(({ isStart }) => isStart));
       }
       this.squares.hatch(game.hardGround);
-      this.gamePanel = new GamePanel({
-        save: () => SavedGames.download(this.saved!),
-        open: (text) => this.openFile(text),
-        restart: () => this.restart(),
-      });
+      this.gamePanel.follow(map.title);
       if (displaced.length > 0) {
         const names = displaced.map(({ details }) => details.name).join(", ");
         this.gamePanel.tell(`The map has changed since this was saved. Moved to the nearest square: ${names}.`);
       }
       this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh(), (token) => this.regions!.surround(token));
-      const rules = new RulesPanel(game, (on) => { this.squares!.rebuild(on); this.refresh(); });
       this.roomsPanel = new RoomsPanel(game, place.titles);
-      this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element, rules.element, this.gamePanel.element, new SettingsPanel(this.settings).element);
+      this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element);
       game.watch((change) => this.follow(change));
       this.regions.followGame();
       this.setCutRange(place.squares.squares);
@@ -199,7 +205,7 @@ export class GmWindow {
     try {
       SavedGames.keep(saved);
     } catch {
-      this.gamePanel?.tell("This browser won’t keep the game. Save it to a file before you close the window.");
+      this.gamePanel.tell("This browser won’t keep the game. Save it to a file before you close the window.");
     }
   }
 
@@ -210,7 +216,7 @@ export class GmWindow {
       if (!map) throw new Error(`there is no map called “${saved.map.title}” here`);
       void this.open(map, saved);
     } catch (error) {
-      this.gamePanel?.tell(`Couldn’t open it: ${(error as Error).message}.`);
+      this.gamePanel.tell(`Couldn’t open it: ${(error as Error).message}.`);
     }
   }
 
@@ -230,7 +236,11 @@ export class GmWindow {
 
   private listen(): void {
     this.players.onWatched = () => this.describe();
-    this.settings.watch(() => this.regions?.followSettings());
+    this.settings.watch(() => {
+      this.regions?.followSettings();
+      this.game?.setRules(this.settings.rules);
+      this.game?.setUsualRanges(this.settings.ranges);
+    });
     this.board.watchPose(() => this.saveSoon());
     addEventListener("pagehide", () => this.save());
     const { canvas } = this.board;
@@ -261,6 +271,7 @@ export class GmWindow {
     this.undoButton.addEventListener("click", () => this.undo());
     this.marking.addEventListener("change", () => { this.regions?.letGo(); this.placing = false; this.pickUp(undefined); });
     this.showChallenges.addEventListener("change", () => this.refresh());
+    this.showLost.addEventListener("change", () => { this.squares?.rebuild(this.showLost.checked); this.refresh(); });
     this.topDown.addEventListener("change", () => this.board.lookFromAbove(this.topDown.checked));
     this.cut.addEventListener("input", () => { this.board.cutAbove(this.cutHeight); this.refresh(); });
   }

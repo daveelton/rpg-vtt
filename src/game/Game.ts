@@ -78,6 +78,7 @@ export class Game {
     return this.currentRules;
   }
 
+  /** In the GM's window these follow the settings, which hold for every map. */
   setRules(rules: Partial<CountingRules>): void {
     this.currentRules = { ...this.currentRules, ...rules };
     this.tell({ kind: "rules" });

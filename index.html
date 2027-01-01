@@ -9,7 +9,16 @@
   html, body { margin: 0; height: 100%; overflow: hidden; font: 15px/1.4 system-ui, sans-serif; color: #1d2b33; background: #dde6e9; }
   canvas { display: block; }
   #controls, #status, #panels { position: fixed; background: #fffffff0; border-radius: 8px; box-shadow: 0 1px 4px #0003; }
-  #controls { top: 12px; left: 12px; right: 300px; width: fit-content; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; padding: 8px 14px; }
+  #controls { top: 12px; left: 12px; right: 300px; width: fit-content; display: grid; gap: 8px; padding: 8px 14px; }
+  #controls [hidden] { display: none; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
+  .controls + .controls { margin-top: 6px; }
+  #strip, #tabs { display: flex; align-items: center; gap: 4px; }
+  #tabs button { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
+  #tabs button:hover { background: #e8eef0; }
+  #tabs button[aria-selected=true] { background: #d5e3e8; font-weight: 600; }
+  #tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  #undo { margin-left: 14px; }
   #status { bottom: 12px; left: 12px; padding: 8px 14px; max-width: min(560px, calc(100vw - 340px)); }
   #panels { top: 12px; right: 12px; width: 252px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px 12px; box-sizing: border-box; }
   #panels:empty { display: none; }
@@ -85,8 +94,11 @@
   #drop-here[hidden] { display: none; }
   /* A phone: the controls in one row to slide along, the panels as a sheet at the bottom, and the board between. */
   @media (max-width: 700px), (max-height: 500px) {
-    #controls { top: 6px; left: 6px; right: 6px; width: auto; flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; padding: 6px 10px; gap: 14px; }
-    #controls > * { flex: none; }
+    #controls { top: 6px; left: 6px; right: 6px; width: auto; display: flex; align-items: center; overflow-x: auto; white-space: nowrap; padding: 6px 10px; gap: 14px; }
+    #controls > :not([hidden]), .controls { display: flex; flex-wrap: nowrap; flex: none; gap: 14px; }
+    .controls > * { flex: none; }
+    .controls + .controls { margin: 0; }
+    #tabs span { display: none; }
     #status { top: 58px; bottom: auto; left: 6px; max-width: calc(100vw - 12px); box-sizing: border-box; padding: 4px 10px; font-size: 13px; }
     #panels { top: auto; left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 34vh; }
   }
@@ -98,18 +110,32 @@
 </head>
 <body>
 <form id="controls" onsubmit="return false">
-  <label>Map <select id="map"></select></label>
-  <button type="button" id="add" title="Or drop its file anywhere on this page">Add a map…</button>
-  <span id="remove" hidden></span>
-  <button type="button" id="undo" disabled>Undo</button>
-  <label><input type="checkbox" id="top-down"> From above</label>
-  <label>Cut away above <input type="range" id="cut" min="2" max="8" step="0.1" value="8"> <b id="cut-height"></b></label>
-  <label><input type="checkbox" id="show-challenges"> Show climbs and squeezes</label>
-  <label><input type="checkbox" id="marking"> Mark rough ground</label>
-  <label><input type="checkbox" id="as-players"> See as players</label>
-  <button type="button" id="open-players">Open players’ window</button>
-  <button type="button" id="snap">Snap players’ view to this one</button>
-  <button type="button" id="centre">Centre players’ view on visible rooms</button>
+  <div id="strip">
+    <div id="tabs"></div>
+    <button type="button" id="undo" disabled>Undo</button>
+  </div>
+  <div id="file-page" class="controls" hidden></div>
+  <div id="map-page" class="controls">
+    <label>Map <select id="map"></select></label>
+    <button type="button" id="add" title="Or drop its file anywhere on this page">Add a map…</button>
+    <span id="remove" hidden></span>
+    <label><input type="checkbox" id="marking"> Mark rough ground</label>
+  </div>
+  <div id="view-page" hidden>
+    <div class="controls">
+      <label><input type="checkbox" id="top-down"> From above</label>
+      <label>Cut away above <input type="range" id="cut" min="2" max="8" step="0.1" value="8"> <b id="cut-height"></b></label>
+      <label><input type="checkbox" id="show-challenges"> Show climbs and squeezes</label>
+      <label><input type="checkbox" id="show-lost"> Show places nobody can get to</label>
+    </div>
+    <div class="controls">
+      <label><input type="checkbox" id="as-players"> See as players</label>
+      <button type="button" id="open-players">Open players’ window</button>
+      <button type="button" id="snap">Snap players’ view to this one</button>
+      <button type="button" id="centre">Centre players’ view on visible rooms</button>
+    </div>
+  </div>
+  <div id="settings-page" hidden></div>
 </form>
 <aside id="panels"></aside>
 <output id="status">Loading…</output>

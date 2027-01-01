@@ -1,3 +1,5 @@
+import type { Ranges } from "../game/Token.ts";
+import { USUAL_RULES, type CountingRules } from "../squares/SquareMap.ts";
 import type { ConeEnd } from "./Volume.ts";
 
 export type RegionKind = "sphere" | "cone" | "cube" | "cylinder" | "line" | "wall" | "painted";
@@ -37,10 +39,14 @@ export class RuleSet {
   private readonly feet?: number;
   /** The radius, from its middle, that an area carried by a token starts with. */
   readonly around: number;
+  /** How it counts movement. */
+  readonly rules: CountingRules;
+  /** How far most characters can go. */
+  readonly ranges: Ranges = { move: 6, run: 12 };
 
   private constructor(
     name: RuleSetName, title: string, order: readonly RegionKind[], step: number, templates: Record<RegionKind, Template>,
-    around: number, feet?: number,
+    around: number, feet?: number, rules: Partial<CountingRules> = {},
   ) {
     this.name = name;
     this.title = title;
@@ -49,6 +55,7 @@ export class RuleSet {
     this.templates = templates;
     this.around = around;
     this.feet = feet;
+    this.rules = { ...USUAL_RULES, ...rules };
   }
 
   /** A distance in squares, and in feet if that is how the rules put it. */
@@ -75,7 +82,8 @@ export class RuleSet {
       line: { label: "Line", sizes: { length: 12, width: 1, up: 1 }, main: ["length"] },
       painted: { label: "Paint", noun: "Shape", sizes: { up: 4 }, main: ["up"] },
       // An area is measured from the edge of a creature's space, half a square out. This is 10 ft.
-    }, 2.5, 5),
+      // Every diagonal is one square, unless a table takes up the other way, which is optional.
+    }, 2.5, 5, { everySecondDiagonalIsTwo: false }),
     // The printed templates: round ones 2, 4 and 6 across, one cone and one stream. The rest have no usual size.
     new RuleSet("swade", "Savage Worlds (SWADE)", ["sphere", "cone", "line", "wall", "painted", "cylinder", "cube"], 0.5, {
       sphere: {

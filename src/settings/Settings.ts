@@ -1,10 +1,13 @@
+import type { Ranges } from "../game/Token.ts";
 import { RuleSet } from "../regions/RuleSet.ts";
+import type { CountingRules } from "../squares/SquareMap.ts";
 
 /** What the GM has set for the whole app, whatever map is open. Kept in this browser. */
 export class Settings {
   private static readonly KEY = "rpg-vtt settings";
   private readonly watchers: (() => void)[] = [];
-  private current: { ruleSet: RuleSet; regionStrength: number } = { ruleSet: RuleSet.named(undefined), regionStrength: 0.25 };
+  /** rules and ranges: only once they have been set. Until then they are the rule set's. */
+  private current: { ruleSet: RuleSet; regionStrength: number; rules?: CountingRules; ranges?: Ranges } = { ruleSet: RuleSet.named(undefined), regionStrength: 0.25 };
 
   constructor() {
     this.read();
@@ -21,6 +24,9 @@ export class Settings {
       const kept = JSON.parse(localStorage.getItem(Settings.KEY) ?? "{}");
       this.current.ruleSet = RuleSet.named(kept.ruleSet);
       if (typeof kept.regionStrength === "number") this.current.regionStrength = kept.regionStrength;
+      const { rules, ranges } = this.current.ruleSet;
+      this.current.rules = kept.rules && { ...rules, ...kept.rules };
+      this.current.ranges = kept.ranges && { ...ranges, ...kept.ranges };
     } catch {
       // nothing worth keeping: start afresh
     }
@@ -34,8 +40,32 @@ export class Settings {
     return this.current.ruleSet;
   }
 
+  /** Takes its way of counting movement too, in place of whatever was set. */
   set ruleSet(ruleSet: RuleSet) {
-    this.change({ ruleSet });
+    this.change({ ruleSet, rules: ruleSet.rules, ranges: ruleSet.ranges });
+  }
+
+  /** How movement is counted, for every token. */
+  get rules(): CountingRules {
+    return this.current.rules ?? this.ruleSet.rules;
+  }
+
+  setRules(rules: Partial<CountingRules>): void {
+    this.change({ rules: { ...this.rules, ...rules }, ranges: this.ranges });
+  }
+
+  /** The ranges of any token that has none of its own. */
+  get ranges(): Ranges {
+    return this.current.ranges ?? this.ruleSet.ranges;
+  }
+
+  setRanges(ranges: Partial<Ranges>): void {
+    this.change({ rules: this.rules, ranges: { ...this.ranges, ...ranges } });
+  }
+
+  /** Takes the rules of a game from when each had its own, unless some have been set since. */
+  takeOver(rules: CountingRules, ranges: Ranges): void {
+    if (!this.current.rules) this.change({ rules, ranges });
   }
 
   /** How solid regions look, from 0 to 1. */
