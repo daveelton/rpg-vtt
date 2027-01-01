@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { RoomModel, type RoomInfo } from "../room/RoomModel.ts";
 import type { MarkerList } from "../scene/Marker.ts";
 import { SceneModel, type SceneInfo } from "../scene/SceneModel.ts";
+import { KeptSquares, type KeptRoom } from "../squares/KeptSquares.ts";
 import { GlbConverter } from "./GlbConverter.ts";
 import { RoomConverter } from "./RoomConverter.ts";
 import { RoomPlacer } from "./RoomPlacer.ts";
@@ -20,6 +21,8 @@ export class MapFiles {
   readonly info: SceneInfo;
   readonly markers?: MarkerList;
   readonly rooms = new Map<string, { glb: Uint8Array<ArrayBuffer>; info: RoomInfo; leftOut: string[] }>();
+  /** The squares found in each room by itself. They will do for the whole map where a room is at its own origin. */
+  private readonly found = new Map<string, KeptRoom>();
   /** Rooms the scene has but whose files aren't there. */
   readonly missing: string[] = [];
 
@@ -128,7 +131,9 @@ export class MapFiles {
     const models = new Map<string, RoomModel>();
     for (const [name, { glb, info }] of this.rooms) {
       await onRoom?.(this.info.rooms[name].title);
-      models.set(name, await RoomModel.parse(new GLTFLoader(), info, MapFiles.loadable(glb), new Vector3(), this.info.rooms[name].hide));
+      const room = await RoomModel.parse(new GLTFLoader(), info, MapFiles.loadable(glb), new Vector3(), this.info.rooms[name].hide);
+      models.set(name, room);
+      this.found.set(KeptSquares.roomPath(name), room.keep());
     }
     return models;
   }
@@ -147,7 +152,7 @@ export class MapFiles {
       const [, name, kind] = /^rooms\/(.*)\.(glb|json)$/.exec(path)!;
       const room = this.rooms.get(name)!;
       return kind === "glb" ? MapFiles.loadable(room.glb) : strToU8(JSON.stringify(room.info)).buffer as ArrayBuffer;
-    });
+    }, undefined, undefined, async (path) => this.found.get(path));
   }
 
   /** Pictures need a browser to read them, and don't matter to the squares. */

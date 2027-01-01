@@ -168,11 +168,11 @@ export class SquareFinder {
     }
   }
 
-  /** Links two sets of squares wherever they are side by side and a figure can get across. Gives how many ways were found. */
-  linkAcross(here: readonly Square[], there: readonly Square[]): number {
-    let found = 0;
+  /** Links two sets of squares wherever they are side by side and a figure can get across. Gives those it linked. */
+  linkAcross(here: readonly Square[], there: readonly Square[]): [Square, Square][] {
+    const found: [Square, Square][] = [];
     for (const a of here) for (const b of there) {
-      if (Math.hypot(a.centre.x - b.centre.x, a.centre.y - b.centre.y) < 1.45 * this.size && this.linkIfWalkable(a, b)) found++;
+      if (Math.hypot(a.centre.x - b.centre.x, a.centre.y - b.centre.y) < 1.45 * this.size && this.linkIfWalkable(a, b)) found.push([a, b]);
     }
     return found;
   }

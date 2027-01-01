@@ -1,6 +1,6 @@
-import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
+import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { extname, resolve, sep } from "node:path";
+import { dirname, extname, resolve, sep } from "node:path";
 import { unzipSync } from "three/addons/libs/fflate.module.js";
 import type { Connect, Plugin } from "vite";
 import type { FileSet } from "../../src/import/MapFiles.ts";
@@ -15,8 +15,11 @@ import { MapFolder } from "./MapFolder.ts";
 export class MyMaps {
   static readonly FOLDER = resolve(import.meta.dirname, "../../my-maps");
   /** What a map may be made of. Nothing else is ever written. */
-  private static readonly PART = /^(scene\.json|markers\.json|rooms\/[^/\\]+\.(glb|json))$/;
-  private static readonly BUNDLED = resolve(import.meta.dirname, "../../scenes/maps.json");
+  private static readonly PART = /^(scene\.json|markers\.json|rooms\/[^/\\]+\.(glb|json)|squares\/(rooms|joins)\/[^/\\]+\.json)$/;
+  /** A file of squares kept for a map, which may be one that comes with the app. */
+  private static readonly SQUARES = /^\/((?:my-maps\/)?[^/]+)\/(squares\/(?:rooms|joins)\/[^/\\]+\.json)$/;
+  private static readonly SCENES = resolve(import.meta.dirname, "../../scenes");
+  private static readonly BUNDLED = resolve(MyMaps.SCENES, "maps.json");
 
   static list(folder = MyMaps.FOLDER): MapChoice[] {
     if (!existsSync(folder)) return [];
@@ -42,6 +45,29 @@ export class MyMaps {
     MapFolder.write(beside, files);
     if (existsSync(resolve(folder, name))) MyMaps.remove(name, folder);
     renameSync(beside, resolve(folder, name));
+  }
+
+  /** Keeps the squares found in a map, in place of any kept before. */
+  static keepSquares(folder: string, files: FileSet): void {
+    const odd = [...files.keys()].find((path) => !path.startsWith("squares/") || !MyMaps.PART.test(path) || path.includes(".."));
+    if (odd) throw new Error(`"${odd}" isn't a file of squares`);
+    for (const [path, data] of files) {
+      // Written to one side first, so that nobody reads half of one.
+      const to = resolve(folder, path), beside = `${to}.new`;
+      mkdirSync(dirname(to), { recursive: true });
+      writeFileSync(beside, data);
+      renameSync(beside, to);
+    }
+  }
+
+  /** The folder of a map that there is, by what maps.json calls it. */
+  private static folderOf(name: string): string | undefined {
+    if (MyMaps.list().some(({ folder }) => folder === name)) return resolve(MyMaps.FOLDER, name.slice("my-maps/".length));
+    return MyMaps.bundled().some(({ folder }) => folder === name) ? resolve(MyMaps.SCENES, name) : undefined;
+  }
+
+  private static bundled(): MapChoice[] {
+    return JSON.parse(readFileSync(MyMaps.BUNDLED, "utf8"));
   }
 
   /** Moves a map to my-maps/.removed, which keeps the last one of each name. */
@@ -70,6 +96,23 @@ export class MyMaps {
 
   private static serve(request: IncomingMessage, response: ServerResponse): boolean {
     const { pathname } = new URL(request.url ?? "", "http://localhost");
+    const [, map, squares] = MyMaps.SQUARES.exec(decodeURIComponent(pathname)) ?? [];
+    if (map && request.method === "GET") {
+      const folder = MyMaps.folderOf(map), path = folder && resolve(folder, squares);
+      response.setHeader("Cache-Control", "no-cache");
+      if (path && !squares.includes("..") && existsSync(path)) {
+        response.setHeader("Content-Type", "application/json");
+        createReadStream(path).pipe(response);
+      } else {
+        response.statusCode = 204; // not a fault: they are found when the map is opened
+        response.end();
+      }
+      return true;
+    }
+    if (request.method === "PUT" && pathname.endsWith("/squares/")) {
+      void MyMaps.change(request, response, pathname.slice(1, -"/squares/".length), true);
+      return true;
+    }
     if (request.method === "PUT" || request.method === "DELETE") {
       if (!pathname.startsWith("/my-maps/")) return false;
       void MyMaps.change(request, response, pathname.slice("/my-maps/".length));
@@ -78,7 +121,7 @@ export class MyMaps {
     if (pathname === "/maps.json") {
       response.setHeader("Content-Type", "application/json");
       response.setHeader("Cache-Control", "no-store");
-      response.end(JSON.stringify([...JSON.parse(readFileSync(MyMaps.BUNDLED, "utf8")), ...MyMaps.list()]));
+      response.end(JSON.stringify([...MyMaps.bundled(), ...MyMaps.list()]));
       return true;
     }
     if (!pathname.startsWith("/my-maps/")) return false;
@@ -94,8 +137,8 @@ export class MyMaps {
     return true;
   }
 
-  /** Adds or removes a map. Only the app's own page may ask, and only on this computer. */
-  private static async change(request: IncomingMessage, response: ServerResponse, name: string): Promise<void> {
+  /** Adds or removes a map, or keeps its squares. Only the app's own page may ask, and only on this computer. */
+  private static async change(request: IncomingMessage, response: ServerResponse, name: string, isSquares = false): Promise<void> {
     const { host = "", origin } = request.headers;
     const isHere = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host) && origin !== undefined && new URL(origin).host === host;
     try {
@@ -103,7 +146,12 @@ export class MyMaps {
       if (request.method === "PUT") {
         const chunks: Buffer[] = [];
         for await (const chunk of request) chunks.push(chunk);
-        MyMaps.keep(name, new Map(Object.entries(unzipSync(Buffer.concat(chunks)))));
+        const files = new Map(Object.entries(unzipSync(Buffer.concat(chunks))));
+        if (isSquares) {
+          const folder = MyMaps.folderOf(name);
+          if (!folder) throw new Error(`there is no map in ${name}`);
+          MyMaps.keepSquares(folder, files);
+        } else MyMaps.keep(name, files);
       } else MyMaps.remove(name);
       response.statusCode = 204;
       response.end();

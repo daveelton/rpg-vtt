@@ -8,6 +8,7 @@ import type { Region } from "../regions/Region.ts";
 import type { Marker } from "../scene/Marker.ts";
 import type { Square } from "../squares/SquareMap.ts";
 import { BoardView, type BoardPose, type Spot } from "../board/BoardView.ts";
+import { MapFiles } from "../import/MapFiles.ts";
 import { AddMap } from "./AddMap.ts";
 import { Html } from "../page/Html.ts";
 import { GamePanel } from "./panels/GamePanel.ts";
@@ -123,6 +124,8 @@ export class GmWindow {
       const place = await MapList.open(map, (title, done, all) => {
         this.status.textContent = `Loading ${title} (${done + 1} of ${all}). The page can’t respond until it’s done.`;
       });
+      // The players' window reads them too. Nothing is lost if it can't be done: they are found again.
+      if (place.hasNewSquares) await MapList.keepSquares(map, MapFiles.zip(place.keepSquares())).catch(() => undefined);
       const markers = await MapList.markers(map, place);
       const game = new Game(place.squares, place.doors.map(({ door }) => door));
       this.game = game;

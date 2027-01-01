@@ -1,6 +1,7 @@
 import { Box3, Group, Matrix4, Vector3, type Mesh, type Object3D } from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { SquareFinder } from "../squares/SquareFinder.ts";
+import { KeptSquares, type KeptRoom } from "../squares/KeptSquares.ts";
 import type { SquareMap } from "../squares/SquareMap.ts";
 import { RoomSurfaces } from "./RoomSurfaces.ts";
 
@@ -19,11 +20,15 @@ export class RoomModel {
   readonly model: Object3D;
   /** Where the room's own origin sits in the scene. Metres, Z up. */
   readonly placement: Vector3;
-  readonly surfaces: RoomSurfaces;
   /** A corner of the room's grid, and whether it was found marked on the floor. */
   readonly grid: Vector3;
   readonly isGridMarked: boolean;
   readonly squares: SquareMap;
+  /** Of everything that the squares were found from. */
+  readonly mark: string;
+  /** Whether the squares were read from where they were kept, and not found. */
+  readonly wasKept: boolean;
+  private readSurfaces?: RoomSurfaces;
   /** The model's "room" node, whose children are the parts, in the room's own axes. */
   private readonly axes: Object3D;
   /** The space each door leaf fills when shut, in the scene's axes. */
@@ -33,7 +38,8 @@ export class RoomModel {
   /** Where each door leaf is when shut, once it has been moved. */
   private readonly shut = new Map<string, Matrix4>();
 
-  private constructor(info: RoomInfo, model: Object3D, placement: Vector3, hide: readonly string[]) {
+  private constructor(info: RoomInfo, model: Object3D, placement: Vector3, hide: readonly string[], mark: string, kept?: KeptRoom) {
+    this.mark = mark;
     // A door that is left out isn't a door any more.
     this.info = { ...info, doors: info.doors.filter(({ part }) => !hide.includes(part)) };
     this.model = model;
@@ -52,7 +58,13 @@ export class RoomModel {
     }
     for (const door of this.info.doors) this.leaves.set(door.joint, this.extentOf(door.part));
     model.position.set(placement.x, placement.z, -placement.y); // models are Y up
-    this.surfaces = RoomSurfaces.fromModel(axes, new Set(this.info.doors.map((door) => door.part)), placement);
+    this.wasKept = kept?.mark === mark;
+    if (kept && this.wasKept) {
+      this.grid = new Vector3(...kept.grid);
+      this.isGridMarked = kept.isGridMarked;
+      this.squares = KeptSquares.read(kept.map);
+      return;
+    }
     const { corner, isMarked } = this.surfaces.gridCorner(info.squareSize, placement);
     this.grid = corner;
     this.isGridMarked = isMarked;
@@ -61,9 +73,30 @@ export class RoomModel {
     this.surfaces.forget();
   }
 
-  /** hide: parts to leave out altogether, such as one that another room has too. */
-  static async parse(loader: GLTFLoader, info: RoomInfo, glb: ArrayBuffer, placement = new Vector3(), hide: readonly string[] = []): Promise<RoomModel> {
-    return new RoomModel(info, (await loader.parseAsync(glb, "")).scene, placement, hide);
+  /**
+   * hide: parts to leave out altogether, such as one that another room has too.
+   * kept: the room's squares from another time. They are found afresh if anything has changed since.
+   */
+  static async parse(
+    loader: GLTFLoader, info: RoomInfo, glb: ArrayBuffer, placement = new Vector3(), hide: readonly string[] = [], kept?: KeptRoom,
+  ): Promise<RoomModel> {
+    const mark = KeptSquares.mark(glb, JSON.stringify([info, placement.toArray(), hide]));
+    return new RoomModel(info, (await loader.parseAsync(glb, "")).scene, placement, hide, mark, kept);
+  }
+
+  /** What the squares are found on. Read from the model when it is first asked for, as play has no use for it. */
+  get surfaces(): RoomSurfaces {
+    return this.readSurfaces ??= RoomSurfaces.fromModel(this.axes, new Set(this.info.doors.map((door) => door.part)), this.placement);
+  }
+
+  /** Lets go of the surfaces, to save memory. They are read again if asked for. */
+  forgetSurfaces(): void {
+    this.readSurfaces = undefined;
+  }
+
+  /** The squares, to be kept for another time. */
+  keep(): KeptRoom {
+    return { mark: this.mark, grid: this.grid.toArray(), isGridMarked: this.isGridMarked, map: KeptSquares.write(this.squares) };
   }
 
   /** A door by its joint's name, with the leaves that move along with it. */

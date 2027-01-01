@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -58,4 +58,16 @@ test("a map that is replaced or removed is kept to one side, and nothing else ca
     assert.throws(() => MyMaps.keep("cave", new Map([...scene("x"), [path, new Uint8Array()]]), mine), /isn't part of a map/);
   }
   assert.throws(() => MyMaps.keep("../cave", scene("x"), mine), /isn't a name/);
+});
+
+test("squares are kept beside a map's rooms, and nothing else can be written there", (t) => {
+  const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-"));
+  t.after(() => rmSync(mine, { recursive: true }));
+  const text = (words: string) => new TextEncoder().encode(words);
+  for (const words of ["first", "second"]) MyMaps.keepSquares(mine, new Map([["squares/rooms/great hall.json", text(words)], ["squares/joins/0.json", text(words)]]));
+  assert.equal(readFileSync(join(mine, "squares/rooms/great hall.json"), "utf8"), "second");
+  assert.deepEqual(readdirSync(join(mine, "squares/joins")), ["0.json"], "nothing half written is left behind");
+  for (const path of ["scene.json", "rooms/hall.glb", "squares/../scene.json", "squares/rooms/../../evil.json", "squares/evil.json"]) {
+    assert.throws(() => MyMaps.keepSquares(mine, new Map([[path, text("x")]])), /isn't a file of squares/, path);
+  }
 });

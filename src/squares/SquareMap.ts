@@ -43,6 +43,13 @@ export class Square {
     other.links.set(this, { ...way, points: way.points.toReversed() });
   }
 
+  /** Puts the links in this order. */
+  sortLinks(order: readonly Square[]): void {
+    const ways = order.map((other) => [other, this.links.get(other)!] as const);
+    this.links.clear();
+    for (const [other, way] of ways) this.links.set(other, way);
+  }
+
   unlink(other: Square): void {
     this.links.delete(other);
     other.links.delete(this);

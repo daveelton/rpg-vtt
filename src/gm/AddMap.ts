@@ -137,7 +137,7 @@ export class AddMap {
       await navigator.clipboard.writeText(report.toString());
       copy.textContent = "Copied";
     });
-    const add = Html.button(old ? "Replace my map" : "Add to my maps", () => void this.keep(map));
+    const add = Html.button(old ? "Replace my map" : "Add to my maps", () => void this.keep(map, report));
     add.className = "main";
     add.autofocus = true;
     this.show(map.info.scene,
@@ -158,11 +158,11 @@ export class AddMap {
     return list;
   }
 
-  private async keep(map: MapFiles): Promise<void> {
+  private async keep(map: MapFiles, { scene }: MapReport): Promise<void> {
     this.isBusy = true;
     this.show(`Adding ${map.info.scene}…`);
     try {
-      await MapList.add(map.folderName, MapFiles.zip(map.converted()));
+      await MapList.add(map.folderName, MapFiles.zip(new Map([...map.converted(), ...scene?.keepSquares() ?? []])));
       this.dialog.close();
       this.added(`my-maps/${map.folderName}`);
     } catch (error) {

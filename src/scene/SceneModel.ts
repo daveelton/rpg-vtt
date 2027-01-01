@@ -5,6 +5,7 @@ import { RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { SquareFinder } from "../squares/SquareFinder.ts";
 import { DoorModel } from "./DoorModel.ts";
 import type { Marker, MarkerList } from "./Marker.ts";
+import { KeptSquares, type KeptJoin, type KeptRoom, type ReadSquares } from "../squares/KeptSquares.ts";
 import { SquareMap, type Place } from "../squares/SquareMap.ts";
 
 /**
@@ -55,8 +56,12 @@ export class SceneModel {
   readonly joins: JoinResult[] = [];
   readonly doors: readonly DoorModel[];
   readonly rooms: ReadonlyMap<string, RoomModel>;
+  /** The ways across each join, by its place in scene.json. */
+  private readonly across = new Map<number, KeptJoin>();
+  /** Whether any squares had to be found, so that they are worth keeping for the next time. */
+  readonly hasNewSquares: boolean;
 
-  private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>) {
+  private constructor(info: SceneInfo, rooms: ReadonlyMap<string, RoomModel>, kept: ReadonlyMap<number, KeptJoin>) {
     this.rooms = rooms;
     this.markersFile = info.markers;
     this.axes.rotation.x = -Math.PI / 2;
@@ -67,11 +72,12 @@ export class SceneModel {
       this.model.add(room.model);
       SceneModel.assign(room.squares, [name]);
     }
-    const strips = info.joins
-      .filter((join) => rooms.has(join.from[0]) && rooms.has(join.to[0]))
-      .map((join) => this.join(join));
+    const strips = [...info.joins.entries()]
+      .filter(([, { from, to }]) => rooms.has(from[0]) && rooms.has(to[0]))
+      .map(([number, join]) => this.join(number, join, kept.get(number)));
     this.squares = SquareMap.together([...[...rooms.values()].map((room) => room.squares), ...strips.filter((s) => s !== undefined)]);
-    for (const { surfaces } of rooms.values()) surfaces.forget();
+    for (const room of rooms.values()) room.forgetSurfaces();
+    this.hasNewSquares = [...rooms.values()].some((room) => !room.wasKept) || [...this.across].some(([number, join]) => join !== kept.get(number));
     this.doors = this.findDoors(info);
     for (const { door, models } of this.doors) for (const model of models) {
       this.solids.push({ model, rooms: door.rooms });
@@ -109,9 +115,11 @@ export class SceneModel {
   /**
    * only: the rooms wanted. Leave it out for every room that has been placed.
    * onRoom: called before each room, and waited for, as finding its squares holds everything else up.
+   * readSquares: where squares may have been kept. Those that weren't, or no longer fit, are found.
    */
   static async load(
     loader: GLTFLoader, read: ReadFile, only?: readonly string[], onRoom?: (title: string, done: number, all: number) => Promise<void>,
+    readSquares: ReadSquares = async () => undefined,
   ): Promise<SceneModel> {
     const json = async (path: string) => JSON.parse(new TextDecoder().decode(await read(path)));
     const info: SceneInfo = await json("scene.json");
@@ -119,11 +127,26 @@ export class SceneModel {
     const wanted = Object.entries(info.rooms).filter(([name, { placement }]) => placement && (!only || only.includes(name)));
     for (const [name, { title, placement, hide }] of wanted) {
       await onRoom?.(title, rooms.size, wanted.length);
-      const [about, glb] = await Promise.all([json(`rooms/${name}.json`), read(`rooms/${name}.glb`)]);
-      rooms.set(name, await RoomModel.parse(loader, about, glb, new Vector3(...placement!), hide));
+      const [about, glb, kept] = await Promise.all([json(`rooms/${name}.json`), read(`rooms/${name}.glb`), readSquares(KeptSquares.roomPath(name))]);
+      rooms.set(name, await RoomModel.parse(loader, about, glb, new Vector3(...placement!), hide, kept as KeptRoom | undefined));
     }
     if (rooms.size === 0) throw new Error(`${info.scene}: none of its rooms has been placed`);
-    return new SceneModel(info, rooms);
+    const joins = new Map<number, KeptJoin>();
+    await Promise.all(info.joins.map(async ({ from, to }, number) => {
+      if (!rooms.has(from[0]) || !rooms.has(to[0])) return;
+      const kept = await readSquares(KeptSquares.joinPath(number)) as KeptJoin | undefined;
+      if (kept) joins.set(number, kept);
+    }));
+    return new SceneModel(info, rooms, joins);
+  }
+
+  /** The squares as files for the scene's folder, to be kept for the next time. */
+  keepSquares(): Map<string, Uint8Array> {
+    const files = new Map<string, Uint8Array>();
+    const put = (path: string, kept: KeptRoom | KeptJoin) => files.set(path, new TextEncoder().encode(JSON.stringify(kept)));
+    for (const [name, room] of this.rooms) put(KeptSquares.roomPath(name), room.keep());
+    for (const [number, join] of this.across) put(KeptSquares.joinPath(number), join);
+    return files;
   }
 
   /** Finds the square that each marker stands on. Those in rooms that aren't loaded are left out. */
@@ -139,7 +162,8 @@ export class SceneModel {
   }
 
   /** Links the squares either side. Gives the squares of any floor added between them. */
-  private join({ from, to, gapSquares = 0 }: SceneInfo["joins"][number]): SquareMap | undefined {
+  private join(number: number, join: SceneInfo["joins"][number], kept?: KeptJoin): SquareMap | undefined {
+    const { from, to, gapSquares = 0 } = join;
     const [here, there] = [this.rooms.get(from[0])!, this.rooms.get(to[0])!];
     const ends = [SceneModel.opening(here, from[1]), SceneModel.opening(there, to[1])];
     const exit = ends[0] ?? ends[1], entry = ends[1] ?? ends[0];
@@ -147,21 +171,39 @@ export class SceneModel {
     const result: JoinResult = { from, to, exit, entry, links: 0 };
     this.joins.push(result);
     const size = here.squares.squareSize;
-    if (gapSquares === 0) {
-      const near = (map: SquareMap, door: Box3) => map.squares.filter((s) => door.distanceToPoint(s.centre) < 1.5 * size);
-      result.links = new SquareFinder(new RoomSurfaces([here.surfaces, there.surfaces]), size, here.grid)
-        .linkAcross(near(here.squares, exit), near(there.squares, entry));
-      return undefined;
-    }
-    const strip = SceneModel.stripBetween(exit, entry, gapSquares * size, size, here.grid);
+    const floor = gapSquares > 0 ? SceneModel.stripBetween(exit, entry, gapSquares * size, size, here.grid) : undefined;
+    const mark = KeptSquares.mark(here.mark, there.mark, JSON.stringify(join));
+    const way = kept?.mark === mark ? kept : SceneModel.findWays(mark, here, there, exit, entry, floor);
+    this.across.set(number, way);
+    const strip = way.strip && KeptSquares.read(way.strip);
+    if (strip) {
+      KeptSquares.readWays(way.ways[0], here.squares, strip);
+      KeptSquares.readWays(way.ways[1], strip, there.squares);
+      SceneModel.assign(strip, [from[0], to[0]]);
+    } else KeptSquares.readWays(way.ways[0], here.squares, there.squares);
+    if (floor) this.drawStrip(floor, [from[0], to[0]]);
+    result.links = Math.min(...way.ways.map(({ length }) => length));
+    return strip;
+  }
+
+  /** Finds the ways between two rooms, over the floor between them if there is any. Writes them down without making them. */
+  private static findWays(mark: string, here: RoomModel, there: RoomModel, exit: Box3, entry: Box3, floor?: Box3): KeptJoin {
+    const size = here.squares.squareSize;
     const surfaces = new RoomSurfaces([here.surfaces, there.surfaces]);
-    surfaces.addFloor(strip.min.x, strip.min.y, strip.max.x, strip.max.y, strip.max.z);
+    if (floor) surfaces.addFloor(floor.min.x, floor.min.y, floor.max.x, floor.max.y, floor.max.z);
     const finder = new SquareFinder(surfaces, size, here.grid);
-    const squares = finder.find(strip, []);
-    result.links = Math.min(finder.linkAcross(here.squares.squares, squares.squares), finder.linkAcross(squares.squares, there.squares.squares));
-    this.drawStrip(strip, [from[0], to[0]]);
-    SceneModel.assign(squares, [from[0], to[0]]);
-    return squares;
+    const across = (from: SquareMap, to: SquareMap, some = (map: SquareMap) => map.squares) => {
+      const found = finder.linkAcross(some(from), some(to));
+      const ways = KeptSquares.writeWays(found, from, to);
+      for (const [a, b] of found) a.unlink(b);
+      return ways;
+    };
+    if (!floor) {
+      const near = (map: SquareMap) => map.squares.filter((s) => (map === here.squares ? exit : entry).distanceToPoint(s.centre) < 1.5 * size);
+      return { mark, ways: [across(here.squares, there.squares, near)] };
+    }
+    const strip = finder.find(floor, []);
+    return { mark, ways: [across(here.squares, strip), across(strip, there.squares)], strip: KeptSquares.write(strip) };
   }
 
   /** The space a door fills, or the point given for an opening without one. In the scene's axes. */

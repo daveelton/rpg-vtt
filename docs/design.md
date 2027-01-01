@@ -35,6 +35,12 @@ Each move is counted afresh, so two short diagonals cost one each. Whether that 
 
 All of this is read when the page loads, so adding a scene needs no change to the code. `SceneModel` loads the rooms, lets each find its own squares on its own grid, and then links them at the doors, wherever a figure can walk across.
 
+**The squares are kept once found** (`KeptSquares`), as finding them is nearly all the work of opening a map: 26 seconds for one of 3,600 squares, and under one when they have been kept. They go in a `squares` folder beside the rooms, which the server writes only for the GM's window on its own computer. That happens when a map is added, or the first time one is opened that has none. Each file has a mark made from everything its squares were found from. If that has changed, they are found and kept again. `KeptSquares.VERSION` is part of the mark, and has to be raised when the way of finding them changes. A test notices when it should be. Squares that come in somebody's zip aren't used.
+
+Each room and each join has a file of its own. With a server, a player's computer could then be sent the squares of only the rooms it may see, and hold on to them until their mark changes.
+
+**What finding squares needs is let go** once the map is open (`RoomSurfaces`, which can be read from the model again). Kept, it came to nearly all the memory the app used. Nearby spots share an answer, so how many are kept can tip a borderline case. Working them out without sharing was tried, and moved squares in about half of 33 maps.
+
 Where floor is missing between two doors, a plain strip is added. It belongs to both rooms and is seen from either, so it isn't in the GM's list of rooms.
 
 **A map is handed over as one file,** a zip that `MapFiles` reads. Its rooms are ordinary GLB files (`GlbConverter`) or exports from 3D Builds (`RoomConverter`). Both are turned into what the app itself reads: a GLB with every part directly under one node called `room`, which turns Z up into glTF's Y up, and a details file with the room's extent and its doors. [making-rooms.md](making-rooms.md) is the starting point for anyone making a map. It leads to a page for Claude sessions using 3D Builds, and to one for any other tool. They are kept short on purpose: they say only what the app needs, so as not to fight a tool's own instructions as those change, and grow only when a room comes back wrong.
@@ -84,7 +90,7 @@ Games are kept in the browser, one for each map, and can be saved to files. Squa
 
 ## Known limits
 
-- Finding squares takes a few seconds each time a map is opened, in each window. Left alone while there is no server to keep the results.
+- Checking a map finds its squares once or twice over, so adding a large one is slow: 18 seconds for 1,800 squares, and 46 for 3,600. The page can't respond meanwhile.
 - Two GM windows open at once in one browser would both keep the game and both talk to the players' window.
 - Tokens fill one square.
 - There can be sixteen regions at once.

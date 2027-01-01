@@ -25,6 +25,11 @@ export class MapList {
     return MapList.change(folder, { method: "DELETE" });
   }
 
+  /** Keeps the squares found in a map, for the next time it is opened and for the players' window. */
+  static keepSquares({ folder }: MapChoice, files: Uint8Array<ArrayBuffer>): Promise<void> {
+    return MapList.change(`${folder}/squares/`, { method: "PUT", body: files });
+  }
+
   private static async change(folder: string, how: RequestInit): Promise<void> {
     const answer = await fetch(`/${folder}`, how);
     if (!answer.ok) throw new Error(await answer.text() || "the server turned it down");
@@ -39,6 +44,13 @@ export class MapList {
     }, rooms, async (title, done, all) => {
       onRoom?.(title, done, all);
       await new Promise((painted) => setTimeout(painted, 30));
+    }, async (path) => {
+      try {
+        const answer = await fetch(`/${folder}/${path}`);
+        return answer.status === 200 ? await answer.json() : undefined;
+      } catch {
+        return undefined; // they can always be found again
+      }
     });
   }
 
