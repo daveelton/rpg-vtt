@@ -14,12 +14,14 @@
   .controls { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
   .controls + .controls { margin-top: 6px; }
   #strip, #tabs { display: flex; align-items: center; gap: 4px; }
-  #tabs button { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border: 0; border-radius: 6px; background: none; color: inherit; cursor: pointer; }
-  #tabs button:hover { background: #e8eef0; }
-  #tabs button[aria-selected=true] { background: #d5e3e8; font-weight: 600; }
+  /* The tabs stand on a line across the panel, and the chosen one's bar lies over it. */
+  #strip { margin: 0 -14px 2px; padding: 0 14px; border-bottom: 1px solid #c3ced3; }
+  #tabs button { display: flex; align-items: center; gap: 6px; margin-bottom: -1px; padding: 4px 10px 7px; border: 0; border-bottom: 3px solid transparent; background: none; color: #51636c; cursor: pointer; }
+  #tabs button:hover { color: inherit; border-color: #c3ced3; }
+  #tabs button[aria-selected=true] { color: inherit; border-color: #d9541e; }
   #tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
   #tabs { margin-right: 10px; }
-  #undo { margin-left: auto; }
+  #undo { margin: 0 0 5px auto; }
   #status { bottom: 12px; left: 12px; padding: 8px 14px; max-width: min(560px, calc(100vw - 340px)); }
   #panels { top: 12px; right: 12px; width: 252px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px 12px; box-sizing: border-box; }
   #panels:empty { display: none; }
@@ -103,6 +105,11 @@
     .controls > * { flex: none; }
     .controls + .controls { margin: 0; }
     #tabs span { display: none; }
+    /* In one row with the page, which slides along, so there is no line to stand on. */
+    #strip { margin: 0; padding: 0; border: 0; }
+    #tabs button { margin: 0; padding: 4px 10px; border: 0; border-radius: 6px; }
+    #tabs button[aria-selected=true] { background: #d5e3e8; }
+    #undo { margin-bottom: 0; }
     #status { top: 58px; bottom: auto; left: 6px; max-width: calc(100vw - 12px); box-sizing: border-box; padding: 4px 10px; font-size: 13px; }
     #panels { top: auto; left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 34vh; }
   }
