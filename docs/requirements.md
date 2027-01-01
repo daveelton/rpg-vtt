@@ -18,6 +18,7 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - Click a token, then a square, and it goes there. Nothing is dragged, on any level, stair or uneven ground.
 - Show how far the token can move and run, the way it would take, and what that costs.
 - Point out what is hard about a way: a climb, a squeeze or rough ground. What that means is up to the GM and the rule set, so how it is counted can be changed.
+- Let the map say what is easy to climb, such as a ladder or rigging. It is a way like any other, only slower.
 - Say how far a token last moved, and let that move be taken back.
 
 **What the players see**

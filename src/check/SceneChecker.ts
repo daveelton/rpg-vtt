@@ -1,4 +1,6 @@
 import { Vector3 } from "three";
+import type { RoomModel } from "../room/RoomModel.ts";
+import { RoomSurfaces } from "../room/RoomSurfaces.ts";
 import type { JoinEnd, SceneInfo, SceneModel } from "../scene/SceneModel.ts";
 import { SquareMap, USUAL_RULES } from "../squares/SquareMap.ts";
 import type { Finding } from "./Finding.ts";
@@ -20,6 +22,7 @@ export class SceneChecker {
     checker.checkJoins();
     checker.checkOverlaps();
     checker.checkReach();
+    checker.checkClimbables();
     return checker.findings;
   }
 
@@ -54,6 +57,25 @@ export class SceneChecker {
       if (gapSquares === 0 && typeof from[1] === "string" && typeof to[1] === "string") twice.push(`${from[0]} to ${to[0]}`);
     });
 if (twice.length > 0) this.add("fine", `Doors are made in both rooms at ${twice.length} of the ${this.scene.joins.length} joins (${[...new Set(twice)].join(", ")}). The app takes each pair as one door, but it only needs to be made in the room it opens into.`);
+  }
+
+  /** Things to climb that lead to nowhere in their own room, and not to one that it joins either. */
+  private checkClimbables(): void {
+    for (const [name, room] of this.scene.rooms) {
+      const unused = new Set([...RoomChecker.climbed(room)].filter(([, tops]) => tops.size === 0).map(([part]) => part));
+      if (unused.size === 0) continue;
+      const joined = new Set(this.scene.joins.filter(({ from, to }) => from[0] === name || to[0] === name).map(({ from, to }) => this.scene.rooms.get(from[0] === name ? to[0] : from[0])!));
+      const led = new Set([...joined].flatMap((other) => SceneChecker.climbsBetween(room, other)));
+      for (const part of led) unused.delete(part);
+      if (led.size > 0) this.add("fine", `Easy to climb, from one room to another: ${[...led].map((part) => `"${part}" in ${name}`).join(", ")}.`);
+      if (unused.size > 0) this.add("ask", `${[...unused].join(", ")} in ${name}: ${RoomChecker.NOT_CLIMBED} If it leads to another room, scene.json has to join the two rooms at its foot.`);
+    }
+  }
+
+  private static climbsBetween(one: RoomModel, two: RoomModel): string[] {
+    const surfaces = new RoomSurfaces([one.surfaces, two.surfaces]), here = new Set(one.squares.squares);
+    return surfaces.climbables.ways([...here, ...two.squares.squares], surfaces, one.info.squareSize)
+      .filter(({ from, to }) => here.has(from) !== here.has(to)).flatMap(({ names }) => [...names]);
   }
 
   /** Two rooms with floor in the same place at the same height. The tops of things that can be climbed don't count: they may come near a floor above. */

@@ -36,8 +36,8 @@ export class Html {
   }
 
   /** A box for a whole number of squares. Gives undefined when it is empty. */
-  static squares(text: string, onchange: (value: number | undefined) => void, least = 0): { row: HTMLElement; input: HTMLInputElement } {
-    const input = Html.make("input", { type: "number", min: String(least), max: "99", step: "1" });
+  static squares(text: string, onchange: (value: number | undefined) => void, least = 0, step = 1): { row: HTMLElement; input: HTMLInputElement } {
+    const input = Html.make("input", { type: "number", min: String(least), max: "99", step: String(step) });
     input.oninput = () => {
       if (input.value === "") onchange(undefined);
       else if (input.validity.valid) onchange(input.valueAsNumber);

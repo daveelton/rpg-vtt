@@ -33,6 +33,14 @@ class Glb {
     return this;
   }
 
+  /** Puts the last few boxes in a group. */
+  group(name: string, count: number): this {
+    const all = this.nodes[0].children as number[], inside = all.splice(-count);
+    all.push(this.nodes.length);
+    this.nodes.push({ name, children: inside });
+    return this;
+  }
+
   get file(): Uint8Array {
     while (this.bytes.length % 4) this.bytes.push(0);
     const json = strToU8(JSON.stringify({
@@ -74,6 +82,14 @@ test("an ordinary GLB becomes a room, with its doors", async () => {
   assert.equal(model.squares.squares.length, 16);
   assert.ok(model.parts.some(({ name }) => name === "wall 1") && model.parts.some(({ name }) => name === "wall.2"));
   model.swingDoor("door_left_swing", 1);
+});
+
+test("a group called climbable makes each part of it climbable", async () => {
+  const loft = new Glb().box("floor", [8, 0.2, 8], [0, -0.1, 0]).box("loft", [8, 0.2, 4], [0, 2.9, -2]);
+  for (const x of [0.7, 1.3]) loft.box("pole", [0.06, 3.6, 0.06], [x, 1.8, 0.1]);
+  const room = [...(await MapFiles.fromFile("loft.glb", loft.group("ladder_climbable", 2).file).models()).values()][0];
+  assert.deepEqual(room.parts.map(({ name }) => name), ["floor", "loft", "ladder_climbable_pole", "ladder_climbable_pole_2"]);
+  assert.ok(room.squares.squares.some(({ spot }) => spot.z > 2.9), "the loft can be reached");
 });
 
 test("a zip of GLBs is placed, checked and packed for the app", async () => {

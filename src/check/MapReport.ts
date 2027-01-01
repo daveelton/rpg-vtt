@@ -22,7 +22,7 @@ export class MapReport {
       report.sections.push({
         title: map.info.rooms[name].title,
         intro: `${(max[0] - min[0]).toFixed(1)} by ${(max[1] - min[1]).toFixed(1)} m, ${squares.length} squares, ${RoomChecker.onFoot(room).length} of them joined up without a climb or a squeeze. Doors: ${room.info.doors.filter((d) => !d.follows).map((d) => d.joint).join(", ") || "none"}.`,
-        findings: RoomChecker.check(room, map.markers?.[name]),
+        findings: RoomChecker.check(room, map.markers?.[name], rooms.size === 1),
       });
     }
     for (const name of Object.keys(map.markers ?? {})) {

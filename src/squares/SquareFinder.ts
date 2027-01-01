@@ -1,4 +1,5 @@
 import { Vector3, type Box3 } from "three";
+import type { EasyClimb } from "../room/Climbables.ts";
 import { FootPathFinder } from "../room/FootPath.ts";
 import { FIGURE, type RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { HighPlaces } from "./HighPlaces.ts";
@@ -14,6 +15,7 @@ import { Square, SquareMap, type SquareShape } from "./SquareMap.ts";
  *  3. squares stay if links lead to them from the main floor or a doorway, or if
  *     they are level with the main floor but cut off from it, as by a barricade.
  *     The tops of walls are left out (HighPlaces).
+ * What is easy to climb is the one thing that has to be said, in the name of the part (Climbables).
  */
 export class SquareFinder {
   /** Test points across a square, each way. */
@@ -55,9 +57,11 @@ export class SquareFinder {
   find(bounds: Box3, doorways: readonly Box3[]): SquareMap {
     const candidates = this.candidates(bounds);
     this.link(candidates);
-    const wallTops = this.wallTops(candidates, doorways);
+    const climbs = this.surfaces.climbables.ways(candidates, this.surfaces, this.size);
+    const wallTops = this.wallTops(candidates, doorways, new Set(climbs.map(({ to }) => to)));
     for (const top of wallTops) for (const other of [...top.links.keys()]) top.unlink(other);
     this.findRoughGround(candidates);
+    SquareFinder.linkByClimbs(climbs);
     const groups = SquareMap.groups(candidates.filter((square) => !wallTops.has(square)));
     const floor = this.commonHeight(groups[0] ?? []);
     const kept = groups.filter((group, i) =>
@@ -67,13 +71,35 @@ export class SquareFinder {
     return new SquareMap(this.size, squares, candidates.filter((s) => !inUse.has(s)));
   }
 
-  /** Guesses at the tops of walls, unless the model says. Nobody belongs up there, even where rough rock could be climbed. */
-  private wallTops(candidates: readonly Square[], doorways: readonly Box3[]): Set<Square> {
+  /** Links the squares that easy climbs go between, in place of any harder climb. Gives those it linked. */
+  private static linkByClimbs(climbs: readonly EasyClimb[]): [Square, Square][] {
+    const found: [Square, Square][] = [];
+    for (const { from, to, way } of climbs) {
+      const known = from.links.get(to);
+      if (known && known.climb === 0 && (known.easyClimb ?? 0) <= way.easyClimb!) continue;
+      from.linkTo(to, way);
+      found.push([from, to]);
+    }
+    return found;
+  }
+
+  /** Links two rooms' squares wherever something easy to climb goes from one room to the other. Gives those it linked. */
+  linkByClimbing(here: readonly Square[], there: readonly Square[]): [Square, Square][] {
+    const isHere = new Set(here);
+    const across = this.surfaces.climbables.ways([...here, ...there], this.surfaces, this.size).filter(({ from, to }) => isHere.has(from) !== isHere.has(to));
+    return SquareFinder.linkByClimbs(across).map(([a, b]) => (isHere.has(a) ? [a, b] : [b, a]));
+  }
+
+  /**
+   * Guesses at the tops of walls, unless the model says. Nobody belongs up there, even where rough rock could be climbed.
+   * climbedTo: squares with an easy way up to them, which shows that somebody does.
+   */
+  private wallTops(candidates: readonly Square[], doorways: readonly Box3[], climbedTo: ReadonlySet<Square>): Set<Square> {
     if (this.surfaces.namesCutAway) return new Set();
     const places = new HighPlaces(this.surfaces, this.size);
     // The largest area is the floor, whatever is round it: this may be the top of a hill.
     const [, ...areas] = SquareMap.groups(candidates, (way) => way.climb === 0);
-    return new Set(areas.filter((area) => !area.some((square) => this.isAtDoorway(square, doorways)) && places.isWallTop(area)).flat());
+    return new Set(areas.filter((area) => !area.some((square) => climbedTo.has(square) || this.isAtDoorway(square, doorways)) && places.isWallTop(area)).flat());
   }
 
   /**
@@ -111,7 +137,7 @@ export class SquareFinder {
           const centre = new Vector3(x, y, spot.z);
           const shape = this.shapeAround(centre, spot);
           const isAside = Math.hypot(spot.x - x, spot.y - y) > SquareFinder.SHIFT;
-          if (shape) here.push(new Square(centre, isAside ? this.middleOf(shape, spot) : spot, shape));
+          if (shape) here.push(new Square(centre, isAside ? this.middleOf(shape, spot) : spot, shape, this.size));
         };
         for (const z of this.surfaces.standingHeights(x, y)) add(this.withRoom(new Vector3(x, y, z)));
         this.addToOneSide(x, y, here, add);

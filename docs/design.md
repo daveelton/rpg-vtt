@@ -15,11 +15,15 @@ A square is a place to stand, with links to the squares that can be reached from
 
 A model that doesn't fit the grid still has to be playable without stopping to fix it. "Botched foyer" is a deliberately bad map for testing that.
 
+What is easy to climb can't be told from its shape, as shelves, railings and fences look like ladders. So the maker says it, with "climbable" in the name of the part: a ladder, rigging, vines, a bookcase. `Climbables` finds where somebody could get onto it, and links those squares to the nearest ones above or below. Recognising the word "ladder" by itself was dropped, as it leaves out everything else that is easy to climb and is a guess all the same. The map check asks about a ladder that isn't marked.
+
 Leaves and grass are pushed through, not stood on. The finder knows them by the material the model gives each part.
 
 ## Moves
 
 A move is easy, or challenging. It is challenging if it needs a **climb** (a lip above a step and up to head height) or a **squeeze** (narrower than a set width), or enters **a square the GM has marked**. It is the move that is challenging, not the place: getting onto a table is hard, standing on it isn't. "Show climbs and squeezes" marks those joins in red (`ChallengesView`). "Mark rough ground" is how the GM marks a square, for mud or rubble. A new game starts with the plainly uneven ones marked, such as the tops of boulders. `SquareFinder` tells those from stairs, slopes and tables by how far the ground strays from flat.
+
+An **easy climb**, by something marked as climbable, is not a challenge. It counts by how far up it goes, and not by squares crossed, and each square's length of it uses a set amount of movement. Scrambling up beside it is still a challenge. A token can't stop partway up, as there is no square there.
 
 `Routes` finds the cheapest way. By default every second diagonal counts as two, and a challenging square uses double. How movement is counted is a setting for the whole app, filled in by the rule set. An easy way is always offered if there is one, with a challenging one beside it when that is cheaper.
 

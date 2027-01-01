@@ -13,13 +13,15 @@ A map is one or more rooms: full-size 3D models to look at and move figures arou
 - **Doors that lead nowhere** are fine, such as one to the street.
 - **Walls cut away to show the room.** Where a wall or rock really goes on up to the ceiling, put "cutaway" in the name of its part, such as `rock_cutaway`. Nobody can then stand on top, however low it was cut. Keep it apart from anything that could be climbed. Without such a name, the app guesses from the shape.
 - **Steps to walk up.** Make each step 0.2 m high or less wherever figures should simply walk, such as on a stair. A 3 m stair then needs 15 steps.
-- **Things to climb.** Higher than that, up to a figure's own height, is a climb, which costs more to move. There must be somewhere to stand on top: a table, a boulder, a ledge. Nobody gets up anything higher without steps.
+- **Things to climb.** Higher than that, up to a figure's own height, is a climb, which costs more to move. There must be somewhere to stand on top: a table, a boulder, a ledge. Nobody gets up anything higher without steps, or an easy way up.
+- **Easy ways up.** Put "climbable" in the name of any part that is easier to climb than the wall beside it, such as `ladder_climbable`: a ladder, a ship's rigging, vines on a cliff, a bookcase. Make it as it would really be, and as high as you like. It needs a clear place to stand beside its foot, and another beside its top. Nobody can stop partway, so give a long climb a ledge.
 - **Plants to push through.** Figures pass through parts made of fern, foliage, leaves, grass or reeds. Everything else is solid.
 
 ## One room above another
 
 - Put the stair in the lower room. It climbs to a landing at the height of the upper room's floor, just beyond the upper room's door. The upper room's wall closes the landing off, so it needs none of its own.
 - Leave 3 m or more from floor to floor.
+- A ladder can go from one room up into another. Make it in either room, and join the two at its foot, as [room-files.md](room-files.md) shows.
 - The GM can put the upper room out of sight to see the one below, so make both to be seen from above.
 
 ## Caves and the open air

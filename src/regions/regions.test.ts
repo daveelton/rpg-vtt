@@ -9,7 +9,7 @@ import { RuleSet, type RegionKind, type RuleSetName, type Sizes } from "./RuleSe
 /** A square of ground, 2 m across. */
 const square = (x: number, y: number, z = 0) => {
   const middle = new Vector3(x, y, z);
-  return new Square(middle, middle, { minX: x - 1, maxX: x + 1, minY: y - 1, maxY: y + 1, base: z, slopeX: 0, slopeY: 0 });
+  return new Square(middle, middle, { minX: x - 1, maxX: x + 1, minY: y - 1, maxY: y + 1, base: z, slopeX: 0, slopeY: 0 }, 2);
 };
 /** A region held at the middle of the square at 1, 1. */
 const region = (kind: RegionKind, sizes: Sizes = {}, rules: RuleSetName = "other", aim?: Vector3) => {
@@ -187,7 +187,7 @@ test("a line that is nearly straight along the squares is made so, and any other
 });
 
 test("a move is measured straight across in squares, with diagonals counted as a token's are", () => {
-  const usual = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2 };
+  const usual = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2, easyClimbCost: 2 };
   const far = (x: number, y: number, rules = usual, z = 0) => {
     const from = region("sphere"), to = from.clone();
     to.moveTo(square(x, y, z), new Vector3(x, y, z));

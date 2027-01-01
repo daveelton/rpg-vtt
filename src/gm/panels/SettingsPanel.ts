@@ -16,6 +16,8 @@ export class SettingsPanel {
     const move = Html.squares("Usual move", (value) => { if (value !== undefined) settings.setRanges({ move: value }); });
     const run = Html.squares("Usual run", (value) => { if (value !== undefined) settings.setRanges({ run: value }); });
     const cost = Html.squares("A challenging square uses", (value) => { if (value) settings.setRules({ challengingCost: value }); }, 1);
+    const climb = Html.squares("Each square up an easy climb uses", (value) => { if (value) settings.setRules({ easyClimbCost: value }); }, 0.5, 0.5);
+    climb.row.title = "A ladder, rigging or anything else that the map says is easy to climb. What is counted is the height, so a 3 m ladder is a square and a half.";
     const diagonals = Html.tick("Every second diagonal counts as two", (on) => settings.setRules({ everySecondDiagonalIsTwo: on }));
     const width = Html.make("b");
     const squeeze = Html.make("input", { type: "range", min: "0.5", max: "2", step: "0.05" });
@@ -32,6 +34,7 @@ export class SettingsPanel {
       put(move.input, ranges.move);
       put(run.input, ranges.run);
       put(cost.input, rules.challengingCost);
+      put(climb.input, rules.easyClimbCost);
       put(squeeze, rules.squeezeBelow);
       diagonals.input.checked = rules.everySecondDiagonalIsTwo;
       width.textContent = `${rules.squeezeBelow.toFixed(2)} m`;
@@ -41,6 +44,6 @@ export class SettingsPanel {
     const row = (...inside: Node[]) => Html.make("div", { className: "controls" }, ...inside);
     page.append(
       row(Html.make("label", {}, "Rule set ", ruleSet), Html.make("label", {}, "How solid regions look ", strength), Html.make("label", {}, "Zoom towards ", zoom), Html.make("small", {}, "These hold for every map.")),
-      row(move.row, run.row, cost.row, diagonals.row, Html.make("label", {}, "Squeeze if narrower than ", width, squeeze)));
+      row(move.row, run.row, cost.row, climb.row, diagonals.row, Html.make("label", {}, "Squeeze if narrower than ", width, squeeze)));
   }
 }

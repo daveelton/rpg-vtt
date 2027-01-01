@@ -48,9 +48,10 @@ export class WaysView {
 
   private static costOf(routes: Routes, to: Square): string {
     const squares = routes.distanceTo(to)!, challenges = routes.challengesTo(to);
-    const count = `${squares} square${squares === 1 ? "" : "s"}`;
-    if (challenges.length === 0) return count;
+    const climbed = routes.climbedTo(to), used = routes.costTo(to);
+    const count = `${squares} square${squares === 1 ? "" : "s"}${climbed > 0 ? `, with an easy climb of ${climbed.toFixed(1)} m` : ""}`;
+    if (challenges.length === 0) return used === squares ? count : `${count}: uses ${used}`;
     const names = challenges.map(({ kind, metres }: Challenge) => (kind === "ground" ? "marked" : `${metres.toFixed(1)} m ${kind}`));
-    return `${count}, ${challenges.length} challenging (${names.join(", ")}): uses ${routes.costTo(to)}`;
+    return `${count}, ${challenges.length} challenging (${names.join(", ")}): uses ${used}`;
   }
 }

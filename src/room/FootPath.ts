@@ -10,6 +10,8 @@ export interface FootPath {
   width: number;
   /** The highest lip climbed, in metres, or 0 if it is all done on foot. */
   climb: number;
+  /** How far it goes, in metres, up or down something that is easy to climb. That isn't counted under climb. */
+  easyClimb?: number;
 }
 
 /** Finds short walks between neighbouring standing places, round corners where needed. */

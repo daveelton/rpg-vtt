@@ -1,4 +1,5 @@
 import { Box3, Matrix4, Vector3 } from "three";
+import { Climbables } from "../room/Climbables.ts";
 import type { RoomInfo } from "../room/RoomModel.ts";
 import type { ConvertedRoom } from "./RoomConverter.ts";
 
@@ -124,14 +125,15 @@ export class GlbConverter {
   }
 
   /** Finds every object with a mesh, at any depth. */
-  private collect(index: number, above: Matrix4, seen = new Set<number>()): void {
+  private collect(index: number, above: Matrix4, seen = new Set<number>(), climbable = ""): void {
     if (seen.has(index)) return;
     seen.add(index);
     const node = this.gltf.nodes![index];
     const own = node.matrix ? new Matrix4().fromArray(node.matrix) : GlbConverter.placed(node);
     const matrix = above.clone().multiply(own);
-    if (node.mesh !== undefined && this.trianglesIn(node.mesh) > 0) this.addPart(node, matrix);
-    for (const child of node.children ?? []) this.collect(child, matrix, seen);
+    if (node.mesh !== undefined && this.trianglesIn(node.mesh) > 0) this.addPart(node, matrix, climbable);
+    const group = Climbables.NAME.test(node.name ?? "") ? node.name : climbable;
+    for (const child of node.children ?? []) this.collect(child, matrix, seen, group);
   }
 
   private static placed({ translation = [0, 0, 0], rotation: [x, y, z, w] = [0, 0, 0, 1], scale = [1, 1, 1] }: GltfNode): Matrix4 {
@@ -144,9 +146,10 @@ export class GlbConverter {
     return new Matrix4().makeTranslation(...(translation as [number, number, number])).multiply(turn).multiply(new Matrix4().makeScale(...(scale as [number, number, number])));
   }
 
-  private addPart(node: GltfNode, matrix: Matrix4): void {
+  /** climbable: the name of the group it is in, if that says it is easy to climb. */
+  private addPart(node: GltfNode, matrix: Matrix4, climbable: string): void {
     const mesh = this.gltf.meshes![node.mesh!];
-    const wanted = node.name || mesh.name || "part";
+    const own = node.name || mesh.name || "part", wanted = climbable && !Climbables.NAME.test(own) ? `${climbable}_${own}` : own;
     let name = wanted;
     for (let n = 2; name === "room" || this.parts.some((part) => part.name === name); n++) name = `${wanted}_${n}`;
     const min = new Vector3(Infinity, Infinity, Infinity), max = new Vector3(-Infinity, -Infinity, -Infinity);

@@ -20,6 +20,8 @@ export class Square {
   /** Where a token stands: the middle, or the nearest clear place if that is blocked. */
   readonly spot: Vector3;
   readonly shape: SquareShape;
+  /** How long its sides are, in metres. */
+  readonly size: number;
   /** The rooms it belongs to: one, or both sides of a doorway for the floor between. */
   rooms: readonly string[] = [];
   /** Whether the ground is uneven, as on top of a boulder. A new game starts with these marked as rough ground. */
@@ -27,7 +29,8 @@ export class Square {
   /** The squares that can be moved to from here, and how each is walked to. */
   readonly links = new Map<Square, FootPath>();
 
-  constructor(centre: Vector3, spot: Vector3, shape: SquareShape) {
+  constructor(centre: Vector3, spot: Vector3, shape: SquareShape, size: number) {
+    this.size = size;
     this.centre = centre;
     this.spot = spot;
     this.shape = shape;
@@ -112,10 +115,12 @@ export interface CountingRules {
   squeezeBelow: number;
   /** Squares of movement that each square of a challenging move uses up. */
   challengingCost: number;
+  /** Squares of movement for each square's length of something easy to climb, such as a ladder. */
+  easyClimbCost: number;
 }
 
 /** A door is about 0.8 m wide, and nobody squeezes through a door. */
-export const USUAL_RULES: CountingRules = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2 };
+export const USUAL_RULES: CountingRules = { everySecondDiagonalIsTwo: true, squeezeBelow: 0.75, challengingCost: 2, easyClimbCost: 2 };
 
 /** Why a move is challenging. metres: the height climbed or the width squeezed through. */
 export interface Challenge {
@@ -128,8 +133,12 @@ interface Arrival {
   square: Square;
   /** Whether the next diagonal is one that costs 2. */
   diagonalOwed: boolean;
-  /** Movement used up: its squares, and the extra for challenging moves. */
+  /** Squares gone, whatever they cost. */
+  squares: number;
+  /** Movement used up: its squares, and the extra for challenging moves and climbs. */
   cost: number;
+  /** How many metres were climbed the easy way. */
+  climbed: number;
   challenges: readonly Challenge[];
   length: number;
   from?: Arrival;
@@ -158,7 +167,7 @@ export class Routes {
     this.hardGround = hardGround;
     this.start = start;
     this.rules = rules;
-    const first: Arrival = { square: start, diagonalOwed: false, cost: 0, challenges: [], length: 0 };
+    const first: Arrival = { square: start, diagonalOwed: false, squares: 0, cost: 0, climbed: 0, challenges: [], length: 0 };
     this.arrivals.set(start, [first]);
     // Cheapest first. Every move costs something, so all the arrivals at one cost are final when reached.
     const byCost: Arrival[][] = [[first]];
@@ -169,7 +178,7 @@ export class Routes {
           if (barred.get(arrival.square)?.has(next)) continue;
           const challenge = this.challengeOf(way, next);
           if (challenge && easyOnly) continue;
-          const onward = this.move(arrival, next, way, challenge);
+          const onward = way.easyClimb ? this.climb(arrival, next, way, challenge) : this.move(arrival, next, way, challenge);
           if (this.keepIfBest(onward)) (byCost[onward.cost] ??= []).push(onward);
         }
       }
@@ -196,7 +205,22 @@ export class Routes {
     return {
       square, from,
       diagonalOwed: this.rules.everySecondDiagonalIsTwo && diagonal !== from.diagonalOwed,
+      squares: from.squares + (dear ? 2 : 1),
       cost: from.cost + (dear ? 2 : 1) + (challenge ? this.rules.challengingCost - 1 : 0),
+      climbed: from.climbed,
+      challenges: challenge ? [...from.challenges, challenge] : from.challenges,
+      length: from.length + way.length,
+    };
+  }
+
+  /** By something easy to climb: what counts is how far up it goes, and not which square is beside which. */
+  private climb(from: Arrival, square: Square, way: FootPath, challenge: Challenge | undefined): Arrival {
+    const squares = way.easyClimb! / square.size;
+    return {
+      square, from, diagonalOwed: from.diagonalOwed,
+      squares: from.squares + Math.max(1, Math.round(squares)),
+      cost: from.cost + Math.max(1, Math.round(squares * this.rules.easyClimbCost)) + (challenge ? this.rules.challengingCost - 1 : 0),
+      climbed: from.climbed + way.easyClimb!,
       challenges: challenge ? [...from.challenges, challenge] : from.challenges,
       length: from.length + way.length,
     };
@@ -220,13 +244,17 @@ export class Routes {
     return [...(this.arrivals.get(square) ?? [])].sort(Routes.compare)[0];
   }
 
-  /** Squares to get there, or undefined if there is no way. Leaves out the extra for challenging moves. */
+  /** Squares to get there, or undefined if there is no way. Leaves out the extra for challenging moves and climbs. */
   distanceTo(square: Square): number | undefined {
-    const best = this.best(square);
-    return best && best.cost - best.challenges.length * (this.rules.challengingCost - 1);
+    return this.best(square)?.squares;
   }
 
-  /** Movement used up in getting there, with the extra for challenging moves. Infinity if there is no way. */
+  /** Metres climbed on the way there by what is easy to climb, such as ladders. */
+  climbedTo(square: Square): number {
+    return this.best(square)?.climbed ?? 0;
+  }
+
+  /** Movement used up in getting there, with the extra for challenging moves and climbs. Infinity if there is no way. */
   costTo(square: Square): number {
     return this.best(square)?.cost ?? Infinity;
   }

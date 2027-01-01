@@ -1,5 +1,6 @@
 import type { Object3D, Mesh } from "three";
 import { Matrix4, Vector3 } from "three";
+import { Climbables } from "./Climbables.ts";
 
 /** A face crossed by a vertical line: its height, whether it faces up, and whether it is where a wall was cut away. */
 interface Crossing { z: number; up: boolean; cut: boolean }
@@ -35,6 +36,7 @@ export class RoomSurfaces {
   /** Answers already worked out, by x and then y, to the millimetre. */
   private readonly known = new Map<number, Map<number, number[]>>();
   private count = 0;
+  private readonly ownClimbables = new Climbables();
   /** How many answers to keep. Work goes from one part of a room to the next, so older ones are hardly asked for again. */
   private static readonly KEEP = 100_000;
 
@@ -54,15 +56,23 @@ export class RoomSurfaces {
     root.updateWorldMatrix(true, true);
     const toScene = new Matrix4().copy(root.matrixWorld).invert().premultiply(new Matrix4().makeTranslation(placement));
     for (const part of root.children) {
-      if (except.has(part.name) || RoomSurfaces.FOLIAGE.test(part.userData.material ?? "")) continue;
+      if (except.has(part.name)) continue;
+      const isFoliage = RoomSurfaces.FOLIAGE.test(part.userData.material ?? ""), isCut = RoomSurfaces.CUT_AWAY.test(part.name);
+      const isClimbable = Climbables.NAME.test(part.name);
+      if (isFoliage && !isClimbable) continue;
       part.traverse((node) => {
-        if ((node as Mesh).isMesh) surfaces.addMesh(node as Mesh, toScene, RoomSurfaces.CUT_AWAY.test(part.name));
+        if (!(node as Mesh).isMesh) return;
+        for (const triangle of RoomSurfaces.trianglesOf(node as Mesh, toScene)) {
+          if (!isFoliage) surfaces.addTriangle(triangle, isCut);
+          if (isClimbable) surfaces.ownClimbables.add(triangle, part.name);
+        }
       });
     }
     return surfaces;
   }
 
-  private addMesh(mesh: Mesh, toScene: Matrix4, isCut: boolean): void {
+  /** Nine numbers for each. */
+  private static *trianglesOf(mesh: Mesh, toScene: Matrix4): Generator<number[]> {
     const matrix = new Matrix4().multiplyMatrices(toScene, mesh.matrixWorld);
     const position = mesh.geometry.getAttribute("position");
     const index = mesh.geometry.getIndex();
@@ -74,7 +84,7 @@ export class RoomSurfaces {
         p.fromBufferAttribute(position, index ? index.getX(i + k) : i + k).applyMatrix4(matrix);
         triangle.push(p.x, p.y, p.z);
       }
-      this.addTriangle(triangle, isCut);
+      yield triangle;
     }
   }
 
@@ -179,6 +189,17 @@ export class RoomSurfaces {
       found.push({ z: c[i + 2] + u * (c[i + 5] - c[i + 2]) + v * (c[i + 8] - c[i + 2]), up: area > 0, cut: this.cuts.size > 0 && this.cuts.has(i) });
     }
     return found.sort((a, b) => a.z - b.z);
+  }
+
+  /** What is easy to climb. */
+  get climbables(): Climbables {
+    return this.others.length > 0 ? Climbables.together([this.ownClimbables, ...this.others.map((other) => other.climbables)]) : this.ownClimbables;
+  }
+
+  /** Whether a place is inside something solid, or where a wall goes on up from where it was cut away. */
+  isSolid(x: number, y: number, z: number): boolean {
+    const faces = this.crossings(x, y);
+    return !!faces.find((face) => face.z > z)?.up || !!faces.filter((face) => face.z <= z).at(-1)?.cut;
   }
 
   /** Whether the model says which of its walls are cut away, so that it needn't be guessed. */

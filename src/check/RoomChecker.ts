@@ -1,4 +1,5 @@
 import { Vector3, type Box3 } from "three";
+import { Climbables } from "../room/Climbables.ts";
 import type { RoomModel } from "../room/RoomModel.ts";
 import { FIGURE, RoomSurfaces } from "../room/RoomSurfaces.ts";
 import { HighPlaces } from "../squares/HighPlaces.ts";
@@ -15,8 +16,8 @@ export class RoomChecker {
     this.room = room;
   }
 
-  /** tokens: the map tokens suggested for this room. */
-  static check(room: RoomModel, tokens: MarkerList[string] = []): Finding[] {
+  /** tokens: the map tokens suggested for this room. isAlone: whether it is the only room of its map. */
+  static check(room: RoomModel, tokens: MarkerList[string] = [], isAlone = true): Finding[] {
     const checker = new RoomChecker(room);
     if (checker.checkSize()) {
       checker.checkLevel();
@@ -26,6 +27,7 @@ export class RoomChecker {
       checker.checkSolids();
       checker.checkDoors();
       checker.checkHardWays();
+      checker.checkClimbables(isAlone);
       checker.checkLostSquares();
       checker.checkTokens(tokens);
       checker.checkPlants();
@@ -238,6 +240,35 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
   private nearest(squares: ReadonlySet<Square>, area: readonly Square[]): Square {
     const far = (square: Square) => Math.min(...area.map(({ spot }) => spot.distanceTo(square.spot)));
     return [...squares].reduce((best, square) => (far(square) < far(best) ? square : best));
+  }
+
+  /** What is said to be easy to climb, and ladders that aren't. */
+  private checkClimbables(isAlone: boolean): void {
+    const { room } = this, names = room.parts.map(({ name }) => name);
+    const ladders = names.filter((name) => /ladder/i.test(name) && !/climbable/i.test(name));
+    if (ladders.length > 0) {
+      this.ask(`Nobody can go up what is called ${RoomChecker.list(ladders)}, except by single climbs of up to ${FIGURE.climb} m. If it is a ladder to use, put "climbable" in the part's name.`);
+    }
+    const climbed = RoomChecker.climbed(room);
+    const [none, some] = [0, 1].map((used) => [...climbed].filter(([, tops]) => Math.sign(tops.size) === used));
+    // In a map of several rooms, they may lead from one to another. SceneChecker looks at that.
+    if (isAlone && none.length > 0) this.ask(`${RoomChecker.list(none.map(([name]) => name))}: ${RoomChecker.NOT_CLIMBED}`);
+    if (some.length > 0) {
+      this.fine(`Easy to climb: ${some.map(([name, tops]) => {
+        return `"${name}", up to ${tops.size} square${tops.size > 1 ? "s" : ""} (${RoomChecker.around([...tops])})`;
+      }).join("; ")}.`);
+    }
+  }
+
+  static readonly NOT_CLIMBED = "called climbable, but it isn't a way up from one place to another. It needs a clear place to stand beside its foot, and another beside its top, each within a square of it. If it is only a piece of something that is climbed, that is fine.";
+
+  /** The parts of a room that are called climbable, each with the squares of the room that it leads up to. */
+  static climbed(room: RoomModel): Map<string, Set<Square>> {
+    const found = new Map(room.parts.filter(({ name }) => Climbables.NAME.test(name)).map(({ name }) => [name, new Set<Square>()]));
+    if (found.size === 0) return found;
+    const { surfaces, info: { squareSize }, squares: { squares, leftOut } } = room;
+    for (const { to, names } of surfaces.climbables.ways([...squares, ...leftOut], surfaces, squareSize)) for (const name of names) found.get(name)?.add(to);
+    return found;
   }
 
   /** Squares of the floor that drop out of play because furniture and the like leave nowhere to stand. */

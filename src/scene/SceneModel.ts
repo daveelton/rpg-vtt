@@ -194,6 +194,7 @@ export class SceneModel {
     const finder = new SquareFinder(surfaces, size, here.grid);
     const across = (from: SquareMap, to: SquareMap, some = (map: SquareMap) => map.squares) => {
       const found = finder.linkAcross(some(from), some(to));
+      for (const climb of finder.linkByClimbing(from.squares, to.squares)) if (!found.some(([a, b]) => a === climb[0] && b === climb[1])) found.push(climb);
       const ways = KeptSquares.writeWays(found, from, to);
       for (const [a, b] of found) a.unlink(b);
       return ways;

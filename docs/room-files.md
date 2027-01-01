@@ -33,6 +33,7 @@ This cellar is under the taproom. Its stair climbs to a landing 3 m up, and the 
 
 - A join says where two rooms meet. Each end is a room, then a door's name. If the door is in the other room, give the middle of the opening instead, at the height of its floor and in the room's own axes. How far into the wall that is doesn't matter. For a double door, name the leaf that the other follows, or the left one.
 - The app works out from this where each room sits. It moves rooms but doesn't turn them, so make them all facing the same way. To place a room yourself, add `"placement": [x, y, z]`, which is where its origin goes.
+- For a ladder from one room up into another, both ends are the place of its foot: `{ "from": ["cellar", [5, 12, 0]], "to": ["taproom", [5, 12, -3]] }`. Each is in its own room's axes, so for the upper room it is under the floor.
 - `hide` leaves parts out, by name.
 - `"gapSquares": 2` in a join adds that many squares of plain floor between the two doors.
 

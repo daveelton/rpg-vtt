@@ -2,7 +2,7 @@ import { Vector3 } from "three";
 import type { FootPath } from "../room/FootPath.ts";
 import { Square, SquareMap } from "./SquareMap.ts";
 
-/** A way between two squares, by their numbers, seen from the first. Then where it bends, as x, y and z in turn. */
+/** A way between two squares, by their numbers, seen from the first. Then where it bends, as x, y and z in turn. An easy climb has its length after those, so one number too many. */
 export type KeptWay = [from: number, to: number, length: number, width: number, climb: number, ...bends: number[]];
 
 /** A SquareMap written down. */
@@ -83,7 +83,7 @@ export class KeptSquares {
 
   static read(kept: KeptMap): SquareMap {
     const all = kept.squares.map(([cx, cy, cz, sx, sy, sz, minX, maxX, minY, maxY, base, slopeX, slopeY, isRough]) => {
-      const square = new Square(new Vector3(cx, cy, cz), new Vector3(sx, sy, sz), { minX, maxX, minY, maxY, base, slopeX, slopeY });
+      const square = new Square(new Vector3(cx, cy, cz), new Vector3(sx, sy, sz), { minX, maxX, minY, maxY, base, slopeX, slopeY }, kept.squareSize);
       square.isRough = isRough === 1;
       return square;
     });
@@ -108,16 +108,16 @@ export class KeptSquares {
     return [...squares, ...leftOut];
   }
 
-  private static writeWay(from: number, to: number, { length, width, climb, points }: FootPath): KeptWay {
-    return [from, to, length, width, climb, ...points.slice(1, -1).flatMap((p) => [...p])];
+  private static writeWay(from: number, to: number, { length, width, climb, points, easyClimb }: FootPath): KeptWay {
+    return [from, to, length, width, climb, ...points.slice(1, -1).flatMap((p) => [...p]), ...(easyClimb ? [easyClimb] : [])];
   }
 
   private static readWay([from, to, length, width, climb, ...bends]: KeptWay, here: readonly Square[], there: readonly Square[]): [Square, Square] {
     const [a, b] = [here[from], there[to]];
     const points = [a.spot];
-    for (let i = 0; i < bends.length; i += 3) points.push(new Vector3(bends[i], bends[i + 1], bends[i + 2]));
+    for (let i = 0; i + 2 < bends.length; i += 3) points.push(new Vector3(bends[i], bends[i + 1], bends[i + 2]));
     points.push(b.spot);
-    a.linkTo(b, { points, length, width, climb });
+    a.linkTo(b, { points, length, width, climb, ...(bends.length % 3 === 1 ? { easyClimb: bends.at(-1)! } : {}) });
     return [a, b];
   }
 }

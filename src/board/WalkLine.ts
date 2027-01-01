@@ -40,8 +40,8 @@ export class WalkLine {
       this.add(next, next.spot);
       return;
     }
-    if (way.climb > 0) {
-      // Up and down each lip, just as it is climbed.
+    if (way.climb > 0 || way.easyClimb) {
+      // Up and down each lip, or whatever it goes by, just as it is climbed.
       way.points.forEach((p, i) => this.points.push({ at: p.clone().setZ(p.z + this.lift), square: i < way.points.length / 2 ? square : next }));
       return;
     }
