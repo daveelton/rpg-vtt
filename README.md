@@ -23,6 +23,8 @@ This is the treetop village, the map it opens with. It has six floors straight a
 
 It is early days: made for one computer with a TV as a second screen, and tried on a Mac and on Windows 11.
 
+It was built with [Claude](https://claude.com/claude-code), Anthropic's AI.
+
 ## Get it running
 
 You need [Node.js](https://nodejs.org) 22.18 or newer, and nothing else. You can make maps of your own in Blender, but you don't need it: neither the app nor its scripts use it. There are also [instructions](docs/making-rooms.md) that let an AI agent make a map from your description, or from a flat map of yours, such as a PDF or one drawn by hand.
