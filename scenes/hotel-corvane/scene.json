@@ -1,0 +1,74 @@
+{
+  "scene": "Hotel Corvane",
+  "rooms": {
+    "hotel-grand-lobby": {
+      "title": "Grand lobby",
+      "placement": [
+        0,
+        0,
+        0
+      ]
+    },
+    "hotel-back-of-house": {
+      "title": "Back of house",
+      "placement": [
+        -10.45,
+        0,
+        0
+      ]
+    },
+    "hotel-cocktail-bar": {
+      "title": "Cocktail bar",
+      "placement": [
+        10.45,
+        0,
+        0
+      ]
+    }
+  },
+  "joins": [
+    {
+      "from": [
+        "hotel-grand-lobby",
+        "staff_door_left_swing"
+      ],
+      "to": [
+        "hotel-back-of-house",
+        [
+          0,
+          7,
+          0
+        ]
+      ]
+    },
+    {
+      "from": [
+        "hotel-grand-lobby",
+        "upper_service_door_left_swing"
+      ],
+      "to": [
+        "hotel-back-of-house",
+        [
+          0,
+          13,
+          3.6
+        ]
+      ]
+    },
+    {
+      "from": [
+        "hotel-grand-lobby",
+        "bar_door_left_swing"
+      ],
+      "to": [
+        "hotel-cocktail-bar",
+        [
+          0,
+          5,
+          0
+        ]
+      ]
+    }
+  ],
+  "markers": "markers.json"
+}

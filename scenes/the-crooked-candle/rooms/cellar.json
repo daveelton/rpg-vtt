@@ -1,0 +1,12 @@
+{
+  "room": "cellar",
+  "model": "cellar.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-6.3, 0.4, -0.9],
+    "max": [15.9, 14.3, 5.4]
+  },
+  "doors": []
+}

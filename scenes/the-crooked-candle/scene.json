@@ -1,0 +1,38 @@
+{
+  "scene": "The Crooked Candle",
+  "rooms": {
+    "taproom": {
+      "title": "Taproom",
+      "placement": [
+        0,
+        0,
+        0
+      ]
+    },
+    "cellar": {
+      "title": "Cellar",
+      "placement": [
+        0,
+        0,
+        -3
+      ]
+    }
+  },
+  "joins": [
+    {
+      "from": [
+        "taproom",
+        "cellar_door_swing"
+      ],
+      "to": [
+        "cellar",
+        [
+          5,
+          12,
+          3
+        ]
+      ]
+    }
+  ],
+  "markers": "markers.json"
+}

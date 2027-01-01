@@ -1,0 +1,44 @@
+{
+  "drowned-chasm-cavern": [
+    {
+      "name": "Lookout",
+      "at": [
+        -5,
+        9,
+        3
+      ]
+    },
+    {
+      "name": "Lurker",
+      "at": [
+        -7,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "Ooze",
+      "at": [
+        -15,
+        -3,
+        -0.8
+      ]
+    },
+    {
+      "name": "Crawler",
+      "at": [
+        15,
+        1,
+        0.2
+      ]
+    },
+    {
+      "name": "Explorer",
+      "at": [
+        -1,
+        -13,
+        0
+      ]
+    }
+  ]
+}

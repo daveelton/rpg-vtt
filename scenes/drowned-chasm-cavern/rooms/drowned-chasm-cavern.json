@@ -1,0 +1,12 @@
+{
+  "room": "drowned-chasm-cavern",
+  "model": "drowned-chasm-cavern.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-20, -18, -5.524],
+    "max": [20.24, 16.439, 6.072]
+  },
+  "doors": []
+}

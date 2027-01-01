@@ -1,0 +1,137 @@
+{
+  "room": "hotel-grand-lobby",
+  "model": "hotel-grand-lobby.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-10.25, -0.25, -0.3],
+    "max": [10.25, 18.2, 6.08]
+  },
+  "doors": [
+    {
+      "joint": "street_door_a_left_swing",
+      "part": "street_a_left",
+      "kind": "swing",
+      "origin": [-2, -0.2, 0],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "street_door_a_right_swing",
+      "part": "street_a_right",
+      "kind": "swing",
+      "origin": [-0.05, -0.2, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "street_door_a_left_swing",
+      "ratio": -1
+    },
+    {
+      "joint": "street_door_b_left_swing",
+      "part": "street_b_left",
+      "kind": "swing",
+      "origin": [0.05, -0.2, 0],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "street_door_b_right_swing",
+      "part": "street_b_right",
+      "kind": "swing",
+      "origin": [2, -0.2, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "street_door_b_left_swing",
+      "ratio": -1
+    },
+    {
+      "joint": "bar_door_left_swing",
+      "part": "bar_door_left",
+      "kind": "swing",
+      "origin": [10, 6, 0],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "bar_door_right_swing",
+      "part": "bar_door_right",
+      "kind": "swing",
+      "origin": [10, 4, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "bar_door_left_swing",
+      "ratio": -1
+    },
+    {
+      "joint": "staff_door_left_swing",
+      "part": "staff_door_left",
+      "kind": "swing",
+      "origin": [-10, 6, 0],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "staff_door_right_swing",
+      "part": "staff_door_right",
+      "kind": "swing",
+      "origin": [-10, 8, 0],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "staff_door_left_swing",
+      "ratio": -1
+    },
+    {
+      "joint": "upper_service_door_left_swing",
+      "part": "upper_service_door_left",
+      "kind": "swing",
+      "origin": [-10, 12, 3.6],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "upper_service_door_right_swing",
+      "part": "upper_service_door_right",
+      "kind": "swing",
+      "origin": [-10, 14, 3.6],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "upper_service_door_left_swing",
+      "ratio": -1
+    },
+    {
+      "joint": "bedroom_door_left_swing",
+      "part": "bedroom_door_left",
+      "kind": "swing",
+      "origin": [10, 14, 3.6],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "bedroom_door_right_swing",
+      "part": "bedroom_door_right",
+      "kind": "swing",
+      "origin": [10, 12, 3.6],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "bedroom_door_left_swing",
+      "ratio": -1
+    },
+    {
+      "joint": "lift_gate_left_slide",
+      "part": "lift_gate_left",
+      "kind": "slide",
+      "origin": [-9, 16.22, 0],
+      "axis": [1, 0, 0],
+      "limits": [0, 2]
+    },
+    {
+      "joint": "lift_gate_right_slide",
+      "part": "lift_gate_right",
+      "kind": "slide",
+      "origin": [9, 16.22, 0],
+      "axis": [-1, 0, 0],
+      "limits": [0, 2]
+    }
+  ]
+}

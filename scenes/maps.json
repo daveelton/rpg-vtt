@@ -1,7 +1,7 @@
 [
   { "title": "Callindra Falls", "folder": "callindra-falls" },
-  { "title": "Foyer and main hall", "folder": "callindra-falls", "rooms": ["grand-foyer", "main-hall"] },
-  { "title": "Grand foyer", "folder": "callindra-falls", "rooms": ["grand-foyer"] },
-  { "title": "Main hall", "folder": "callindra-falls", "rooms": ["main-hall"] },
+  { "title": "The Crooked Candle", "folder": "the-crooked-candle" },
+  { "title": "Hotel Corvane", "folder": "hotel-corvane" },
+  { "title": "Drowned chasm cavern", "folder": "drowned-chasm-cavern" },
   { "title": "Botched foyer", "folder": "botched-foyer" }
 ]

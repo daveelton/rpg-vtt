@@ -1,0 +1,39 @@
+{
+  "room": "taproom",
+  "model": "taproom.glb",
+  "units": "m",
+  "up": "z",
+  "squareSize": 2,
+  "bounds": {
+    "min": [-8.32, -0.3, -0.25],
+    "max": [8.32, 12.32, 2.612]
+  },
+  "doors": [
+    {
+      "joint": "cellar_door_swing",
+      "part": "cellar_door_swing",
+      "kind": "swing",
+      "origin": [4, 12.15, 0.015],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "front_door_left_swing",
+      "part": "front_door_left_swing",
+      "kind": "swing",
+      "origin": [-8.15, 4, 0.015],
+      "axis": [0, 0, 1],
+      "limits": [-90, 0]
+    },
+    {
+      "joint": "front_door_right_swing",
+      "part": "front_door_right_swing",
+      "kind": "swing",
+      "origin": [-8.15, 6, 0.015],
+      "axis": [0, 0, 1],
+      "limits": null,
+      "follows": "front_door_left_swing",
+      "ratio": -1
+    }
+  ]
+}

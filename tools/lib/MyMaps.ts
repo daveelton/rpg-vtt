@@ -66,6 +66,12 @@ export class MyMaps {
     return MyMaps.bundled().some(({ folder }) => folder === name) ? resolve(MyMaps.SCENES, name) : undefined;
   }
 
+  /** Every map there is. One of the user's own takes the place of one that comes with the app and has the same name. */
+  static offered(folder = MyMaps.FOLDER): MapChoice[] {
+    const own = MyMaps.list(folder), names = new Set(own.map((map) => map.folder.slice("my-maps/".length)));
+    return [...MyMaps.bundled().filter((map) => !names.has(map.folder)), ...own];
+  }
+
   private static bundled(): MapChoice[] {
     return JSON.parse(readFileSync(MyMaps.BUNDLED, "utf8"));
   }
@@ -121,7 +127,7 @@ export class MyMaps {
     if (pathname === "/maps.json") {
       response.setHeader("Content-Type", "application/json");
       response.setHeader("Cache-Control", "no-store");
-      response.end(JSON.stringify([...MyMaps.bundled(), ...MyMaps.list()]));
+      response.end(JSON.stringify(MyMaps.offered()));
       return true;
     }
     if (!pathname.startsWith("/my-maps/")) return false;

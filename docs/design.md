@@ -27,7 +27,7 @@ Each move is counted afresh, so two short diagonals cost one each. Whether that 
 
 ## Scenes and rooms
 
-`scenes/maps.json` lists the maps that come with the app. Each names a scene's folder, and may use only some of its rooms. People's own maps are the folders in `my-maps/`, which git ignores and the server finds by itself (`MyMaps`). The scene's `scene.json` says:
+`scenes/maps.json` lists the maps that come with the app. Each names a scene's folder, and may use only some of its rooms. People's own maps are the folders in `my-maps/`, which git ignores and the server finds by itself (`MyMaps`). One of their own takes the place of one that comes with the app if its folder has the same name. Three of those that come with the app are also in `examples/` as they were handed over. The folder in `scenes/` is what the app made of the file when it was added, so a change to one has to be made in both. The scene's `scene.json` says:
 
 - which rooms there are, and where each one sits. A room's name is also the name of its files: a model, and a details file with its doors;
 - any parts to leave out, such as a stair that two rooms both have;

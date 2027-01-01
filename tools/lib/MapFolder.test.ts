@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -58,6 +58,25 @@ test("a map that is replaced or removed is kept to one side, and nothing else ca
     assert.throws(() => MyMaps.keep("cave", new Map([...scene("x"), [path, new Uint8Array()]]), mine), /isn't part of a map/);
   }
   assert.throws(() => MyMaps.keep("../cave", scene("x"), mine), /isn't a name/);
+});
+
+test("every map that comes with the app can be opened, and gives way to one of the user's own of the same name", (t) => {
+  const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-"));
+  t.after(() => rmSync(mine, { recursive: true }));
+  const bundled = MyMaps.offered(mine);
+  assert.equal(bundled[0].title, "Callindra Falls"); // the first is what opens on the first visit
+  for (const { title, folder } of bundled) {
+    const { scene, rooms } = JSON.parse(readFileSync(join(import.meta.dirname, "../../scenes", folder, "scene.json"), "utf8"));
+    assert.equal(scene, title);
+    for (const [name, { placement }] of Object.entries<{ placement: unknown }>(rooms)) {
+      assert.ok(placement, `${title}: ${name} has no place`);
+      for (const kind of ["glb", "json"]) assert.ok(existsSync(join(import.meta.dirname, "../../scenes", folder, `rooms/${name}.${kind}`)), `${title}: ${name}.${kind}`);
+    }
+  }
+  MyMaps.keep("hotel-corvane", new Map([["scene.json", new TextEncoder().encode(JSON.stringify({ scene: "Hotel Corvane" }))]]), mine);
+  const offered = MyMaps.offered(mine);
+  assert.deepEqual(offered.filter(({ title }) => title === "Hotel Corvane").map(({ folder }) => folder), ["my-maps/hotel-corvane"]);
+  assert.equal(offered.length, bundled.length);
 });
 
 test("squares are kept beside a map's rooms, and nothing else can be written there", (t) => {

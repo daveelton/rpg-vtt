@@ -1,0 +1,15 @@
+{
+  "scene": "Drowned chasm cavern",
+  "rooms": {
+    "drowned-chasm-cavern": {
+      "title": "Drowned chasm cavern",
+      "placement": [
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "joins": [],
+  "markers": "markers.json"
+}

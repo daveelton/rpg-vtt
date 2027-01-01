@@ -1,0 +1,86 @@
+{
+  "taproom": [
+    {
+      "name": "Innkeeper",
+      "at": [
+        5,
+        9,
+        0
+      ]
+    },
+    {
+      "name": "Server",
+      "at": [
+        1,
+        7,
+        0
+      ]
+    },
+    {
+      "name": "Regular",
+      "at": [
+        -5,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "Merchant",
+      "at": [
+        7,
+        3,
+        0.2
+      ]
+    },
+    {
+      "name": "Hooded traveller",
+      "at": [
+        -1,
+        9,
+        0
+      ]
+    },
+    {
+      "name": "Late arrival",
+      "at": [
+        -7,
+        5,
+        0
+      ]
+    }
+  ],
+  "cellar": [
+    {
+      "name": "Pale crawler",
+      "at": [
+        13,
+        5,
+        0
+      ]
+    },
+    {
+      "name": "Hatchling",
+      "at": [
+        11,
+        3,
+        0
+      ]
+    },
+    {
+      "name": "Rat",
+      "at": [
+        -3,
+        9,
+        0
+      ]
+    },
+    {
+      "name": "Lost cellarhand",
+      "at": [
+        9,
+        9,
+        0
+      ]
+    }
+  ]
+}
