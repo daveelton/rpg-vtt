@@ -14,6 +14,7 @@ import { Html } from "../page/Html.ts";
 import { GamePanel } from "./panels/GamePanel.ts";
 import { RoomsPanel } from "./panels/RoomsPanel.ts";
 import { TokensPanel } from "./panels/TokensPanel.ts";
+import { SideTabs } from "./panels/SideTabs.ts";
 import { TopTabs } from "./panels/TopTabs.ts";
 import { DoorsView } from "../board/DoorsView.ts";
 import { MarkersView } from "../board/MarkersView.ts";
@@ -46,7 +47,7 @@ export class GmWindow {
   private readonly showLost = document.querySelector<HTMLInputElement>("#show-lost")!;
   private readonly marking = document.querySelector<HTMLInputElement>("#marking")!;
   private readonly asPlayers = document.querySelector<HTMLInputElement>("#as-players")!;
-  private readonly panels = document.querySelector<HTMLElement>("#panels")!;
+  private readonly side = new SideTabs(document.querySelector<HTMLElement>("#panels")!, () => this.refresh());
   private readonly topDown = document.querySelector<HTMLInputElement>("#top-down")!;
   private readonly cut = document.querySelector<HTMLInputElement>("#cut")!;
   private maps: readonly MapChoice[] = [];
@@ -170,7 +171,10 @@ export class GmWindow {
         const names = displaced.map(({ details }) => details.name).join(", ");
         this.gamePanel.tell(`The map has changed since this was saved. Moved to the nearest square: ${names}.`);
       }
-      this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh(), (token) => this.regions!.surround(token));
+      this.tokensPanel = new TokensPanel(game, place.titles, () => this.startPlacing(), markers, (marker) => this.useMarker(marker), () => this.refresh(), (token) => {
+        this.side.choose("Regions");
+        this.regions!.surround(token);
+      });
       this.listedRoom = undefined;
       this.pointedRooms = "";
       const roomsPanel = new RoomsPanel(game, place.titles, (room) => { this.listedRoom = room; this.lightRooms(); });
@@ -180,7 +184,7 @@ export class GmWindow {
         this.pointedRooms = place.titles.size > 1 ? rooms.map((room) => place.titles.get(room)).join(" and ") : "";
         this.nameRooms();
       });
-      this.panels.replaceChildren(this.tokensPanel.element, this.regions.panel.element, this.roomsPanel.element);
+      this.side.fill({ Tokens: this.tokensPanel.element, Regions: this.regions.panel.element, Rooms: this.roomsPanel.element });
       game.watch((change) => this.follow(change));
       this.regions.followGame();
       this.setCutRange(place.squares.squares);
@@ -342,12 +346,16 @@ export class GmWindow {
       if (square) this.placeNew(square);
     } else if (token) {
       this.pickUp(token === this.inHand?.token ? undefined : token);
+      this.side.choose("Tokens");
       this.tokensPanel!.reveal(token);
     } else if (square && this.inHand) {
       const { token: mover } = this.inHand;
       this.pickUp(undefined); // let go, so that a stray click can't move it again
       this.game!.move(mover, square);
-    } else if (region) this.regions!.pick(region);
+    } else if (region) {
+      this.side.choose("Regions");
+      this.regions!.pick(region);
+    }
   }
 
   private startPlacing(): void {
@@ -361,6 +369,7 @@ export class GmWindow {
   private placeNew(square: Square): void {
     this.placing = false;
     const token = this.game!.add({ name: this.game!.freeName("New token"), color: this.nextColor(), isPlayer: false, hidden: true }, square);
+    this.side.choose("Tokens");
     this.tokensPanel!.show(token, true);
   }
 
@@ -444,7 +453,7 @@ export class GmWindow {
       // Names show on the board while they are in view in the list. Each gives way to a token standing on it.
       this.markersView!.filter((marker) => {
         const { square } = marker;
-        return !asPlayers && this.tokensPanel!.isListed(marker) && square.spot.z < height && inView(square.rooms)
+        return !asPlayers && this.side.chosen === "Tokens" && this.tokensPanel!.isListed(marker) && square.spot.z < height && inView(square.rooms)
           && game.tokensOn(square).length === 0;
       });
       this.tokens!.fade((token) => !game.playersSee(token));

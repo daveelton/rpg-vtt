@@ -13,17 +13,22 @@
   #controls [hidden] { display: none; }
   .controls { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: center; }
   .controls + .controls { margin-top: 6px; }
-  #strip, #tabs { display: flex; align-items: center; gap: 4px; }
+  #strip, .tabs { display: flex; align-items: center; gap: 4px; }
   /* The tabs stand on a line across the panel, and the chosen one's bar lies over it. */
   #strip { margin: 0 -14px 2px; padding: 0 14px; border-bottom: 1px solid #c3ced3; }
-  #tabs button { display: flex; align-items: center; gap: 6px; margin-bottom: -1px; padding: 4px 10px 7px; border: 0; border-bottom: 3px solid transparent; background: none; color: #51636c; cursor: pointer; }
-  #tabs button:hover { color: inherit; border-color: #c3ced3; }
-  #tabs button[aria-selected=true] { color: inherit; border-color: #d9541e; }
-  #tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+  .tabs button { display: flex; align-items: center; gap: 6px; margin-bottom: -1px; padding: 4px 10px 7px; border: 0; border-bottom: 3px solid transparent; background: none; color: #51636c; cursor: pointer; }
+  .tabs button:hover { color: inherit; border-color: #c3ced3; }
+  .tabs button[aria-selected=true] { color: inherit; border-color: #d9541e; }
+  .tabs svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
   #tabs { margin-right: 10px; }
   #undo { margin: 0 0 5px auto; }
   #status { bottom: 12px; left: 12px; padding: 8px 14px; max-width: min(560px, calc(100vw - 340px)); }
-  #panels { top: 12px; right: 12px; width: 252px; max-height: calc(100vh - 24px); overflow: auto; padding: 6px 12px; box-sizing: border-box; }
+  #panels { top: 12px; right: 12px; width: 252px; max-height: calc(100vh - 24px); display: flex; flex-direction: column; box-sizing: border-box; }
+  /* The tabs stay put while a long page scrolls under them. */
+  #panels .tabs { flex: none; gap: 0; padding: 4px 6px 0; border-bottom: 1px solid #c3ced3; }
+  #panels .tabs button { flex: auto; justify-content: center; gap: 4px; padding: 4px 2px 6px; font-size: 14px; }
+  .page { min-height: 0; overflow: auto; padding: 8px 12px; }
+  .wide { width: 100%; margin-bottom: 4px; }
   #panels:empty { display: none; }
   select, button, input { font: inherit; }
   button.asking { background: #b8400f; border-color: #b8400f; color: #fff; font-weight: 600; }
@@ -39,8 +44,6 @@
   ul { list-style: none; margin: 0 0 6px; padding: 0; }
   li { display: flex; align-items: center; gap: 4px; }
   fieldset { border: 1px solid #c3ced3; border-radius: 6px; margin: 8px 0 0; padding: 4px 10px 10px; }
-  .section { position: relative; }
-  .plus { position: absolute; top: 4px; right: 0; width: 26px; padding: 0; line-height: 22px; font-weight: 600; cursor: pointer; }
   .tree summary { font-weight: 500; padding: 2px 0; }
   .tree details { padding: 0 0 2px 12px; }
   .tree details summary { color: #51636c; }

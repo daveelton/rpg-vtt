@@ -56,8 +56,7 @@ export class RegionsPanel {
     this.actions = actions;
     this.most = most;
     this.full = Html.make("small", { hidden: true }, `There can be ${most} regions at once. Remove one to add another.`);
-    this.element = Html.make("details", { open: true },
-      Html.make("summary", {}, "Regions"), this.shapes, this.full, this.list, this.form);
+    this.element = Html.make("div", {}, this.shapes, this.full, this.list, this.form);
   }
 
   /** Offers the shapes in the order that suits a rule set. */
@@ -80,9 +79,8 @@ export class RegionsPanel {
     return button;
   }
 
-  /** Unfolds the list, and scrolls to the form. */
+  /** Scrolls to the form. */
   reveal(): void {
-    (this.element as HTMLDetailsElement).open = true;
     (this.form.hidden ? this.full : this.form).scrollIntoView({ block: "nearest" });
   }
 

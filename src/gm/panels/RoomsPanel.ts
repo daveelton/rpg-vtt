@@ -35,12 +35,10 @@ export class RoomsPanel {
       return row;
     });
     if (titles.size > 1) rows.unshift(this.row("All rooms", [...titles.keys()]));
-    this.element = Html.make("details", { open: true },
-      Html.make("summary", {}, "Rooms"),
-      Html.make("table", {},
-        Html.make("thead", {}, Html.make("tr", {}, Html.make("td"),
-          ...RoomsPanel.COLUMNS.map(({ heading }) => Html.make("th", { scope: "col" }, heading)), Html.make("th", { scope: "col" }, "Tokens"))),
-        Html.make("tbody", {}, ...rows)));
+    this.element = Html.make("table", {},
+      Html.make("thead", {}, Html.make("tr", {}, Html.make("td"),
+        ...RoomsPanel.COLUMNS.map(({ heading }) => Html.make("th", { scope: "col" }, heading)), Html.make("th", { scope: "col" }, "Tokens"))),
+      Html.make("tbody", {}, ...rows));
     this.refresh();
   }
 
