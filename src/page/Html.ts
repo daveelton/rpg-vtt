@@ -12,14 +12,18 @@ export class Html {
     return Html.make("button", { type: "button", textContent: text, onclick });
   }
 
-/** A button that changes its words at the first click, and acts on a second one soon after. */
+  /** A button that asks at the first click, in a colour that stands out, and acts on a second one soon after. */
   static askingTwice(text: string, question: string, act: () => void): HTMLButtonElement {
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const ask = (asking: boolean) => {
+      clearTimeout(timer);
+      timer = asking ? setTimeout(() => ask(false), 10_000) : undefined;
+      button.textContent = asking ? question : text;
+      button.classList.toggle("asking", asking);
+    };
     const button = Html.button(text, () => {
       const sure = timer !== undefined;
-      clearTimeout(timer);
-      timer = sure ? undefined : setTimeout(() => { timer = undefined; button.textContent = text; }, 4000);
-      button.textContent = sure ? text : question;
+      ask(!sure);
       if (sure) act();
     });
     return button;
