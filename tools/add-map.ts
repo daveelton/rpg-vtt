@@ -29,7 +29,7 @@ try {
   if (!values.name && existsSync(old) && JSON.parse(readFileSync(old, "utf8")).scene !== map.info.scene) {
     throw new Error(`there is another map in my-maps/${name}. Give this one a different --name.`);
   }
-  MyMaps.keep(name, map.converted());
+  await MyMaps.keep(name, map.converted());
   const lost = Object.values(map.info.rooms).filter(({ placement }) => !placement).map(({ title }) => title);
   console.log(`Added "${map.info.scene}" in my-maps/${name}${lost.length > 0 ? `, without ${lost.join(" and ")}` : ""}. Refresh the GM's window and choose it from the list of maps.`);
 } catch (error) {

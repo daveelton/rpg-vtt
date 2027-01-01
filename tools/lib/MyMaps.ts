@@ -1,6 +1,8 @@
 import { createReadStream, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { dirname, extname, resolve, sep } from "node:path";
+import { dirname, extname, isAbsolute, relative, resolve, sep } from "node:path";
+import { pipeline } from "node:stream";
+import { setTimeout as wait } from "node:timers/promises";
 import { unzipSync } from "three/addons/libs/fflate.module.js";
 import type { Connect, Plugin } from "vite";
 import type { FileSet } from "../../src/import/MapFiles.ts";
@@ -35,16 +37,36 @@ export class MyMaps {
   }
 
   /** Adds a map, or puts it in place of the one with that name, which goes with those removed. */
-  static keep(name: string, files: FileSet, folder = MyMaps.FOLDER): void {
+  static async keep(name: string, files: FileSet, folder = MyMaps.FOLDER): Promise<void> {
     MyMaps.check(name);
     const odd = [...files.keys()].find((path) => !MyMaps.PART.test(path) || path.includes(".."));
     if (odd || !files.has("scene.json")) throw new Error(odd ? `"${odd}" isn't part of a map` : "there is no scene.json");
     // Written to one side first, so that a map is never left half done.
-    const beside = resolve(folder, `.new-${name}`);
+    const beside = resolve(folder, `.new-${name}`), to = resolve(folder, name);
     rmSync(beside, { recursive: true, force: true });
     MapFolder.write(beside, files);
-    if (existsSync(resolve(folder, name))) MyMaps.remove(name, folder);
-    renameSync(beside, resolve(folder, name));
+    const isReplaced = existsSync(to);
+    try {
+      if (isReplaced) await MyMaps.remove(name, folder);
+      await MyMaps.move(beside, to);
+    } catch (error) {
+      rmSync(beside, { recursive: true, force: true });
+      if (isReplaced && !existsSync(to)) await MyMaps.move(MyMaps.removed(name, folder), to); // better the old one than none
+      throw error;
+    }
+  }
+
+  /** Windows won't move a folder while anything in it is in use, such as a room on its way to the players' window, so this waits a little for that. */
+  private static async move(from: string, to: string): Promise<void> {
+    for (let tries = 30; ; tries--) {
+      try {
+        return renameSync(from, to);
+      } catch (error) {
+        if (!["EPERM", "EACCES", "EBUSY"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+        if (tries === 0) throw new Error(`something is using the folder ${from}. Close whatever has it open and try again`, { cause: error });
+        await wait(100);
+      }
+    }
   }
 
   /** Keeps the squares found in a map, in place of any kept before. */
@@ -77,13 +99,17 @@ export class MyMaps {
   }
 
   /** Moves a map to my-maps/.removed, which keeps the last one of each name. */
-  static remove(name: string, folder = MyMaps.FOLDER): void {
+  static async remove(name: string, folder = MyMaps.FOLDER): Promise<void> {
     MyMaps.check(name);
     if (!existsSync(resolve(folder, name))) throw new Error(`there is no map in my-maps/${name}`);
-    const to = resolve(folder, ".removed", name);
-    mkdirSync(resolve(folder, ".removed"), { recursive: true });
+    const to = MyMaps.removed(name, folder);
+    mkdirSync(dirname(to), { recursive: true });
     rmSync(to, { recursive: true, force: true });
-    renameSync(resolve(folder, name), to);
+    await MyMaps.move(resolve(folder, name), to);
+  }
+
+  private static removed(name: string, folder: string): string {
+    return resolve(folder, ".removed", name);
   }
 
   private static check(name: string): void {
@@ -97,7 +123,14 @@ export class MyMaps {
         if (!MyMaps.serve(request, response)) next();
       });
     };
-    return { name: "my-maps", configureServer: use, configurePreviewServer: use };
+    // Vite would watch every folder here for changes, and on Windows a folder can't be moved while one inside it is watched.
+    return { name: "my-maps", configureServer: use, configurePreviewServer: use, config: () => ({ server: { watch: { ignored: [MyMaps.holds] } } }) };
+  }
+
+  /** Whether a path is that of my-maps or in it. */
+  static holds(path: string): boolean {
+    const way = relative(MyMaps.FOLDER, path);
+    return way !== ".." && !way.startsWith(`..${sep}`) && !isAbsolute(way);
   }
 
   private static serve(request: IncomingMessage, response: ServerResponse): boolean {
@@ -108,7 +141,7 @@ export class MyMaps {
       response.setHeader("Cache-Control", "no-cache");
       if (path && !squares.includes("..") && existsSync(path)) {
         response.setHeader("Content-Type", "application/json");
-        createReadStream(path).pipe(response);
+        MyMaps.send(path, response);
       } else {
         response.statusCode = 204; // not a fault: they are found when the map is opened
         response.end();
@@ -139,8 +172,13 @@ export class MyMaps {
     }
     response.setHeader("Content-Type", extname(path) === ".json" ? "application/json" : "application/octet-stream");
     response.setHeader("Cache-Control", "no-cache");
-    createReadStream(path).pipe(response);
+    MyMaps.send(path, response);
     return true;
+  }
+
+  /** Lets go of the file even if the page goes away half way, or Windows would count it as in use for good. */
+  private static send(path: string, response: ServerResponse): void {
+    pipeline(createReadStream(path), response, () => undefined);
   }
 
   /** Adds or removes a map, or keeps its squares. Only the app's own page may ask, and only on this computer. */
@@ -157,8 +195,8 @@ export class MyMaps {
           const folder = MyMaps.folderOf(name);
           if (!folder) throw new Error(`there is no map in ${name}`);
           MyMaps.keepSquares(folder, files);
-        } else MyMaps.keep(name, files);
-      } else MyMaps.remove(name);
+        } else await MyMaps.keep(name, files);
+      } else await MyMaps.remove(name);
       response.statusCode = 204;
       response.end();
     } catch (error) {

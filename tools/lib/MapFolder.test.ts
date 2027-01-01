@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -31,7 +31,7 @@ test("exported rooms are placed by a door they share, saved, and found again", a
   const name = map.folderName;
   assert.equal(name, "the-falls-again");
   mkdirSync(mine);
-  MyMaps.keep(name, map.converted(), mine);
+  await MyMaps.keep(name, map.converted(), mine);
   assert.deepEqual(MyMaps.list(mine).map(({ title, folder }) => [title, folder]), [["The Falls, again", "my-maps/the-falls-again"]]);
   const again = MapFolder.read([join(mine, name)]);
   assert.deepEqual(again.info.rooms.backstage.placement, [0, 17, 0]); // as they were put by hand
@@ -44,23 +44,44 @@ test("a map that isn't there is said to be missing", () => {
   assert.deepEqual(MyMaps.list("no/such/folder"), []);
 });
 
-test("a map that is replaced or removed is kept to one side, and nothing else can be written", (t) => {
+test("a map that is replaced or removed is kept to one side, and nothing else can be written", async (t) => {
   const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-"));
   t.after(() => rmSync(mine, { recursive: true }));
   const scene = (title: string) => new Map([["scene.json", new TextEncoder().encode(JSON.stringify({ scene: title }))]]);
-  MyMaps.keep("cave", scene("First"), mine);
-  MyMaps.keep("cave", scene("Second"), mine);
+  await MyMaps.keep("cave", scene("First"), mine);
+  await MyMaps.keep("cave", scene("Second"), mine);
   assert.deepEqual(MyMaps.list(mine).map(({ title }) => title), ["Second"]);
   assert.match(readFileSync(join(mine, ".removed/cave/scene.json"), "utf8"), /First/);
-  MyMaps.remove("cave", mine);
+  await MyMaps.remove("cave", mine);
   assert.deepEqual(MyMaps.list(mine), []);
   for (const path of ["../evil.json", "rooms/../../evil.glb", "rooms/run.sh"]) {
-    assert.throws(() => MyMaps.keep("cave", new Map([...scene("x"), [path, new Uint8Array()]]), mine), /isn't part of a map/);
+    await assert.rejects(MyMaps.keep("cave", new Map([...scene("x"), [path, new Uint8Array()]]), mine), /isn't part of a map/);
   }
-  assert.throws(() => MyMaps.keep("../cave", scene("x"), mine), /isn't a name/);
+  await assert.rejects(MyMaps.keep("../cave", scene("x"), mine), /isn't a name/);
 });
 
-test("every map that comes with the app can be opened, and gives way to one of the user's own of the same name", (t) => {
+test("a map in use is replaced once it is let go, and stays as it was if it never is", { skip: process.platform === "win32" || process.getuid?.() === 0 }, async (t) => {
+  const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-")), removed = join(mine, ".removed");
+  t.after(() => { chmodSync(removed, 0o755); rmSync(mine, { recursive: true }); });
+  const scene = (title: string) => new Map([["scene.json", new TextEncoder().encode(JSON.stringify({ scene: title }))]]);
+  const titles = () => MyMaps.list(mine).map(({ title }) => title);
+  await MyMaps.keep("cave", scene("First"), mine);
+  mkdirSync(removed);
+  chmodSync(removed, 0o555); // so that nothing can be moved there, as when Windows has a folder in use
+  await assert.rejects(MyMaps.keep("cave", scene("Second"), mine), /something is using the folder/);
+  assert.deepEqual(titles(), ["First"]);
+  assert.ok(!existsSync(join(mine, ".new-cave")));
+  setTimeout(() => chmodSync(removed, 0o755), 300);
+  await MyMaps.keep("cave", scene("Second"), mine);
+  assert.deepEqual(titles(), ["Second"]);
+});
+
+test("the server doesn't watch the user's own maps, which would stop Windows moving them", () => {
+  for (const path of ["", "/cave", "/cave/rooms", "/.removed/cave"]) assert.ok(MyMaps.holds(MyMaps.FOLDER + path), path);
+  for (const path of ["", "/src", "/scenes/botched-foyer", "/my-maps-of-old"]) assert.ok(!MyMaps.holds(join(MyMaps.FOLDER, "..") + path), path);
+});
+
+test("every map that comes with the app can be opened, and gives way to one of the user's own of the same name", async (t) => {
   const mine = mkdtempSync(join(tmpdir(), "rpg-vtt-"));
   t.after(() => rmSync(mine, { recursive: true }));
   const bundled = MyMaps.offered(mine);
@@ -73,7 +94,7 @@ test("every map that comes with the app can be opened, and gives way to one of t
       for (const kind of ["glb", "json"]) assert.ok(existsSync(join(import.meta.dirname, "../../scenes", folder, `rooms/${name}.${kind}`)), `${title}: ${name}.${kind}`);
     }
   }
-  MyMaps.keep("hotel-corvane", new Map([["scene.json", new TextEncoder().encode(JSON.stringify({ scene: "Hotel Corvane" }))]]), mine);
+  await MyMaps.keep("hotel-corvane", new Map([["scene.json", new TextEncoder().encode(JSON.stringify({ scene: "Hotel Corvane" }))]]), mine);
   const offered = MyMaps.offered(mine);
   assert.deepEqual(offered.filter(({ title }) => title === "Hotel Corvane").map(({ folder }) => folder), ["my-maps/hotel-corvane"]);
   assert.equal(offered.length, bundled.length);
