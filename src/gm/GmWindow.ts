@@ -357,9 +357,10 @@ export class GmWindow {
     this.pickUp(undefined);
   }
 
+  /** Like one from a marker, it starts hidden. It is shown once it is said to be a player's. */
   private placeNew(square: Square): void {
     this.placing = false;
-    const token = this.game!.add({ name: this.game!.freeName("New token"), color: this.nextColor(), isPlayer: false }, square);
+    const token = this.game!.add({ name: this.game!.freeName("New token"), color: this.nextColor(), isPlayer: false, hidden: true }, square);
     this.tokensPanel!.show(token, true);
   }
 
@@ -421,7 +422,7 @@ export class GmWindow {
     if (change.kind === "removed" && change.token === this.inHand?.token) this.inHand = undefined;
     if (change.kind === "ground") this.squares!.hatch(this.game!.hardGround);
     if (change.kind === "regions" || "token" in change) this.regions!.followGame(); // which a token may carry
-    if (change.kind === "visibility") this.roomsPanel!.refresh();
+    if (change.kind === "visibility" || "token" in change) this.roomsPanel!.refresh(); // which tokens are in each room, and hidden
     if (!["ground", "doors", "regions"].includes(change.kind)) this.tokensPanel!.refresh();
     this.refresh();
   }

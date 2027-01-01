@@ -20,8 +20,6 @@ export interface RoomView {
   /** Whether it is in the GM's own view. */
   gm: boolean;
   players: Audience;
-  /** Whether players who can see the room also see the tokens in it that aren't run by players. */
-  tokens: boolean;
 }
 
 /** A game written down, with no links to anything else, so that it can be saved or sent. */
@@ -34,7 +32,10 @@ export interface GameCopy {
   openDoors?: string[];
   /** Older games don't say. */
   regions?: RegionCopy[];
-  rooms: Record<string, RoomView>;
+  /** tokens: in older games, whether the players saw the tokens in a room that aren't run by players. */
+  rooms: Record<string, RoomView & { tokens?: boolean }>;
+  /** Whether each token alone says if it is hidden. Older games don't say. */
+  isHiddenByToken?: boolean;
 }
 
 /**
@@ -291,7 +292,7 @@ export class Game {
 
   /** Until the GM says otherwise, a room is in the GM's view only. */
   roomView(name: string): RoomView {
-    return this.roomViews.get(name) ?? { gm: true, players: [], tokens: false };
+    return this.roomViews.get(name) ?? { gm: true, players: [] };
   }
 
   setRoomViews(names: Iterable<string>, view: Partial<RoomView>): void {
@@ -303,6 +304,20 @@ export class Game {
   isRoomShown(name: string, player?: string): boolean {
     const { players } = this.roomView(name);
     return players === "everyone" || (player !== undefined && players.includes(player));
+  }
+
+  /** The tokens that aren't run by players, by room. In a doorway, a room that the players can see comes first. */
+  get othersByRoom(): Map<string, Token[]> {
+    return Map.groupBy(this.inPlay.filter(({ details }) => !details.isPlayer), ({ square: { rooms } }) => rooms.find((room) => this.isRoomShown(room)) ?? rooms[0]);
+  }
+
+  /** Hides several tokens from the players, or shows them. Undoing it puts back whichever were shown and hidden before. */
+  hideTokens(tokens: readonly Token[], hidden: boolean): void {
+    const changed = tokens.filter(({ details }) => (details.hidden ?? false) !== hidden);
+    if (changed.length === 0) return;
+    const set = (to: boolean) => { for (const token of changed) this.edit(token, { hidden: to }); };
+    this.done.push({ what: hidden ? "hiding" : "showing", undo: () => set(!hidden) });
+    set(hidden);
   }
 
   // The floor between two rooms is seen from either.
@@ -321,8 +336,7 @@ export class Game {
 
   /** Whether the players would see a token if it were on a square. */
   playersSeeAt({ details }: Token, { rooms }: Square, player?: string): boolean {
-    return !details.hidden && rooms.some((room) =>
-      this.isRoomShown(room, player) && (details.isPlayer || this.roomView(room).tokens));
+    return !details.hidden && this.playersSeeAny(rooms, player);
   }
 
   /** The stretch of a move that the players see: up to where it ends if they see that, or else the first part they see. */
@@ -388,6 +402,7 @@ export class Game {
       openDoors: [...this.open].map(({ id }) => id),
       regions: this.laid.map((region) => region.copy()),
       rooms: Object.fromEntries(this.roomViews),
+      isHiddenByToken: true,
     };
   }
 
@@ -402,7 +417,8 @@ export class Game {
       openDoors: [...this.open].filter(({ rooms }) => this.playersSeeAny(rooms)).map(({ id }) => id),
       // A name may say too much, and so may an owner that they can't see, or how far it has come.
       regions: this.regionsSeen.map((region) => ({ ...region.copy(), name: "", lastMove: undefined, owner: this.inPlay.find((token) => token.id === region.owner && this.playersSee(token))?.id })),
-      rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone", tokens: true }])),
+      rooms: Object.fromEntries(shown.map((name) => [name, { gm: true, players: "everyone" }])),
+      isHiddenByToken: true,
     };
   }
 
@@ -419,7 +435,7 @@ export class Game {
     this.open.clear();
     for (const door of this.doors) if (copy.openDoors?.includes(door.id)) this.open.add(door);
     this.roomViews.clear();
-    for (const [name, view] of Object.entries(copy.rooms)) this.roomViews.set(name, view);
+    for (const [name, { gm, players }] of Object.entries(copy.rooms)) this.roomViews.set(name, { gm, players });
     const displaced: Token[] = [];
     for (const token of [...this.inPlay]) {
       const same = copy.tokens.find(({ id }) => id === token.id);
@@ -445,6 +461,10 @@ export class Game {
     const kept = this.laid.filter(({ id, carrier }) => carrier !== undefined && keep.has(carrier) && !regions.some((region) => region.id === id));
     this.laid.splice(0, Infinity, ...regions, ...kept);
     for (const token of this.inPlay) for (const region of this.carriedBy(token)) region.carryTo(token.square);
+    // What a room kept from the players in an older game, its tokens do now.
+    if (!copy.isHiddenByToken) for (const token of this.inPlay) {
+      if (!token.details.isPlayer && !token.square.rooms.some((room) => copy.rooms[room]?.tokens)) this.edit(token, { hidden: true });
+    }
     this.lastRegionId = Math.max(this.lastRegionId, ...this.laid.map(({ id }) => id));
     for (const kind of ["rules", "ground", "visibility", "doors", "regions"] as const) this.tell({ kind });
     return displaced;

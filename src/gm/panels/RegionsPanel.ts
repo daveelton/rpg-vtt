@@ -1,4 +1,5 @@
 import { Html } from "../../page/Html.ts";
+import { EyeButton } from "./EyeButton.ts";
 import type { Region } from "../../regions/Region.ts";
 import type { Token } from "../../game/Token.ts";
 import type { Measure, RegionKind, RuleSet } from "../../regions/RuleSet.ts";
@@ -112,12 +113,11 @@ export class RegionsPanel {
     const owner = this.tokens.find(({ id }) => id === region.owner)?.details.name;
     if (owner) pick.append(Html.make("small", { className: "name", title: region.isCarried ? `Goes where ${owner} goes` : `Owned by ${owner}` }, owner));
     const move = Html.button(region.kind === "painted" ? "Repaint" : "Move", () => this.actions.move(region));
-    const hide = Html.button(region.hidden ? "Show" : "Hide", () => this.actions.hide(region));
-    hide.title = `${region.hidden ? "Let the players see" : "Hide from the players"}: ${region.name}`;
+    const eye = EyeButton.make(region.name, region.hidden ? "shut" : "open", () => this.actions.hide(region));
     const remove = Html.button("×", () => this.actions.remove(region));
     remove.title = remove.ariaLabel = `Remove ${region.name}`;
-    move.className = hide.className = remove.className = "hide";
-    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, ...(region.isCarried ? [] : [move]), hide, remove);
+    move.className = remove.className = "hide";
+    return Html.make("li", { className: region.hidden ? "hidden" : "" }, pick, ...(region.isCarried ? [] : [move]), eye, remove);
   }
 
   private controls(region: Region): HTMLElement[] {

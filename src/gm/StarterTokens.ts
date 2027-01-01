@@ -6,8 +6,8 @@ import { Routes, SquareMap, type CountingRules, type Square } from "../squares/S
 /** The tokens a new game starts with: the players together in one place, and perhaps two guards further in. */
 export class StarterTokens {
   private static readonly OTHERS: TokenDetails[] = [
-    { name: "Guard 1", color: "#4b4f57", isPlayer: false, run: 9 },
-    { name: "Guard 2", color: "#7a5aa6", isPlayer: false, run: 9 },
+    { name: "Guard 1", color: "#4b4f57", isPlayer: false, hidden: true, run: 9 },
+    { name: "Guard 2", color: "#7a5aa6", isPlayer: false, hidden: true, run: 9 },
   ];
   /** Squares that can all be walked between, clear in the middle and on the level of most of them. */
   private readonly ground: Square[];

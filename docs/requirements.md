@@ -22,7 +22,7 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - Say how far a token last moved, and let that move be taken back.
 
 **What the players see**
-- The GM shows and hides whole rooms, and the tokens in them separately, so that an ambush isn't given away.
+- The GM shows and hides whole rooms, and the tokens in them separately, one by one or all at once, so that an ambush isn't given away.
 - Several rooms can be on show at once, joined where they meet. Changing from one model to another broke the flow of the game.
 - Each window has its own camera. The GM can bring the players' view to their own, for a glimpse through a doorway, but it never follows by itself, as that gives away what the GM is up to.
 - The GM can clear a room out of their own view, and is still reminded that it is there.
@@ -70,4 +70,3 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - **A server,** so that players can use their own computers, each with their own camera, and a room can be shown to only some of them. This is the likely route once playtesting in person, round one screen, is done. Until then nothing is built for it, but a choice that would stand in its way is worth avoiding.
 - **How a run is decided:** a set distance, a die roll, or asked for each time. In SWADE it is partly a roll.
 - **"Peeking":** a brief look through a door into a room that stays hidden.
-- **Hiding tokens more simply.** A token can be hidden by itself or along with its whole room, and the two are odd side by side. Wait for play to show what is wanted.

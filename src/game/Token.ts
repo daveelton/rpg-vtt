@@ -10,7 +10,7 @@ export interface Moved { squares: number; used: number }
 export interface TokenDetails extends Partial<Ranges> {
   name: string;
   color: string;
-  /** Whether a player runs it. All the others can be hidden at once. */
+  /** Whether a player runs it. All the others in a room can be hidden at once. */
   isPlayer: boolean;
   /** Kept from the players, whatever else is shown. */
   hidden?: boolean;

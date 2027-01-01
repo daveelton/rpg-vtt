@@ -123,13 +123,41 @@ test("players see a token only if its room is shown and nothing hides it", () =>
   const seen = () => [hero, guard].map((token) => game.playersSee(token));
   assert.deepEqual(seen(), [false, false], "rooms start hidden");
   game.setRoomViews(["foyer"], { players: "everyone" });
-  assert.deepEqual(seen(), [true, false], "showing a room doesn't give away who is waiting in it");
-  game.setRoomViews(["foyer"], { tokens: true });
   assert.deepEqual(seen(), [true, true]);
   game.edit(guard, { hidden: true });
   assert.deepEqual(seen(), [true, false]);
   game.setRoomViews(["foyer"], { players: ["Ann"] });
   assert.ok(!game.playersSee(hero) && game.playersSee(hero, "Ann") && !game.playersSee(hero, "Ben"));
+});
+
+test("every token in a room can be hidden at once, apart from the players'", () => {
+  const game = new Game(squares);
+  const [hero, guard, lurker] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false }, at(1, 3)), game.add({ ...details, isPlayer: false, hidden: true }, at(3, 3))];
+  const hidden = () => [hero, guard, lurker].map((token) => token.details.hidden ?? false);
+  assert.deepEqual([...game.othersByRoom], [["foyer", [guard, lurker]]]);
+  game.hideTokens(game.othersByRoom.get("foyer")!, true);
+  assert.deepEqual(hidden(), [false, true, true]);
+  assert.equal(game.lastDone, "hiding");
+  game.undo();
+  assert.deepEqual(hidden(), [false, false, true], "some shown and some hidden, as before");
+  game.hideTokens(game.othersByRoom.get("foyer")!, false);
+  assert.deepEqual(hidden(), [false, false, false]);
+});
+
+test("an older game gives nobody away who was kept out of sight by the room", () => {
+  const game = new Game(squares);
+  for (const [name, isPlayer, x] of [["Hero", true, -1], ["Guard", false, 1]] as const) game.add({ ...details, name, isPlayer }, at(x, 3));
+  game.setRoomViews(["foyer"], { players: "everyone" });
+  const { isHiddenByToken: _, ...older } = game.copy();
+  const seenIn = (tokens?: boolean) => {
+    const twin = new Game(squares);
+    twin.match({ ...older, rooms: { foyer: { gm: true, players: "everyone", ...(tokens === undefined ? {} : { tokens }) } } });
+    return twin.copyForPlayers().tokens.map((token) => token.details.name);
+  };
+  assert.deepEqual([seenIn(false), seenIn(true), seenIn()], [["Hero"], ["Hero", "Guard"], ["Hero"]]);
+  const twin = new Game(squares);
+  twin.match(JSON.parse(JSON.stringify(game.copy())));
+  assert.equal(twin.copyForPlayers().tokens.length, 2, "nor is anybody hidden in a game of today");
 });
 
 test("the GM's view of a room is separate from the players'", () => {
@@ -164,7 +192,7 @@ test("the players' copy leaves out what they may not know", () => {
   const unshown = JSON.stringify(game.copyForPlayers());
   for (const secret of ["Hero", "Lurker", "Guard", "foyer"]) assert.ok(!unshown.includes(secret), secret);
   assert.equal(game.copyForPlayers().hardGround.length, 0);
-  game.setRoomViews(["foyer"], { players: "everyone", tokens: true });
+  game.setRoomViews(["foyer"], { players: "everyone" });
   const shown = game.copyForPlayers();
   assert.deepEqual(shown.tokens.map((t) => t.details.name), ["Hero", "Guard"]);
   assert.ok(!("run" in shown.tokens[1].details), "a guard's ranges are the GM's business");
@@ -331,7 +359,7 @@ test("what a token carries leaves the board with it, and is saved with it", () =
 
 test("a carried region never gives away a token that the players can't see", () => {
   const game = new Game(squares);
-  const [hero, lurker] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false }, at(1, 3))];
+  const [hero, lurker] = [game.add(details, at(-1, 3)), game.add({ ...details, isPlayer: false, hidden: true }, at(1, 3))];
   game.setRoomViews(["foyer"], { players: "everyone" });
   for (const token of [hero, lurker]) {
     const area = lay(game, "sphere", token.square);
@@ -339,7 +367,7 @@ test("a carried region never gives away a token that the players can't see", () 
   }
   const seen = () => game.copyForPlayers().regions!.map(({ owner }) => owner);
   assert.deepEqual(seen(), [hero.id], "though the other reaches squares that they can see");
-  game.setRoomViews(["foyer"], { tokens: true });
+  game.edit(lurker, { hidden: false });
   assert.deepEqual(seen(), [hero.id, lurker.id]);
   game.edit(lurker, { hidden: true });
   assert.deepEqual(seen(), [hero.id]);
@@ -376,12 +404,12 @@ test("a region that isn't carried stays when its owner moves, and becomes the GM
 
 test("players see a region whose owner is hidden, without being told that it has one", () => {
   const game = new Game(squares);
-  const lurker = game.add({ ...details, isPlayer: false }, at(1, 3));
+  const lurker = game.add({ ...details, isPlayer: false, hidden: true }, at(1, 3));
   lay(game, "sphere", at(-1, 3)).owner = lurker.id;
   game.setRoomViews(["foyer"], { players: "everyone" });
   const seen = () => game.copyForPlayers().regions!.map(({ kind, owner }) => [kind, owner]);
   assert.deepEqual(seen(), [["sphere", undefined]]);
-  game.setRoomViews(["foyer"], { tokens: true });
+  game.edit(lurker, { hidden: false });
   assert.deepEqual(seen(), [["sphere", lurker.id]]);
 });
 

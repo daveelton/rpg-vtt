@@ -73,8 +73,17 @@
   .token { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 3px 6px; border: 0; border-radius: 5px; background: none; text-align: left; cursor: pointer; }
   .hide { flex: none; padding: 0 6px; font-size: 13px; }
   li.hidden .token { opacity: 0.5; }
+  .eye { flex: none; display: grid; place-items: center; width: 28px; height: 24px; padding: 0; border: 0; border-radius: 5px; background: none; color: #1d2b33; cursor: pointer; }
+  td .eye { margin: auto; height: 20px; }
+  .eye:hover { background: #d5e3e8; }
+  .eye.shut { color: #7b8b93; }
+  .eye.waiting:not(.shut) svg { opacity: 0.4; }
+  .eye svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
+  .tokens header { display: flex; align-items: center; min-height: 24px; font-size: 14px; font-weight: 500; color: #51636c; }
+  .tokens header .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tokens section > small { display: block; margin: -2px 0 2px; font-size: 12px; font-style: italic; }
   table { width: 100%; border-collapse: collapse; }
-  thead th { font-size: 12px; font-weight: 500; line-height: 1.2; color: #51636c; vertical-align: bottom; padding: 0 2px 4px; width: 22%; }
+  thead th { font-size: 12px; font-weight: 500; line-height: 1.2; color: #51636c; vertical-align: bottom; padding: 0 0 4px; width: 38px; }
   tbody th { font-weight: 400; text-align: left; padding: 3px 0; }
   tbody td { text-align: center; }
   tbody tr:hover { background: #e8eef0; }

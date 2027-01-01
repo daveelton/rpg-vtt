@@ -2,16 +2,18 @@ import type { Game } from "../../game/Game.ts";
 import type { Token } from "../../game/Token.ts";
 import type { Marker } from "../../scene/Marker.ts";
 import { Html } from "../../page/Html.ts";
+import { EyeButton } from "./EyeButton.ts";
 
-/** The list of tokens, a form for the one being changed, and a drop-down of those the map suggests. */
+/** The list of tokens by room, a form for the one being changed, and a drop-down of those the map suggests. */
 export class TokensPanel {
   readonly element: HTMLElement;
   private readonly game: Game;
-  private readonly list = Html.make("ul");
+  private readonly titles: ReadonlyMap<string, string>;
+  private readonly list = Html.make("div", { className: "tokens" });
   private readonly form: HTMLElement;
   private readonly name = Html.make("input", { type: "text", maxLength: 24 });
   private readonly color = Html.make("input", { type: "color" });
-  private readonly player = Html.tick("Player controlled", (isPlayer) => this.edit({ isPlayer }));
+  private readonly player = Html.tick("Player controlled", (isPlayer) => this.edit(isPlayer ? { isPlayer, hidden: false } : { isPlayer }));
   private readonly move = Html.squares("Move", (move) => this.edit({ move }));
   private readonly run = Html.squares("Run", (run) => this.edit({ run }));
   /** How far the token went last time, for working out what is left when a move is split. */
@@ -29,6 +31,7 @@ export class TokensPanel {
     onArea: (token: Token) => void,
   ) {
     this.game = game;
+    this.titles = titles;
     const add = Html.button("+", onNew);
     add.className = "plus";
     add.title = "Add a new token";
@@ -110,7 +113,35 @@ export class TokensPanel {
     if (this.editing) this.describe(this.editing);
     this.move.input.placeholder = String(this.game.usualRanges.move);
     this.run.input.placeholder = String(this.game.usualRanges.run);
-    this.list.replaceChildren(...this.game.tokens.map((token) => this.row(token)));
+    this.list.replaceChildren(...this.groups());
+  }
+
+  /** The players' tokens first, which stay there wherever they go, and then the others under their rooms. */
+  private groups(): HTMLElement[] {
+    const { game } = this, players = game.tokens.filter(({ details }) => details.isPlayer), others = game.othersByRoom;
+    const groups: HTMLElement[] = [];
+    if (players.length > 0) {
+      const away = players.filter(({ square }) => !game.playersSeeAny(square.rooms)).map(({ details }) => details.name);
+      const note = away.length === 0 ? undefined
+        : away.length === players.length ? "Players can’t see the room they are in" : `Players can’t see the room with ${away.join(", ")}`;
+      groups.push(this.group("Players", players, undefined, note));
+    }
+    for (const [room, title] of this.titles) {
+      const inRoom = others.get(room);
+      if (!inRoom) continue;
+      const isSeen = game.isRoomShown(room);
+      const eye = EyeButton.forAll(`every token in ${title}`, inRoom, game, !isSeen);
+      groups.push(this.group(title, inRoom, eye, isSeen ? undefined : "Players can’t see this room"));
+    }
+    return groups;
+  }
+
+  /** note: why what is shown here isn't seen. */
+  private group(title: string, tokens: readonly Token[], eye?: HTMLElement, note?: string): HTMLElement {
+    return Html.make("section", {},
+      Html.make("header", {}, Html.make("span", { className: "name", title }, title), ...(eye ? [eye] : [])),
+      ...(note ? [Html.make("small", {}, note)] : []),
+      Html.make("ul", {}, ...tokens.map((token) => this.row(token))));
   }
 
   /** What the form says of a token, apart from what can be typed in. */
@@ -136,10 +167,8 @@ export class TokensPanel {
     const [, words, number] = /^(.*?)( \d+)?$/.exec(name)!;
     button.append(swatch, Html.make("span", { className: "name" }, words), ...(number ? [Html.make("span", {}, number.trim())] : []), Html.make("small", { title: "move / run" }, `${move} / ${run}`));
     const { hidden = false } = token.details;
-    const hide = Html.button(hidden ? "Show" : "Hide", () => this.game.edit(token, { hidden: !hidden }));
-    hide.className = "hide";
-    hide.title = `${hidden ? "Let the players see" : "Hide from the players"}: ${name}`;
-    return Html.make("li", { className: hidden ? "hidden" : "" }, button, hide);
+    const eye = EyeButton.make(name, hidden ? "shut" : "open", () => this.game.edit(token, { hidden: !hidden }), !this.game.playersSeeAny(token.square.rooms));
+    return Html.make("li", { className: hidden ? "hidden" : "" }, button, eye);
   }
 
   private edit(details: Parameters<Game["edit"]>[1]): void {
