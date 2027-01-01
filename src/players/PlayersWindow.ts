@@ -40,7 +40,11 @@ export class PlayersWindow {
   start(): void {
     document.body.prepend(this.board.canvas);
     addEventListener("dblclick", () => void (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
-    this.settings.watch(() => this.refresh());
+    this.board.zoomsTo = this.settings.zoomsTo;
+    this.settings.watch(() => {
+      this.board.zoomsTo = this.settings.zoomsTo;
+      this.refresh();
+    });
     this.board.watchPointer(() => this.squares?.targets ?? [], () => this.showHeld());
     this.link.send({ kind: "hello" });
   }

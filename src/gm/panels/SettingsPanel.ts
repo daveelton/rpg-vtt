@@ -1,8 +1,8 @@
 import { Html } from "../../page/Html.ts";
 import { RuleSet } from "../../regions/RuleSet.ts";
-import type { Settings } from "../../settings/Settings.ts";
+import type { Settings, ZoomsTo } from "../../settings/Settings.ts";
 
-/** What holds for the whole app, whatever map is open: the rule set, how movement is counted, and how regions look. */
+/** What holds for the whole app, whatever map is open: the rule set, how movement is counted, how regions look, and how the view zooms. */
 export class SettingsPanel {
   /** page: where it goes. */
   constructor(page: HTMLElement, settings: Settings) {
@@ -10,6 +10,8 @@ export class SettingsPanel {
     ruleSet.onchange = () => { settings.ruleSet = RuleSet.named(ruleSet.value); };
     const strength = Html.make("input", { type: "range", min: "0.05", max: "0.8", step: "0.05" });
     strength.oninput = () => { settings.regionStrength = strength.valueAsNumber; };
+    const zoom = Html.make("select", { title: "In the players’ window too" }, new Option("the pointer", "pointer"), new Option("the middle of the window", "middle"));
+    zoom.onchange = () => { settings.zoomsTo = zoom.value as ZoomsTo; };
 
     const move = Html.squares("Usual move", (value) => { if (value !== undefined) settings.setRanges({ move: value }); });
     const run = Html.squares("Usual run", (value) => { if (value !== undefined) settings.setRanges({ run: value }); });
@@ -26,6 +28,7 @@ export class SettingsPanel {
       };
       put(ruleSet, settings.ruleSet.name);
       put(strength, settings.regionStrength);
+      zoom.value = settings.zoomsTo;
       put(move.input, ranges.move);
       put(run.input, ranges.run);
       put(cost.input, rules.challengingCost);
@@ -37,7 +40,7 @@ export class SettingsPanel {
     settings.watch(show);
     const row = (...inside: Node[]) => Html.make("div", { className: "controls" }, ...inside);
     page.append(
-      row(Html.make("label", {}, "Rule set ", ruleSet), Html.make("label", {}, "How solid regions look ", strength), Html.make("small", {}, "These hold for every map.")),
+      row(Html.make("label", {}, "Rule set ", ruleSet), Html.make("label", {}, "How solid regions look ", strength), Html.make("label", {}, "Zoom towards ", zoom), Html.make("small", {}, "These hold for every map.")),
       row(move.row, run.row, cost.row, diagonals.row, Html.make("label", {}, "Squeeze if narrower than ", width, squeeze)));
   }
 }

@@ -4,6 +4,8 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
+import type { ZoomsTo } from "../settings/Settings.ts";
+import { GroundControls } from "./GroundControls.ts";
 import { LedgesView } from "./LedgesView.ts";
 
 /** A point in the window, such as where the pointer is. */
@@ -30,7 +32,7 @@ export class BoardView {
   private readonly renderer = new WebGLRenderer({ antialias: true });
   private readonly scene = new Scene();
   private readonly camera = new PerspectiveCamera(40, 1, 0.5, 400);
-  private readonly orbit: OrbitControls;
+  private readonly orbit: GroundControls;
   /** Looks straight down, with no perspective, so the board reads as a flat map. */
   private readonly topCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 400);
   private readonly topOrbit: OrbitControls;
@@ -61,7 +63,7 @@ export class BoardView {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.localClippingEnabled = true;
     this.canvas = this.renderer.domElement;
-    this.orbit = new OrbitControls(this.camera, this.canvas);
+    this.orbit = new GroundControls(this.camera, this.canvas, (spot) => this.rayTo(spot).ray.direction.clone(), (spot) => this.seenAt(spot));
     this.orbit.maxPolarAngle = Math.PI / 2 - 0.02;
     this.topCamera.up.set(0, 0, -1); // the back of the rooms at the top of the screen
     this.topOrbit = new OrbitControls(this.topCamera, this.canvas);
@@ -244,6 +246,7 @@ export class BoardView {
     this.orbit.enabled = !on;
     this.topOrbit.enabled = on;
     if (on) {
+      this.orbit.holdMiddle();
       this.lookDownAt(this.orbit.target);
       const seen = 2 * Math.tan((this.camera.fov * Math.PI) / 360) * this.camera.position.distanceTo(this.orbit.target);
       this.topCamera.zoom = innerHeight / seen;
@@ -262,6 +265,10 @@ export class BoardView {
     this.topOrbit.target.set(x, 0, z);
     this.topCamera.position.set(x, 200, z);
     this.topOrbit.update();
+  }
+
+  set zoomsTo(to: ZoomsTo) {
+    this.orbit.zoomToCursor = this.topOrbit.zoomToCursor = to === "pointer";
   }
 
   /** Leaves dragging with the left button, or one finger, to something else. The view can still be moved with the right one, or two. */
@@ -326,8 +333,13 @@ export class BoardView {
 
   /** The part of a room under the pointer, leaving out what is hidden or cut away, in the scene's axes. */
   roomAt(e: Spot): Vector3 | undefined {
-    const hit = this.rayTo(e).intersectObjects(this.roomsShown, true).find(({ point }) => point.y < this.cut.constant);
-    return hit && this.place!.axes.worldToLocal(hit.point);
+    const point = this.seenAt(e);
+    return point && this.place!.axes.worldToLocal(point);
+  }
+
+  /** The same, in three.js's axes. */
+  private seenAt(e: Spot): Vector3 | undefined {
+    return this.rayTo(e).intersectObjects(this.roomsShown, true).find(({ point }) => point.y < this.cut.constant)?.point;
   }
 
   /** Where the pointer meets a height, in the scene's axes. */
@@ -353,8 +365,9 @@ export class BoardView {
 
   private rayTo(e: Spot): Raycaster {
     const pointer = new Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-    const ray = new Raycaster();
-    ray.setFromCamera(pointer, this.fromAbove ? this.topCamera : this.camera);
+    const ray = new Raycaster(), camera = this.fromAbove ? this.topCamera : this.camera;
+    camera.updateMatrixWorld(); // it may have moved since the last picture
+    ray.setFromCamera(pointer, camera);
     return ray;
   }
 

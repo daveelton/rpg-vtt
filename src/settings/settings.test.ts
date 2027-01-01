@@ -27,3 +27,13 @@ test("the rules of an older game are taken over once, and never in place of some
   settings.takeOver(USUAL_RULES, { move: 6, run: 12 });
   assert.deepEqual(settings.rules, fussy);
 });
+
+test("zooming goes to the pointer until the middle is chosen, which is kept and leaves the rules alone", () => {
+  const settings = new Settings();
+  assert.equal(settings.zoomsTo, "pointer");
+  settings.zoomsTo = "middle";
+  const again = new Settings();
+  assert.deepEqual([again.zoomsTo, again.rules], ["middle", settings.rules]);
+  again.ruleSet = RuleSet.named("d20");
+  assert.equal(new Settings().zoomsTo, "middle");
+});

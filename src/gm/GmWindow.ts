@@ -237,7 +237,9 @@ export class GmWindow {
   private listen(): void {
     this.players.onWatched = () => this.describe();
     this.board.watchPointer(() => this.squares?.targets ?? [], () => this.drawSquares());
+    this.board.zoomsTo = this.settings.zoomsTo;
     this.settings.watch(() => {
+      this.board.zoomsTo = this.settings.zoomsTo;
       this.regions?.followSettings();
       this.game?.setRules(this.settings.rules);
       this.game?.setUsualRanges(this.settings.ranges);

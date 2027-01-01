@@ -27,7 +27,7 @@ If you use Claude Code, you can point it at this repository and ask it to do thi
 
 ## Things to try
 
-1. **Look around.** Drag to turn, right-drag to move, scroll to zoom. Under "View" at the top, try "From above", and "Cut away above" to see under the galleries.
+1. **Look around.** Drag to turn, right-drag to move, scroll to zoom in on what the pointer is over. Under "View" at the top, try "From above", and "Cut away above" to see under the galleries.
 2. **Move a token.** Click one: green squares are within its move, blue within its run. Point at a square to see the way there, then click to go. Nothing is out of bounds. Undo takes back the last thing done, and the token's form on the right has an Undo for just its own last move.
 3. **Open a door.** Click it, and again to shut it. A token can't be led through a shut one, though you can still put it on the other side. The box at the bottom left says how far a token last moved.
 4. **Find a hard way.** Some moves need a climb or a squeeze. Where that is a shortcut, both ways are offered. "Show climbs and squeezes" marks them all in red. Hatched squares are rough ground, which costs more to enter: "Mark rough ground", under "Map", adds or clears them.
