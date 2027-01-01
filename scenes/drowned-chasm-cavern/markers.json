@@ -1,6 +1,15 @@
 {
   "drowned-chasm-cavern": [
     {
+      "name": "Players",
+      "at": [
+        1,
+        -15,
+        0
+      ],
+      "start": true
+    },
+    {
       "name": "Lookout",
       "at": [
         -5,

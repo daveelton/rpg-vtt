@@ -85,9 +85,10 @@ export class TokensPanel {
     tokens: HTMLDetailsElement, markers: readonly Marker[], titles: ReadonlyMap<string, string>, onUse: (marker: Marker) => void,
   ): HTMLElement {
     const row = (marker: Marker) => {
-      const button = Html.button("Add", () => onUse(marker));
+      const button = Html.button(marker.isStart ? "Bring here" : "Add", () => onUse(marker));
       button.className = "hide";
-      button.ariaLabel = `Add ${marker.name}`;
+      button.ariaLabel = marker.isStart ? "Bring the players here" : `Add ${marker.name}`;
+      if (marker.isStart) button.title = "Put every player-controlled token round this place";
       return Html.make("li", {}, Html.make("span", { className: "name", title: marker.name }, marker.name), button);
     };
     const all = Html.make("details", { className: "tree" }, Html.make("summary", {}, "Map tokens"));

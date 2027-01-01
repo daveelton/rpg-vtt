@@ -7,7 +7,7 @@ haunted-inn.zip
   taproom.glb
   cellar.glb
   scene.json      if there are several rooms: which doors meet
-  markers.json    if there are map tokens
+  markers.json    if there are map tokens, or a place for the players to start
 ```
 
 Each room is a `.glb` ([making-rooms-glb.md](making-rooms-glb.md)) or an export from 3D Builds ([making-rooms-3d-builds.md](making-rooms-3d-builds.md)), and one map can have both. Its name is that of its file, without the ending. Anything else in the zip is ignored, so a note for the GM can go in too. A single room with no map tokens needs no zip. There are three finished maps in [examples/](../examples/).
@@ -36,12 +36,18 @@ This cellar is under the taproom. Its stair climbs to a landing 3 m up, and the 
 - `hide` leaves parts out, by name.
 - `"gapSquares": 2` in a join adds that many squares of plain floor between the two doors.
 
-## Map tokens: `markers.json`
+## Map tokens and where the players start: `markers.json`
 
 ```json
 {
-  "taproom": [{ "name": "Guard", "at": [3, 5, 0] }, { "name": "Cook", "at": [-8, 11, 0] }]
+  "taproom": [
+    { "name": "Players", "at": [-5, 5, 0], "start": true },
+    { "name": "Guard", "at": [3, 5, 0] },
+    { "name": "Cook", "at": [-8, 11, 0] }
+  ]
 }
 ```
 
-Names and places by room, in that room's own axes. [making-rooms.md](making-rooms.md) says how to choose them. Each is put on the nearest square of its room. Only the GM's window reads this file. A new game on a map that has one starts with two player tokens and no others.
+Names and places by room, in that room's own axes. [making-rooms.md](making-rooms.md) says how to choose them. Each is put on the nearest square of its room. Only the GM's window reads this file. A new game starts with the players and, if the map suggests nobody else, two guards.
+
+`"start": true` marks the one general place where the players start. The app puts however many there are close round it. Without one, they start at the front of the map.

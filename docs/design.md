@@ -53,6 +53,10 @@ Where floor is missing between two doors, a plain strip is added. It belongs to 
 
 A map can come with **map tokens** (`Marker` in the code): names and places that its maker suggests for tokens. They are a list in a file of their own, not part of the model. They are listed by room under "Map tokens" in the GM's window, and show as faint names on the board while that is open. The GM can make hidden tokens from any of them, as many as the fight needs, or ignore them. A name already in play gets a number after it. The players' window never reads the file.
 
+**Where the players start** is an entry in the same list, marked as such. It is one place, as a map can't know how many players there are. `Cluster` finds squares for them round it: the nearest by an easy way, not through a shut door, with a gap between them unless the place is cramped. Without one they start at the front. The entry also shows among the map tokens, where "Bring here" gathers the players there again, in any game. That is one thing to undo and doesn't count as a move.
+
+How many players there are comes from `Party`: the player-controlled tokens as they were when one was last added, changed or removed, on whatever map. A new game starts with the same ones, by name, colour and ranges. They are kept in the GM's browser. Opening an older game doesn't change them, so that a look at an old map doesn't lose anyone.
+
 ## Regions
 
 What they are for, and what was decided about them, is in [specs/regions.md](specs/regions.md). Regions are part of the game (`Game`), so they are saved, sent and undone like the rest of it. The one being placed or adjusted is a clone that `RegionTool` works on. It goes into the game when it is in place, or when a slider is let go. So a half-placed region is never saved or seen by the players, and dragging a slider is one thing to undo. While one is in hand, Undo takes back its last point or stroke of paint.

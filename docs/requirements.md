@@ -54,6 +54,7 @@ A GM and players round a TV, who want to see the map in 3D and still move about 
 - The maker can check a map without opening the app. The GM sees the same report before adding it, and can accept what doesn't fit or send the report back to be put right.
 - The report keeps what gets in the way of play apart from what is fine as it is, so that good rooms aren't rebuilt.
 - A map can suggest tokens and where they start. The GM can use them, as many times as they like, or ignore them.
+- A map can say where the players start, as one general place. However many there are gather round it, and the same players come along from map to map.
 
 ## Left out on purpose
 

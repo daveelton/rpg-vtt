@@ -269,13 +269,14 @@ this.fine(`${unreached.length} place${unreached.length > 1 ? "s" : ""} where a f
   }
 
   private checkTokens(tokens: MarkerList[string]): void {
-    for (const { name, at: [x, y, z] } of tokens) {
+    for (const { name, at: [x, y, z], start } of tokens) {
+      const what = start ? "The players' starting place" : `The map token "${name}"`;
       const { centre } = this.room.squares.nearest([x, y, z]);
       const aside = Math.max(Math.abs(centre.x - x), Math.abs(centre.y - y)) - this.room.info.squareSize / 2;
       if (aside > 0.1 || Math.abs(centre.z - z) > 0.6) {
-        this.ask(`The map token "${name}" at ${RoomChecker.at(x, y, z)} isn't on ground that anyone can stand on. It would be put at ${RoomChecker.at(...centre.toArray())}.`);
+        this.ask(`${what} at ${RoomChecker.at(x, y, z)} isn't on ground that anyone can stand on. It would be put at ${RoomChecker.at(...centre.toArray())}.`);
       } else if (!this.room.surfaces.standingHeights(x, y).some((height) => Math.abs(height - z) < 0.6)) {
-        this.fine(`The map token "${name}" at ${RoomChecker.at(x, y, z)} is inside something, so it would stand beside it.`);
+        this.fine(`${what} at ${RoomChecker.at(x, y, z)} is inside something, so it would stand beside it.`);
       }
     }
   }

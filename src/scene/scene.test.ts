@@ -105,10 +105,12 @@ test("markers land on squares of their own room, and rooms that aren't loaded ar
   const markers = scene.placeMarkers({
     "main-hall": [{ name: "Judge", at: [3, 9, 1.2] }, { name: "Guard", at: [21, -7, 4.9] }],
     "lift-lobby": [{ name: "Porter", at: [0, 0, 0] }],
+    "grand-foyer": [{ at: [1, -15, 0], start: true }],
   });
-  assert.deepEqual(markers.map((m) => m.name), ["Judge", "Guard"]);
+  assert.deepEqual(markers.map((m) => m.name), ["Judge", "Guard", "Players"]);
+  assert.deepEqual(markers.map((m) => m.isStart), [false, false, true]);
   assert.equal(markers[1].square, inHall(21, -7, 4.9));
-  assert.ok(markers.every((m) => m.square.rooms.includes("main-hall")));
+  assert.ok(markers.slice(0, 2).every((m) => m.square.rooms.includes("main-hall")));
 });
 
 test("the two sides of the staff passages are rooms of their own, each on the grid of its own tiles", () => {

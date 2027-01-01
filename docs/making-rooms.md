@@ -45,6 +45,10 @@ Suggest who might be met in the room, as a list of names and places kept apart f
 - **The place is where they arrive,** such as behind a door they will come through. Choose a clear spot on the floor.
 - **Keep names short, and safe for players to read.** A token arrives hidden, but shows its name once the GM reveals it. "Guard" is better than "Traitor in disguise".
 
+## Where the players start
+
+Mark one place, in the same list as the map tokens. Choose where they would come in, such as just inside a door or at the end of a path. Nobody knows how many players there will be, so leave open floor round it, three squares or so each way. The app stands them close together, on squares that can be walked to from there without a climb or a shut door.
+
 ## How to make the rooms
 
 - Claude, using 3D Builds: [making-rooms-3d-builds.md](making-rooms-3d-builds.md)
@@ -54,7 +58,7 @@ Suggest who might be met in the room, as a list of names and places kept apart f
 
 Look at the rooms from above and from the front first, as nothing else will show ugly colours or flickering surfaces. The front is the side nearest whoever is looking, so keep its wall low.
 
-Put the rooms in a zip, with two small text files: `scene.json` says which doors meet, if there are several rooms, and `markers.json` holds any map tokens. [room-files.md](room-files.md) shows both. A single room without map tokens can be handed over as it is.
+Put the rooms in a zip, with two small text files: `scene.json` says which doors meet, if there are several rooms, and `markers.json` holds any map tokens and where the players start. [room-files.md](room-files.md) shows both. A single room with neither can be handed over as it is.
 
 **To add it,** the GM drops that file anywhere on the GM's window.
 

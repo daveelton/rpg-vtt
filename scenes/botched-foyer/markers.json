@@ -1,6 +1,15 @@
 {
   "foyer": [
     {
+      "name": "Players",
+      "at": [
+        1,
+        -13,
+        0
+      ],
+      "start": true
+    },
+    {
       "name": "Guard at the gap",
       "at": [
         1,

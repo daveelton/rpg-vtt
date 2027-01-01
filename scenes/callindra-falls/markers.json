@@ -1,0 +1,13 @@
+{
+  "lift-lobby": [
+    {
+      "name": "Players",
+      "at": [
+        -5,
+        1,
+        0
+      ],
+      "start": true
+    }
+  ]
+}

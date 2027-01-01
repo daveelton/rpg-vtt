@@ -154,9 +154,9 @@ export class SceneModel {
     return Object.entries(list).flatMap(([name, markers]) => {
       const room = this.rooms.get(name);
       if (!room) return [];
-      return markers.map(({ name: title, at }) => {
+      return markers.map(({ name: title, at, start = false }) => {
         const [x, y, z] = new Vector3(...at).add(room.placement).toArray();
-        return { name: title, square: room.squares.nearest([x, y, z]) };
+        return { name: title ?? (start ? "Players" : "Unnamed"), square: room.squares.nearest([x, y, z]), isStart: start };
       });
     });
   }

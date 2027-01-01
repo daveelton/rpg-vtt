@@ -25,5 +25,6 @@
     { "from": ["right-staff-passages", [24.5, 7, 0]], "to": ["main-hall", "gallery_door_right_swing"] },
     { "from": ["main-hall", "wing_door_left_swing"], "to": ["backstage", [-15, -5.1, 0]] },
     { "from": ["main-hall", "wing_door_right_swing"], "to": ["backstage", [15, -5.1, 0]] }
-  ]
+  ],
+  "markers": "markers.json"
 }

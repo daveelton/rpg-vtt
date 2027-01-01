@@ -1,6 +1,7 @@
 import { Region, type RegionCopy } from "../regions/Region.ts";
 import type { RegionKind, RuleSet } from "../regions/RuleSet.ts";
 import { USUAL_RULES, type CountingRules, type Place, type Square, type SquareMap } from "../squares/SquareMap.ts";
+import { Cluster } from "./Cluster.ts";
 import { Options } from "./Options.ts";
 import { Door } from "./Door.ts";
 import { Token, type Moved, type Ranges, type TokenDetails } from "./Token.ts";
@@ -212,6 +213,26 @@ export class Game {
     } });
     token.lastMove = way.length > 0 ? { squares: routes.distanceTo(to)!, used: routes.costTo(to) } : undefined;
     this.follow(token, path);
+  }
+
+  /** Puts several tokens round a place, which is one thing to undo. It isn't a move, so how far they went isn't counted. */
+  gather(tokens: readonly Token[], middle: Square): void {
+    const others = this.inPlay.filter((token) => !tokens.includes(token)).map(({ square }) => square);
+    const places = new Cluster(this, middle, others).places(tokens.length);
+    if (tokens.every(({ square }, i) => !places[i] || places[i] === square)) return; // they are there already
+    const before = tokens.map(({ square, lastMove }) => ({ square, lastMove }));
+    // What they did earlier is no longer the last thing each of them did.
+    const moves = this.done.filter(({ mover }) => mover && tokens.includes(mover)).map((move) => ({ move, mover: move.mover }));
+    const put = (token: Token, to: Square | undefined, lastMove?: Moved) => {
+      token.lastMove = lastMove;
+      if (to && to !== token.square) this.follow(token, [token.square, to]);
+    };
+    for (const { move } of moves) move.mover = undefined;
+    this.done.push({ what: "gathering", undo: () => {
+      for (const { move, mover } of moves) move.mover = mover;
+      tokens.forEach((token, i) => put(token, before[i].square, before[i].lastMove));
+    } });
+    tokens.forEach((token, i) => put(token, places[i]));
   }
 
   private follow(token: Token, path: readonly Square[]): void {

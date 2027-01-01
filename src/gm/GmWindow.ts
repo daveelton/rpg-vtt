@@ -21,6 +21,7 @@ import { OutlinesView } from "../board/OutlinesView.ts";
 import { RegionsView } from "../board/RegionsView.ts";
 import { SquaresView } from "../board/SquaresView.ts";
 import { SavedGames, type SavedGame } from "./SavedGames.ts";
+import { Party } from "./Party.ts";
 import { StarterTokens } from "./StarterTokens.ts";
 import { TokensView } from "../board/TokensView.ts";
 import { ChallengesView } from "../board/ChallengesView.ts";
@@ -143,9 +144,10 @@ export class GmWindow {
       place.axes.add(this.squares.group, this.tokens.group, this.ways.group, this.challenges.group, this.outlines.group, this.markersView.group, this.doors.group, this.regions.view.group);
       const saved = given ?? SavedGames.find(map);
       const displaced = saved ? game.match(saved.game) : [];
+      if (saved && !Party.isKnown) Party.keep(game.tokens);
       if (!saved) {
         game.markRoughGround();
-        new StarterTokens(place.squares, game.rules).addTo(game, markers.length === 0);
+        new StarterTokens(place.squares, game.rules).addTo(game, Party.members, markers.find(({ isStart }) => isStart)?.square, markers.every(({ isStart }) => isStart));
       }
       this.squares.hatch(game.hardGround);
       this.gamePanel = new GamePanel({
@@ -335,8 +337,13 @@ export class GmWindow {
     this.tokensPanel!.show(token, true);
   }
 
-  /** Makes a token from a marker, as often as is wanted. It starts hidden, as the players shouldn't learn of it by accident. */
-  private useMarker({ name, square }: Marker): void {
+  /** Makes a token from a marker, as often as is wanted. It starts hidden, as the players shouldn't learn of it by accident. A starting place brings the players there instead. */
+  private useMarker({ name, square, isStart }: Marker): void {
+    if (isStart) {
+      this.pickUp(undefined);
+      this.game!.gather(this.game!.tokens.filter(({ details }) => details.isPlayer), square);
+      return;
+    }
     this.game!.add({ name: this.game!.freeName(name), color: this.nextColor(), isPlayer: false, hidden: true }, square);
   }
 
@@ -380,6 +387,7 @@ export class GmWindow {
 
   private follow(change: Change): void {
     this.saveSoon();
+    if (change.kind === "added" || change.kind === "removed" || change.kind === "edited") Party.keep(this.game!.tokens);
     if (change.kind === "moved") {
       this.lastMover = change.token;
       this.regions!.forgetMover();
