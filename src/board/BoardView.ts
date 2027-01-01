@@ -5,6 +5,7 @@ import {
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { SceneModel } from "../scene/SceneModel.ts";
 import type { ZoomsTo } from "../settings/Settings.ts";
+import { GhostsView } from "./GhostsView.ts";
 import { GroundControls } from "./GroundControls.ts";
 import { LedgesView } from "./LedgesView.ts";
 
@@ -37,6 +38,7 @@ export class BoardView {
   private readonly topCamera = new OrthographicCamera(-1, 1, 1, -1, 1, 400);
   private readonly topOrbit: OrbitControls;
   private readonly ledges = new LedgesView();
+  private readonly ghosts = new GhostsView();
   /** Whether the pointer is on a room that is on show. */
   isPointedAt = false;
   private pointerWatcher?: { squares: () => Object3D[]; tell: () => void };
@@ -63,7 +65,7 @@ export class BoardView {
     this.scene.background = new Color("#dde6e9");
     const sun = new DirectionalLight("#fff6e6", 2);
     sun.position.set(-20, 40, 25);
-    this.scene.add(new AmbientLight("#ffffff", 0.7), new HemisphereLight("#ffffff", "#8899a0", 1.2), sun, this.ledges.mesh);
+    this.scene.add(new AmbientLight("#ffffff", 0.7), new HemisphereLight("#ffffff", "#8899a0", 1.2), sun, this.ledges.mesh, this.ghosts.group);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     this.renderer.localClippingEnabled = true;
     this.canvas = this.renderer.domElement;
@@ -139,6 +141,7 @@ export class BoardView {
   /** Takes a scene off the board, and its shapes and pictures off the graphics card. */
   private clear({ model }: SceneModel): void {
     this.scene.remove(model);
+    this.ghosts.clear();
     model.traverse((node) => {
       const { geometry, material } = node as Mesh;
       geometry?.dispose();
@@ -318,17 +321,20 @@ export class BoardView {
     this.tellPose();
   }
 
-  /** Decides how each room is drawn, given the rooms a part belongs to: as it is, darkened, or not at all. */
-  lightRooms(lookOf: (rooms: readonly string[]) => "plain" | "dark" | "gone"): void {
+  /** Decides how each room is drawn, given the rooms a part belongs to: as it is, darkened, see-through, or not at all. */
+  lightRooms(lookOf: (rooms: readonly string[]) => "plain" | "dark" | "ghost" | "gone"): void {
+    const ghosts: Object3D[] = [];
     for (const { model, rooms } of this.place?.solids ?? []) {
       const look = lookOf(rooms);
-      model.visible = look !== "gone";
+      model.visible = look === "plain" || look === "dark";
+      if (look === "ghost") ghosts.push(model);
       BoardView.eachMaterial(model, (material) => {
         const { color } = material as MeshStandardMaterial;
         if (!this.colors.has(material as MeshStandardMaterial)) this.colors.set(material as MeshStandardMaterial, color.clone());
         color.copy(this.colors.get(material as MeshStandardMaterial)!).multiplyScalar(look === "dark" ? 0.4 : 1);
       });
     }
+    this.ghosts.show(ghosts, this.cut);
     this.draw();
   }
 

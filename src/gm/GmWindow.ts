@@ -455,15 +455,18 @@ export class GmWindow {
 
   /**
    * Draws the rooms the players can see bright, and the rest dark. Out of the GM's view, their outlines are red or grey.
-   * A room pointed at in the list is drawn the other way, so that it can be found.
+   * A room pointed at in the list is drawn the other way, so that it can be found, or as a ghost if it is out of view.
    */
   private lightRooms(): void {
     const { game } = this, asPlayers = this.asPlayers.checked;
     if (!game) return;
     const inView = (rooms: readonly string[]) => (asPlayers ? game.playersSeeAny(rooms) : game.gmSeesAny(rooms));
     const isBright = (rooms: readonly string[]) => rooms.some((room) => game.playersSeeAny([room]) !== (room === this.listedRoom));
-    this.outlines!.show((rooms) => (asPlayers || inView(rooms) ? "none" : isBright(rooms) ? "seen" : "unseen"));
-    this.board.lightRooms((rooms) => (!inView(rooms) ? "gone" : isBright(rooms) ? "plain" : "dark"));
+    this.outlines!.show((rooms) => (asPlayers || inView(rooms) ? "none" : game.playersSeeAny(rooms) ? "seen" : "unseen"));
+    this.board.lightRooms((rooms) => {
+      if (inView(rooms)) return isBright(rooms) ? "plain" : "dark";
+      return this.listedRoom !== undefined && rooms.includes(this.listedRoom) ? "ghost" : "gone";
+    });
   }
 
   private under(e: MouseEvent): { token?: Token; square?: Square; marker?: Marker; door?: Door; region?: Region } {
